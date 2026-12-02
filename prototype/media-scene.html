@@ -16,7 +16,7 @@ const p=await(await fetch('/media-scene-'+selected+'.json')).json(),canvas=docum
 canvas.width=p.recipe.width;canvas.height=p.recipe.height;
 document.querySelector('h1').textContent=p.recipe.title||'Mouse chase · draft 3';
 if(p.recipe.description)document.querySelector('p').textContent=p.recipe.description;
-if(p.recipe.tracks)canvas.setAttribute('aria-label','Two cats: one jumps out of a cardboard box while another rests with paws up on a cat tree');
+if(p.recipe.ariaLabel)canvas.setAttribute('aria-label',p.recipe.ariaLabel);else if(p.recipe.tracks)canvas.setAttribute('aria-label','Two cats: one jumps out of a cardboard box while another rests with paws up on a cat tree');
 const seek=document.querySelector('#seek'),action=document.querySelector('#action'),pause=document.querySelector('#pause');
 seek.max=p.duration-p.frameMs;action.replaceChildren(...p.queue.map(s=>Object.assign(document.createElement('option'),{value:s.start,textContent:s.label})));
 let elapsed=0,last=null,paused=false;

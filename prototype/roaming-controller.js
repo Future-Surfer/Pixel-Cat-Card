@@ -186,7 +186,7 @@ const CAT_OWNERS = new Map();
 const CAT_KEYS = new WeakMap();
 const claimCatOwner = (cat,requested,root) => {const base=String(requested||'cat').replace(/[^a-zA-Z0-9_-]/g,'-').slice(0,80)||'cat',previous=CAT_KEYS.get(cat),used=new Set([...CAT_OWNERS.values()].map(v=>v.key));let key=previous?.base===base&&!used.has(previous.key)?previous.key:base;let suffix=2;while(used.has(key))key=base+'-'+suffix++;CAT_KEYS.set(cat,{base,key});CAT_OWNERS.set(cat,{key,root});return key;};
 const homeCardFor = el => {while(el){if(el.localName==='pixel-cat-home')return el;el=el.parentElement||el.getRootNode?.()?.host;}return null;};
-const sharedHomeSurfaceAllowed=(el,config)=>{for(let p=el;p;p=p.parentElement||p.getRootNode?.()?.host)if(p.localName==='pixel-cat-monitor')return false;const owner=homeCardFor(el);return !owner||(config.shared_home_surfaces!==false&&owner.config?.shared_home_surfaces!==false&&owner.config?.show_home!==false&&owner.active&&el===owner.shadowRoot?.querySelector('ha-card'));};
+const sharedHomeSurfaceAllowed=(el,config)=>{for(let p=el;p;p=p.parentElement||p.getRootNode?.()?.host)if(['pixel-cat-monitor','pixel-cat-behaviour-lab'].includes(p.localName))return false;const owner=homeCardFor(el);return !owner||(config.shared_home_surfaces!==false&&owner.config?.shared_home_surfaces!==false&&owner.config?.show_home!==false&&owner.active&&el===owner.shadowRoot?.querySelector('ha-card'));};
 const editorPreviewFor = el => {while(el){if(['hui-card-preview','hui-card-picker','hui-dialog-edit-card','hui-dialog-edit-dashboard','hui-card-element-editor'].includes(el.localName))return true;el=el.parentElement||el.getRootNode?.()?.host;}return false;};
 const attentionWinner = (candidates,x,y) => candidates.filter(c=>c.active&&!c.userHeld&&!c.paused&&c.config.click_attention!==false).map(cat=>({cat,distance:Math.hypot(x-cat.x-12*cat.scale,y-cat.y)})).sort((a,b)=>a.distance-b.distance)[0]?.cat;
 // Visits affect leisure destinations only; the routing graph remains available for Home.
@@ -246,7 +246,7 @@ const catBounds = rows => {
 class PixelCatHome extends HTMLElement {
   static getStubConfig(){return {type:'custom:pixel-cat-home',life_stage:'adult',cat_id:globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2),name:window.pixelCatPolishV1?.name(),color:window.pixelCatPolishV1?.colour(),primary_home:window.pixelCatPrimaryV1?.defaultPrimary()??true,bed_style:Math.random()<.5?'igloo':'simple',arrival:'igloo',show_controls:false,debug_labels:false,mood_behaviour:true,social_behaviour:true,interaction_behaviour:true,dashboard_props:true,prop_reactions:true,landing_reactions:true,startle_followups:true};}
   static async getConfigElement(){await customElements.whenDefined('pixel-cat-home-editor');return document.createElement('pixel-cat-home-editor');}
-  constructor() { super(); this.attachShadow({mode:'open'}); this.config = {}; this.facing=1;this.onLayout = e => {window.pixelCatLayoutV1?.notify(this,e);window.pixelCatScrollV1?.mark(this,e);this.invalidate();}; this.onCardClick=event=>this.attractToClick(event); }
+  constructor() { super(); this.attachShadow({mode:'open'}); this.config = {}; this.facing=1;this.onLayout = e => {if(window.pixelCatScrollV1?.entityDialogScroll(e))return;window.pixelCatLayoutV1?.notify(this,e);window.pixelCatScrollV1?.mark(this,e);this.invalidate();}; this.onCardClick=event=>this.attractToClick(event); }
   setConfig(config) {
     this.creationColour||=window.pixelCatPolishV1?.colour()||'#222';this.config = {interaction_behaviour:true,prop_reactions:true,landing_reactions:true,startle_followups:true,...config,color:config.color||this.creationColour,show_controls:config.show_controls??config.show_home!==false,use_surface_candidates:config.use_surface_candidates!==false,card_climbing:config.card_climbing!==false,native_vertical_surfaces:config.native_vertical_surfaces!==false}; this.worldScale = Math.max(1,Math.min(6,Math.round(config.cell_size || 2)));this.lifeStage=['kitten','adult','senior'].includes(config.life_stage)?config.life_stage:'adult';this.scale=this.worldScale*(this.lifeStage==='kitten'?.5:1);
     if (this.isConnected) { this.disconnectedCallback(); this.connectedCallback(); }
@@ -413,6 +413,14 @@ class PixelCatHome extends HTMLElement {
     return this.receiveDisturbance(cue,t,debug,'landing');
   }
   receiveDisturbance(cue,t=performance.now(),debug=false,type='prop'){return window.pixelCatReactionsV1?.receive(this,cue,t,debug,type)||false;}
+  seatAfterTreeDrop(t){
+    const sample=idleSample(CAT_ART,'sit',0,this.config),rows=sample.rows;
+    const point=frameContact(rows,this.facing,sample.anchor||idleContact(rows));
+    this.deadline=t+restDuration(this.config,false,this);
+    this.idle={pose:'sit',start:t,poseUntil:this.deadline,support:this.support.id,contactX:this.x+point[0]*this.scale,rows,facing:this.facing,
+      placement:{x:this.x,top:this.y-(point[1]+1)*this.scale}};
+    this.draw(rows);this.svg.style.transform=`translate(${this.x}px,${this.idle.placement.top}px)`;
+  }
   publishLanding(m,t){
     window.pixelCatBoxV1?.land(this,m);
     window.pixelCatTreeV1?.land(this);
@@ -590,6 +598,7 @@ class PixelCatHome extends HTMLElement {
       const top = r.top, left=r.left+10, right=r.right-10;
       const cfg=cardConfigFor(el),label=String(cfg.name||cfg.title||cfg.type||el.localName).slice(0,100),rectSnapshot={left:r.left,top:r.top,width:r.width,height:r.height};
       if(right-left<this.size/2) continue;
+      const owner=homeCardFor(el);if(owner&&owner!==this)window.pixelCatTreeV1?.surfaces(this,owner);
       const inspectionTargets=cardInspectionTargets(el,cfg);
       this.surfaces.push({id:this.surfaceId(el),el,left,right,top,label:label+' · top',rectSnapshot,inspectionTargets});
       const native=this.config.standard_surfaces===false?[]:standardCardSurfaces(el,cfg,this.size),definitions=Array.isArray(cfg.cat_surfaces)?[...cfg.cat_surfaces]:[];
@@ -609,7 +618,7 @@ class PixelCatHome extends HTMLElement {
     window.pixelCatHomeLifeV1?.fitRoofs(this,CAT_ART);this.surfaces=this.surfaces.filter(s=>s.max>=s.min);if(!this.surfaces.includes(this.bedSurface))this.bedSurface=null;this.surfaceCounts={eligible:this.surfaces.length,candidates:this.surfaceCandidates.length,rejected:this.rejected.length};window.pixelCatVerticalScratchV1?.reconcile(this);
     if(this.config.show_home===false){this.home=null;this.waitingForSurface=true;window.pixelCatHiddenHomeV1?.select(this);}
     this.needsMeasure = false;
-    if(this.root)this.observer?.observe(this.root);for(const {el}of rects)this.observer?.observe(el);
+    window.pixelCatLayoutV1?.observe(this,rects);
     this.reconcileLayout(oldSupport,oldSurfaces,performance.now());window.pixelCatExplorationV1?.observe(this,performance.now());
     window.pixelCatSurfaceWorldV1.destinations(this,this.shadowRoot.querySelector('.visit'));
     this.renderDebug();
@@ -728,17 +737,11 @@ class PixelCatHome extends HTMLElement {
     this.route.shift(); const landing=Math.max(next.min,Math.min(next.max,this.x));
     this.moveTo(landing,next.top,Math.max(600,Math.min(1200,Math.hypot(landing-this.x,next.top-this.y)*4)),'jump',next,t);
   }
-  blocked() {
+  blocked(frameTime) {
     if(document.hidden || location.pathname!==this.href || !this.isConnected) return true;
     if(matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
     if(this.root?.editMode||this.root?.lovelace?.editMode) return true;
-    return deepElements(document,el => el.getAttribute('role')==='dialog' || ['dialog','ha-dialog','hui-dialog-edit-card','hui-dialog-edit-dashboard','ha-drawer'].includes(el.localName))
-      .some(el => {
-        const r=el.getBoundingClientRect();
-        if(!r.width||!r.height||getComputedStyle(el).visibility==='hidden'||!(el.hasAttribute('open')||el.getAttribute('role')==='dialog'||el.localName.startsWith('hui-dialog')))return false;
-        for(let node=el;node;node=node.parentElement||node.getRootNode?.()?.host)if(node.localName==='ha-more-info-dialog')return false;
-        return true;
-      });
+    return window.pixelCatScrollV1?.hasBlockingDialog(frameTime)||false;
   }
   freezeClocks(gap){window.pixelCatPolishV1.freeze(this,gap);}
   renderDebug(){window.pixelCatSurfaceDebugV1?.render.call(this,{restingPoints,flightPoint,propSurfaceFor,propPosition,travelSpeed});}
@@ -758,6 +761,7 @@ class PixelCatHome extends HTMLElement {
     if(!this.active) return;
     this.raf=requestAnimationFrame(time=>this.tick(time));
     if(!CAT_ART.walk) {this.status('Loading artwork');return;}
+    if(window.pixelCatReducedMotionV1?.tick(this,t,CAT_ART))return;
     if(window.pixelCatLayoutV1?.gate(this,t)||window.pixelCatHomeLifeV1?.auditFlight(this,t))return;window.pixelCatEffectsV1?.tick(this,t);
     window.pixelCatScrollOverlayV1?.sync(this,t);window.pixelCatDragV1?.install(this,CAT_ART);window.pixelCatPrimaryV1?.tick(this,t);
     this.sequence ||= 0;

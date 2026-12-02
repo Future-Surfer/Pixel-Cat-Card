@@ -262,6 +262,8 @@ Sources: [home supports](../prototype/cat-home-surfaces.js), [bed visits](../pro
 
 ## 13. Picking up and dragging cats
 
+You can drop a cat onto another home’s tree platform when both homes allow shared surfaces. A platform must fit the cat and have a clear landing. Multiple manual drops can share one platform when the seated cats fit without overlap. Cats remain free to move independently.
+
 | Feature | Implemented rule / nuance | Boundary |
 | --- | --- | --- |
 | Mouse/touch pickup | Painted sprite pixels capture one pointer; approved refined scruff pose hangs with soft shadow. | `draggable: false` restores pointer transparency. Transparent cells/labels do not steal input. |

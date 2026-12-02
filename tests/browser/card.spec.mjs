@@ -52,10 +52,59 @@ test('theme and viewport reflow retain usable actors and Pause',async({page})=>{
  await expect.poll(()=>page.locator('#first').evaluate(a=>!a.layoutPaused&&a.paused&&Number.isFinite(a.x)&&Number.isFinite(a.y))).toBe(true);
  await expect(page.locator('#first').getByRole('button',{name:'Resume',exact:true})).toBeVisible();
 });
-test('reduced-motion preference suspends the actual roaming controller',async({page})=>{
+test('dashboard resize keeps cats opaque and stops watching former surfaces',async({page})=>{
+ await placed(page);
+ const result=await page.evaluate(async()=>{
+  const world=document.querySelector('#world'),floor=document.querySelector('article'),cats=[...world.querySelectorAll('pixel-cat-home')];
+  const layout=()=>window.pixelCatLayoutV1.report(world);
+  const until=async predicate=>{const deadline=performance.now()+3000;while(!predicate()){if(performance.now()>deadline)throw Error('Layout condition timed out');await new Promise(requestAnimationFrame);}};
+  await until(()=>cats.every(a=>!a.needsMeasure&&a.surfaces.some(s=>s.el===floor)));
+  const original=layout().generation;
+  floor.style.height='85px';
+  await until(()=>layout().generation>original&&cats.every(a=>a.layoutPaused));
+  const opacity=cats.map(a=>getComputedStyle(a.layer).opacity);
+  await until(()=>cats.every(a=>!a.layoutPaused));
+  floor.removeAttribute('data-cat-surface');
+  for(const cat of cats)cat.invalidate();
+  await until(()=>cats.every(a=>!a.cardPanelElements.includes(floor)&&!a.needsMeasure));
+  const before=layout().generation;
+  floor.style.height='100px';
+  for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);
+  return {opacity, before, after:layout().generation};
+ });
+ expect(result.opacity).toEqual(['1','1']);
+ expect(result.after).toBe(result.before);
+});
+
+test('reduced motion keeps a still cat visible and resumes roaming when cleared',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
- await expect.poll(()=>page.locator('#first').evaluate(a=>a.suspended&&a.layer?.style.visibility==='hidden')).toBe(true);
- await page.emulateMedia({reducedMotion:'no-preference'});await placed(page);
+ await page.reload();
+ // The fixture uses fixed card positions. Leave room for the notice above the next card.
+ await page.addStyleTag({content:'#second-host{top:220px}'});
+ await page.locator('#first').evaluate(a=>a.setConfig({...a.config,bed_style:'box',arrival:'igloo'}));
+ await page.locator('#second').evaluate(a=>a.setConfig({...a.config,show_controls:false}));
+ const first=page.locator('#first'),sprite=first.locator('[data-reduced-motion-cat]');
+ const notice=first.locator('[data-reduced-motion-notice]');
+ const secondNotice=page.locator('#second').locator('[data-reduced-motion-notice]');
+ await expect(notice).toBeVisible();
+ await expect(notice).toContainText('Reduce Motion is on. Your cat stays still.');
+ await expect(notice).toContainText('accessibility settings');
+ await expect(secondNotice).toBeVisible();
+ await expect(sprite).toBeVisible();
+ await expect(first.locator('[data-cat-bed]')).toBeVisible();
+ await expect.poll(()=>first.evaluate(a=>a.suspended&&a.layer?.style.visibility==='hidden'&&!a.motion&&!a.boxBed)).toBe(true);
+ const bounds=await sprite.boundingBox();
+ await first.getByRole('button',{name:'Pause',exact:true}).click();
+ await expect(first.getByRole('button',{name:'Resume',exact:true})).toBeVisible();
+ await expect(sprite).toBeVisible();
+ expect(await sprite.boundingBox()).toEqual(bounds);
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await expect(sprite).toBeHidden();
+ await expect(notice).toBeHidden();
+ await expect(secondNotice).toBeHidden();
+ await expect.poll(()=>first.evaluate(a=>a.paused&&!a.suspended&&a.layer?.style.visibility==='visible')).toBe(true);
+ await first.getByRole('button',{name:'Resume',exact:true}).click();
+ await placed(page);
 });
 test('pointer pickup and Escape cancellation preserve manual Pause',async({page})=>{
  await placed(page);await page.locator('#first').getByRole('button',{name:'Pause',exact:true}).click();
@@ -64,6 +113,65 @@ test('pointer pickup and Escape cancellation preserve manual Pause',async({page}
  await expect.poll(()=>page.locator('#first').evaluate(a=>!!a.userHeld)).toBe(true);
  await page.keyboard.press('Escape');await page.mouse.up();
  await expect.poll(()=>page.locator('#first').evaluate(a=>!a.userHeld&&!a.dragState&&a.paused)).toBe(true);
+});
+
+test('two adult cats can be dropped onto the same shared tree platform',async({page})=>{
+ await page.setViewportSize({width:page.viewportSize().width,height:1100});
+ await placed(page);
+ await page.addStyleTag({content:'#second-host{top:290px}.stage{height:740px}.stage>article{top:680px}'});
+ const first=page.locator('#first'),second=page.locator('#second');
+ await second.evaluate(a=>a.setConfig({...a.config,life_stage:'adult',post_type:'tree'}));
+ const guest='guest-tree:browser-pip:2',own='home:test-tree:upper';
+ await expect.poll(()=>first.evaluate((a,id)=>!a.layoutPaused&&a.surfaces.some(s=>s.id===id),guest)).toBe(true);
+ for(const cat of [first,second])await cat.getByRole('button',{name:'Pause',exact:true}).click();
+ const drop=async(cat,id,edge)=>{
+  const points=await cat.evaluate((a,{id,edge})=>{
+   a.support=a.home;a.x=a.home.min+30*a.scale;a.y=a.home.top;a.motion=null;a.route=[];a.idle=null;
+   a.facing=1;a.draw(a.dragBinding.art.stand);
+   const ink=a.svg.querySelectorAll('g rect');
+   const pixel=ink[Math.floor(ink.length/2)].getBoundingClientRect(),perch=a.surfaces.find(s=>s.id===id);
+   const [x,y]=window.pixelCatDragV1.grip(a.dragBinding.art.lifted,1);
+   return {start:[pixel.x+pixel.width/2,pixel.y+pixel.height/2],drop:[perch[edge]+x*a.scale,perch.top-(25-y)*a.scale]};
+  },{id,edge});
+  await page.mouse.move(...points.start);
+  await page.mouse.down();
+  await page.mouse.move(...points.drop,{steps:8});
+  await expect.poll(()=>cat.evaluate(a=>a.dragState?.target?.surface.id)).toBe(id);
+  await page.mouse.up();
+  await expect.poll(()=>cat.evaluate((a,id)=>!a.userHeld&&a.support?.id===id&&a.y===a.support.top&&a.idle?.pose==='sit',id)).toBe(true);
+ };
+ await drop(first,guest,'min');
+ await drop(second,own,'max');
+ expect(await page.evaluate(()=>{
+  const [first,second]=['#first','#second'].map(id=>document.querySelector(id)),a=first.svg.querySelector('g').getBoundingClientRect(),b=second.svg.querySelector('g').getBoundingClientRect();
+  return first.support.el===second.support.el&&first.y===second.y&&a.right<=b.left+.5;
+ })).toBe(true);
+ await second.evaluate(a=>a.setConfig({...a.config,shared_home_surfaces:false}));
+ await expect.poll(()=>first.evaluate(a=>!a.layoutPaused&&!a.surfaces.some(s=>s.treeOwner?.config.cat_id==='browser-pip'))).toBe(true);
+});
+
+test('Natural behaviour stays idle and transparent dialogs leave cats visible',async({page})=>{
+ await placed(page);
+ await page.evaluate(()=>{
+  const lab=document.createElement('pixel-cat-behaviour-lab');
+  lab.id='natural-lab';
+  document.querySelector('#world').append(lab);
+  const other=document.createElement('ha-card');
+  other.id='unrelated-dialog';
+  other.innerHTML='<div role="dialog" aria-modal="true" style="opacity:0;width:200px;height:60px">Invisible dialog</div>';
+  document.querySelector('#world').append(other);
+  for(const cat of document.querySelectorAll('pixel-cat-home'))cat.invalidate();
+ });
+ const lab=page.locator('#natural-lab'),first=page.locator('#first');
+ await expect(lab.getByRole('combobox')).toHaveValue('');
+ await expect.poll(()=>lab.evaluate(a=>a.timer==null)).toBe(true);
+ await expect.poll(()=>first.evaluate(a=>!a.needsMeasure&&!a.layoutPaused&&
+  !a.surfaces.some(s=>s.el===document.querySelector('#natural-lab').shadowRoot.querySelector('ha-card'))&&
+  !a.blocked()&&a.layer.style.visibility==='visible')).toBe(true);
+ await page.locator('#unrelated-dialog').evaluate(a=>{a.firstElementChild.style.opacity='1';});
+ await expect.poll(()=>first.evaluate(a=>a.suspended&&a.layer.style.visibility==='hidden')).toBe(true);
+ await page.locator('#unrelated-dialog').evaluate(a=>a.remove());
+ await placed(page);
 });
 
 test('edge scratch focus plants real paws and completes after Pause and Resume',async({page},info)=>{

@@ -17,4 +17,22 @@ for(let gait=0;gait<4;gait++)for(let head=0;head<2;head++)assert.equal(JSON.stri
 const s={id:'card:floor',left:100,right:400,min:100,max:352,top:300,inspectionPoints:[{id:'inspect-icon',x:200,weight:1.5,lookAt:{x:230,y:220}}]};assert.equal(clickDestination([s],230,220,2).id,'card:floor::inspect-icon');const click=clickDestination([s],360,299,2);assert.equal(click.id,'card:floor::click');assert.equal(click.point.x,336);assert.equal(clickDestination([s],200,300,2,()=>false),null);
 const owner={config:{type:'custom:clickable'}},card={localName:'ha-card',parentElement:owner},root={},h=Object.create(Home.prototype);let request;Object.assign(h,{config:{},root,scale:2,surfaces:[{...s,el:card}],home:{},blocked:()=>false,pathTo:()=>[],setAttribute(){},requestVisit:(...args)=>request=args});const event={button:0,clientX:230,clientY:220,composedPath:()=>[card,root]};h.attractToClick(event);assert.equal(request[0],'card:floor::inspect-icon');assert.equal(request[1],'interested');request=null;h.attractToClick({...event,ctrlKey:true});assert.equal(request,null);h.attractToClick({...event,composedPath:()=>[h,root]});assert.equal(request,null);
 const retarget=Object.create(Home.prototype),timing=walkTimings(30,{},'relaxed');Object.assign(retarget,{removeAttribute(){},scale:2,config:{},motion:{...timing,kind:'walk',start:900,fromX:100,x:160,cells:30,direction:1,gaitStart:0},shadowRoot:{querySelector:()=>({})}});retarget.requestVisit('card:floor','interested');assert.equal(retarget.motion.cells,1);assert.equal(retarget.motion.x,102);assert.equal(retarget.motion.duration,timing.cumulativeMs[0]);assert.equal(retarget.recallPending,true);
+{
+ const attention=box.window.pixelCatCardAttentionV1;
+ const root={},card={localName:'ha-card'},surface={...s,el:card};
+ let scans=0,routes=0,visits=0;
+ const actor=x=>({active:true,isConnected:true,root,config:{},scale:2,x,y:300,surfaces:[surface],home:{},blocked(){scans++;return false;},pathTo(){routes++;return [];},setAttribute(){},requestVisit(){visits++;}});
+ const cats=[actor(130),actor(260),actor(390)];
+ const options={cardOwnerFor:e=>e,clickDestination,attentionWinner:candidates=>candidates[0],CAT_OWNERS:new Map(cats.map(cat=>[cat,{root}]))};
+ const event={button:0,clientX:230,clientY:220,composedPath:()=>[card,root]};
+ for(const cat of cats)attention.call(cat,event,options);
+ assert.equal(scans,1,'Only one overlay scan per dashboard click');
+ assert.equal(routes,2*cats.length,'Each resident checks each route only once');
+ assert.equal(visits,1,'At most one cat accepts the click');
+ const button={matches:selector=>selector.includes('button')};
+ const native={...event,composedPath:()=>[button,card,root]};
+ for(const cat of cats)attention.call(cat,native,options);
+ assert.equal(scans,1,'A native entity control bypasses cat attention before a scan');
+ assert.equal(routes,2*cats.length);
+}
 console.log('PASS: stable drop facing and vertical flight, slightly higher ascent, approved AI leap, independent head cadence with exact planted paws, nearest click attention and stride-safe retargeting.');

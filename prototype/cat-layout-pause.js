@@ -1,9 +1,18 @@
 // Shared layout work has one bounded budget per view/frame, independent of actor clocks.
-const catLayoutViews=new WeakMap();
+const catLayoutViews=new WeakMap(),catLayoutTargets=new WeakMap();
 window.pixelCatLayoutV1={
  changed(a){return a.surfaces?.some(s=>{const node=s.rectNode||(s.home?a.shadowRoot.querySelector('.dock'):s.el),old=s.rectSnapshot,removed=s.el.isConnected===false||node?.isConnected===false;if(!old&&!removed)return false;const r=removed?null:window.pixelCatSurfaceWorldV1.rect(a.root,node),keys=removed?['removed']:['left','top','width','height'].filter(k=>Math.abs(r[k]-old[k])>1);if(!keys.length)return false;a.setAttribute?.('data-layout-difference',JSON.stringify({id:s.id,keys,old,next:r&&Object.fromEntries(['left','top','width','height'].map(k=>[k,r[k]]))}));return true;});},
+ observe(a,rects){
+  if(!a.observer)return;
+  const previous=catLayoutTargets.get(a)||new Set([a]);
+  const next=new Set([a,...rects.map(({el})=>el)]);
+  if(a.root)next.add(a.root);
+  for(const el of previous)if(!next.has(el))a.observer.unobserve(el);
+  for(const el of next)if(!previous.has(el))a.observer.observe(el);
+  catLayoutTargets.set(a,next);
+ },
  join(a){if(!a.root)return;window.pixelCatEffectsV1?.join(a);let s=catLayoutViews.get(a.root);if(!s){s={members:new Set(),phase:'idle',generation:0,scans:0};catLayoutViews.set(a.root,s);}const added=!s.members.has(a);s.members.add(a);if(added&&s.phase==='settling'){s.changed=performance.now();s.probeAt=s.changed+260;s.stable=0;a.layoutPaused=true;a.layoutPauseStarted=s.changed;a.setAttribute?.('data-layout-state','settling');}else if(added&&s.phase!=='idle')this.notify(a,{type:'resize',source:'companion joined during recovery'});return s;},
- leave(a){window.pixelCatEffectsV1?.leave(a);const s=catLayoutViews.get(a.root);s?.members.delete(a);if(s&&!s.members.size)catLayoutViews.delete(a.root);delete a.layoutRecovery;a.layoutPaused=false;delete a.layoutRelocated;if(a.layer)a.layer.style.opacity='';if(a.postRenderLayer)a.postRenderLayer.style.opacity='';},
+ leave(a){catLayoutTargets.delete(a);window.pixelCatEffectsV1?.leave(a);const s=catLayoutViews.get(a.root);s?.members.delete(a);if(s&&!s.members.size)catLayoutViews.delete(a.root);delete a.layoutRecovery;a.layoutPaused=false;delete a.layoutRelocated;},
  repair(a,old,t){
   if(a.climb?.stage==='grip'){a.stranded=false;return true;}
   if(!old)return false;const live=s=>s&&s.el?.isConnected!==false,next=a.surfaces.find(s=>s.id===old.id&&live(s)),m=a.motion,target=m&&a.surfaces.find(s=>s.id===m.target?.id&&live(s));
@@ -20,7 +29,7 @@ window.pixelCatLayoutV1={
  notify(a,event){const s=this.join(a);if(!s)return;const t=performance.now();if(Array.isArray(event)){s.boxes||=new WeakMap();let changed=false;for(const e of event){if(!e.target||!e.contentRect)continue;const n=[e.contentRect.width,e.contentRect.height],old=s.boxes.get(e.target);if(old&&n.some((v,i)=>Math.abs(v-old[i])>1)){changed=true;s.boxDifference={from:old,to:n};}s.boxes.set(e.target,n);}if(changed&&s.phase!=='settling')event={type:'resize',source:'card geometry'};}if(event?.type==='resize'){
    if(![...s.members].some(b=>b.support))return;
    if(s.event===event)return;s.event=event;s.phase='settling';s.changed=t;s.probeAt=t+260;s.stable=0;s.signature=null;s.capture=null;s.generation++;s.queue=[];
-   for(const b of s.members){delete b.layoutRecovery;b.layoutPaused=true;b.layoutPauseStarted=t;b.layer?.style&&(b.layer.style.opacity='.4');if(b.postRenderLayer)b.postRenderLayer.style.opacity='.4';b.setAttribute?.('data-layout-state','settling');b.setAttribute?.('data-layout-cause',JSON.stringify({generation:s.generation,source:event.source||'resize',actor:a.ownerKey,box:s.boxDifference}));}window.pixelCatEffectsV1?.clear(a.root);
+   for(const b of s.members){delete b.layoutRecovery;b.layoutPaused=true;b.layoutPauseStarted=t;b.setAttribute?.('data-layout-state','settling');b.setAttribute?.('data-layout-cause',JSON.stringify({generation:s.generation,source:event.source||'resize',actor:a.ownerKey,box:s.boxDifference}));}window.pixelCatEffectsV1?.clear(a.root);
   }else if(s.phase==='settling'&&Array.isArray(event)&&event.length){s.changed=t;s.probeAt=t+260;s.stable=0;}
  },
  freeze(a,t,s){const dt=Math.max(0,t-(a.lastTick??t));a.freezeClocks?.(dt);a.lastTick=t;if(s.phase!=='running'){if(a.social?.world)a.social.world.last=t;if(a.propScene)a.propScene.lastAt=t;}},
@@ -50,7 +59,7 @@ window.pixelCatLayoutV1={
  },
  recover(a,t,p,s){if(!p)return true;if(p.start===null){p.start=t+p.delay;p.ready=p.start+180;}
   if(p.from&&a.svg?.style&&!a.stranded){const u=Math.max(0,Math.min(1,(t-p.start)/180)),ease=u*u*(3-2*u),snap=v=>u===1?v:Math.round(v*ease/a.scale)*a.scale;a.svg.style.transform=`translate(${p.from[0]+snap(p.dx)}px,${p.from[1]+snap(p.dy)}px)`;if(a.carriedToy&&a.drawnRows)window.pixelCatMouthV1?.frame?.(a,a.drawnRows,[null,p.from[0]+snap(p.dx),p.from[1]+snap(p.dy)],t,a.carryArt||window.pixelCatRoamingArtV2);}
-  if(t<p.ready)return true;a.layoutPaused=false;delete a.layoutRecovery;if(a.layer)a.layer.style.opacity='';if(a.postRenderLayer)a.postRenderLayer.style.opacity='';a.setAttribute?.('data-layout-state','running');if(!p.local&&[...s.members].every(b=>!b.layoutPaused||!b.active))s.phase='idle';return false;
+  if(t<p.ready)return true;a.layoutPaused=false;delete a.layoutRecovery;a.setAttribute?.('data-layout-state','running');if(!p.local&&[...s.members].every(b=>!b.layoutPaused||!b.active))s.phase='idle';return false;
  },
  report(root){const s=catLayoutViews.get(root);return s?{phase:s.phase,generation:s.generation,settledScans:s.scans,waiting:s.queue?.length||0}:null;}
 };

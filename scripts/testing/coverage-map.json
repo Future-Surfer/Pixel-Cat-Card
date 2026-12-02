@@ -6,8 +6,10 @@
     "editor": "real editor saves, reloads and preserves unknown YAML settings",
     "navigation": "manual Pause survives cached view leave and reconnect",
     "reflow": "theme and viewport reflow retain usable actors and Pause",
-    "motionPreference": "reduced-motion preference suspends the actual roaming controller",
+    "motionPreference": "reduced motion keeps a still cat visible and resumes roaming when cleared",
     "handling": "pointer pickup and Escape cancellation preserve manual Pause",
+    "sharedTreeDrop": "two adult cats can be dropped onto the same shared tree platform",
+    "naturalLab": "Natural behaviour stays idle and transparent dialogs leave cats visible",
     "edgeScratch": "edge scratch focus plants real paws and completes after Pause and Resume",
     "edgeRemoval": "removed scratch edge releases its claim and cancels the focused episode"
   },
@@ -51,7 +53,7 @@
       "id": "ui-and-lifecycle",
       "feature": "Editor, controls, dragging, diagnostics, pause and navigation/layout lifecycle",
       "suitePattern": "^test-(cat-(setup|home-editor|drag|monitor|debug|diagnostics|scroll)|dashboard-return|world-authority|scroll-overlay|layout-settling|endurance-metrics|force-action-preview|editor-workbench)\\.mjs$",
-      "browser": ["editor", "navigation", "reflow", "motionPreference", "handling"],
+      "browser": ["editor", "navigation", "reflow", "motionPreference", "handling", "sharedTreeDrop", "naturalLab"],
       "openChecks": ["Full keyboard and touch accessibility", "Physical phone/tablet and PiDisplay performance", "Scrolling/drag release across more real dashboard layouts"]
     },
     {

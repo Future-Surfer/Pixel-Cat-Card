@@ -1,5 +1,6 @@
 // Media-only choreography. Release helpers own artwork, gait and contact timing.
 import {mediaRuntime,mediaElement,releaseSceneAssets} from './media-runtime.mjs';
+import {mediaPath} from './media-path.mjs';
 
 export function compileScene(recipe){
  if(recipe.schema!==1)throw Error('Unsupported media recipe');
@@ -15,6 +16,11 @@ export function compileScene(recipe){
  for(const step of recipe.stages){
   if(stages.some(s=>s.id===step.id))throw Error('Duplicate stage '+step.id);
   const actor=step.cat;
+  if(['held','drop'].includes(actor.kind)){
+   if(actor.fromPrevious!==true||!stages.length)throw Error('Held/drop actions must continue a previous stage');
+   if(actor.kind==='drop'&&!Number.isFinite(actor.to))throw Error('Drop needs a finite landing x');
+   if(actor.kind==='drop'&&stages.at(-1).cat.kind!=='held')throw Error('Drop must follow a held stage');
+  }
   let motion,clip;
   if(['walk','run','sneak'].includes(actor.kind)){
    const cells=Math.abs(actor.to-actor.x)/scale;
@@ -46,7 +52,7 @@ export function compileScene(recipe){
    clip=polish.turnFrames(art,actor.facing??1,[140,160,260,220,160]).map(([rows,facing,hold])=>({rows,facing,hold,...(rows===art.idleSequences.sit.frames[0]?{pose:'sit',frame:0}:rows===art.stand?{sequence:'sequence-stand',frame:0}:{sequence:'transition'})}));
   }else if(actor.kind==='crouch'){
    clip=art.sneak.slice(0,2).map(c=>({rows:c.frames[0],facing:actor.facing??1,hold:220}));
-  }else if(actor.kind!=='box'&&(actor.kind!=='pose'||!art.idleSequences[actor.pose]))throw Error('Unknown media action');
+  }else if(!['box','held','drop'].includes(actor.kind)&&(actor.kind!=='pose'||!art.idleSequences[actor.pose]))throw Error('Unknown media action');
   const ms=Math.ceil((motion?.duration??clip?.reduce((sum,f)=>sum+f.hold,0)??step.ms)/frameMs)*frameMs+(motion&&!motion.jumpProfile?frameMs:0);
   if(!Number.isFinite(ms)||ms<=0)throw Error('Invalid stage duration');
   let strikeAt;
@@ -62,7 +68,15 @@ export function compileScene(recipe){
   const t=((time%clock)+clock)%clock,stage=stages.find(s=>t<s.start+s.ms),elapsed=t-stage.start;
   const c=stage.cat;let facing=stage.motion?.direction??c.facing??1;
   let rows,x,top,frame,walk,mask,pose=c.pose,sequence;
-  if(c.kind==='box'){
+  if(c.kind==='held'){
+   facing=stage.heldFacing?.[Math.min(stage.heldFacing.length-1,Math.floor(elapsed/frameMs))]??facing;
+   const pointer=mediaPath(stage.heldPath,elapsed/stage.ms),grip=window.pixelCatDragV1.grip(art.lifted,facing);
+   rows=art.lifted.rows;x=pointer.x-grip[0]*scale;top=pointer.y-grip[1]*scale;frame=0;pose='lifted';sequence=art.lifted.sequenceId;
+  }else if(c.kind==='drop'){
+   facing=stage.dropFacing;
+   const a=dropActor(api,scale,ground,stage.dropPlan);a.dragState.elapsed=Math.min(elapsed,a.dragState.duration);a.dragState.last=elapsed;
+   window.pixelCatDragV1.tick(a,elapsed,art);rows=a.rows;x=a.x;top=a.y-window.pixelCatDragV1.bottom(rows)*scale;frame=0;pose='drop';sequence=art.freefallSequence?.sequenceId||'across';
+  }else if(c.kind==='box'){
    const box=window.pixelCatBoxV1.asset,svg=mediaElement();svg.firstElementChild=mediaElement();
    const actor={svg,scale,lifeStage:'adult',ownerKey:recipe.id,draw(r){this.rows=r;},status(){},setAttribute(k,v){this[k]=v;}};
    const floor={id:'scene:floor',left:recipe.floor.left,right:recipe.floor.right,min:recipe.floor.left,max:recipe.floor.right-24*scale,top:ground};
@@ -102,8 +116,9 @@ export function compileScene(recipe){
    x=c.contactX!==undefined?c.contactX-anchor[0]*scale:c.x+(startAnchor[0]-anchor[0])*scale;top=ground-(anchor[1]+1)*scale;
   }
   sequence??=art.idleSequences[pose]?.sequenceId;
-  const cat={id:'cat',rows,x,top,facing,frame,pose,sequence,walk,mask,ground,airborne:!!stage.motion?.jumpProfile&&frame===2,colour:recipe.colour,outline:recipe.outline,outlinePath:recipe.outline?window.pixelCatOutlineV1.path(rows,facing):undefined};
+  const cat={id:'cat',rows,x,top,facing,frame,pose,sequence,walk,mask,ground,airborne:c.kind==='held'||c.kind==='drop'&&elapsed<stage.dropPlan.duration||!!stage.motion?.jumpProfile&&frame===2,colour:recipe.colour,outline:recipe.outline,outlinePath:recipe.outline?window.pixelCatOutlineV1.path(rows,facing):undefined};
   mouthActor.facing=facing;mouthActor.idle=pose?{pose}:null;mouthActor.motion=stage.motion;
+  if(c.kind==='held')cat.shadow=stage.heldShadow;
   mouthActor.attrs={'data-frame':`${pose?'idle-'+pose:sequence||'transition'}-${frame+1}`,'data-sequence-id':sequence};
   mouthActor.social.capture(rows,{x,top});
   const mouth=window.pixelCatMouthV1.mouth(mouthActor,rows,{x,top},art);
@@ -123,7 +138,36 @@ export function compileScene(recipe){
   if(m.kind==='rest'&&m.fromMouth){
    const p=Math.min(1,elapsed/240);my=mouth.y-toy.height*scale/2+(ground-toy.height*scale-(mouth.y-toy.height*scale/2))*p*p;
   }
-  return {id:stage.id,label:stage.label,actors:[cat],props:m.kind==='hidden'?[]:[{asset:'toy_mouse',x:Math.round(mx),top:Math.round(my),facing:m.facing??(m.kind==='held'?facing:1)}],mouth,elapsed};
+  let cursor;
+  if(c.kind==='held')cursor={...mediaPath(stage.heldPath,elapsed/stage.ms),shape:'grab'};
+  else if(stage.cursor){
+   const next=stages.find(s=>s.start>=stage.start&&s.cat.kind==='held'),last=stages.filter(s=>s.start<stage.start&&s.cat.kind==='held').at(-1),q=stage.cursor;
+   if(q.atGrab&&next?.grabPoint)cursor={...next.grabPoint,shape:'arrow'};
+   else if(q.path&&elapsed>=(q.delayMs??0)){const points=[...(q.fromHeld&&last?.heldPath?[mediaPath(last.heldPath,1)]:[]),...q.path,...(q.toGrab&&next?.grabPoint?[next.grabPoint]:[])];cursor={...mediaPath(points,(elapsed-(q.delayMs??0))/(stage.ms-(q.delayMs??0))),shape:'arrow'};}
+  }
+  return {id:stage.id,label:stage.label,actors:[cat],props:m.kind==='hidden'?[]:[{asset:'toy_mouse',x:Math.round(mx),top:Math.round(my),facing:m.facing??(m.kind==='held'?facing:1)}],mouth,elapsed,...(cursor?{cursor}:{})};
+ }
+ for(const stage of stages){
+  if(stage.cat.kind==='held'){
+   const previous=sample(stage.start-frameMs).actors[0],grip=window.pixelCatDragV1.grip(art.lifted,previous.facing);
+   stage.grabPoint={x:previous.x+grip[0]*scale,y:previous.top+grip[1]*scale};stage.heldPath=[stage.grabPoint,...stage.cat.via||[],stage.cat.to];mediaPath(stage.heldPath,0);
+   // Replay the actual pointer-move handler once; subsequent seeking reads immutable facing samples.
+   const actor=dropActor(api,scale,ground);actor.svg.addEventListener=()=>{};actor.svg.removeEventListener=()=>{};
+   actor.facing=previous.facing;actor.dragState={phase:'held',pointer:1,faceX:stage.grabPoint.x};
+   window.pixelCatDragV1.install(actor,art);stage.heldFacing=[];
+   actor.dragState.clientX=stage.grabPoint.x;actor.dragState.clientY=stage.grabPoint.y;
+   window.pixelCatDragV1.paint(actor,art);
+   const shadow=/drop-shadow\(([\d.]+)px ([\d.]+)px ([\d.]+)px rgba\(0,0,0,([\d.]+)\)\)/.exec(actor.svg.style.filter);
+   if(!shadow)throw Error('Unsupported native held shadow');
+   stage.heldShadow={x:+shadow[1],y:+shadow[2],blur:+shadow[3],opacity:+shadow[4]};
+   for(let elapsed=0;elapsed<=stage.ms;elapsed+=frameMs){const point=mediaPath(stage.heldPath,elapsed/stage.ms);actor.dragBinding.move({pointerId:1,clientX:point.x,clientY:point.y,preventDefault(){}});stage.heldFacing.push(actor.facing);}
+   window.pixelCatDragV1.uninstall(actor);
+  }else if(stage.cat.kind==='drop'){
+   const previous=sample(stage.start-frameMs).actors[0],a=dropActor(api,scale,ground);
+   stage.dropFacing=previous.facing;a.facing=previous.facing;
+   a.dragState={phase:'held',x:previous.x,top:previous.top,target:{surface:a.surfaces[0],x:stage.cat.to}};
+   window.pixelCatDragV1.release(a,0,art);stage.dropPlan={...a.dragState};if(stage.dropPlan.duration>stage.ms)throw Error('Drop stage must include the real landing');
+  }
  }
  const frames=Array.from({length:clock/frameMs},(_,i)=>sample(i*frameMs));
  return {api,recipe,stages,duration:clock,frameMs,sample,payload:{schema:1,recipe,assets:{toy_mouse:art.dashboardProps.find(p=>p.id==='toy_mouse')},duration:clock,frameMs,queue:stages.map(({id,label,start,ms})=>({id,label,start,ms})),frames}};
@@ -155,7 +199,7 @@ function compileTracks(recipe){
   tracks.push({id:track.id,playback:compileScene({...base,stages})});
  }
  if(!Number.isInteger(duration/frameMs)||duration<=0||duration>60000||tracks.some(t=>duration%t.playback.duration!==0))throw Error('Actor tracks must loop exactly within the scene duration');
- const api=tracks[0].playback.api,assets=releaseSceneAssets(api),markers=new Map();
+ const api=tracks[0].playback.api,assets=releaseSceneAssets(api,recipe),markers=new Map();
  for(const track of tracks)for(let offset=0;offset<duration;offset+=track.playback.duration)for(const stage of track.playback.stages){
   const start=offset+stage.start;
   markers.set(start,[...(markers.get(start)||[]),track.id+': '+stage.label]);
@@ -163,8 +207,14 @@ function compileTracks(recipe){
  const queue=[...markers].sort(([a],[b])=>a-b).map(([start,labels],i,list)=>({id:'cue-'+start,start,ms:(list[i+1]?.[0]??duration)-start,label:labels.join(' · ')}));
  function sample(time){
   const t=((time%duration)+duration)%duration,cue=queue.find(q=>t<q.start+q.ms);
-  return {id:cue.id,label:cue.label,actors:tracks.flatMap(track=>track.playback.sample(t).actors.map(a=>({...a,id:track.id}))),props:[],elapsed:t-cue.start};
+  const samples=tracks.map(track=>({track,state:track.playback.sample(t)})),cursor=samples.find(s=>s.state.cursor)?.state.cursor;
+  return {id:cue.id,label:cue.label,actors:samples.flatMap(({track,state})=>state.actors.map(a=>({...a,id:track.id}))),props:[],elapsed:t-cue.start,...(cursor?{cursor}:{})};
  }
  const frames=Array.from({length:duration/frameMs},(_,i)=>sample(i*frameMs));
  return {api,recipe,tracks,stages:queue,duration,frameMs,sample,payload:{schema:1,recipe,assets,duration,frameMs,queue,frames}};
+}
+
+function dropActor(api,scale,ground,plan){
+ const surface={id:'media:bed',el:{isConnected:true},left:0,right:1000,min:0,max:1000-24*scale,top:ground};
+ return {active:true,scale,config:{local_exploration:false},surfaces:[surface],svg:mediaElement(),layer:mediaElement(),draw(rows){this.rows=rows;},setAttribute(){},renderMoodDebug(){},status(){},dragState:plan?{...plan}:null};
 }

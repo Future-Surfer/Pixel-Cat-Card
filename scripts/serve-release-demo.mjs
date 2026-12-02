@@ -9,6 +9,7 @@ if(!Number.isInteger(port)||port<1024||port>65535)throw Error('Invalid preview p
 const routes=new Map([['/','prototype/release-showcase.html'],['/prototype/release-showcase.html','prototype/release-showcase.html'],['/dist/pixel-cat-card.js','dist/pixel-cat-card.js']]);
 routes.set('/routine','prototype/readme-routine.html');routes.set('/prototype/readme-routine.mjs','prototype/readme-routine.mjs');
 routes.set('/media','prototype/media-scene.html');routes.set('/prototype/media-scene.mjs','prototype/media-scene.mjs');
+routes.set('/prototype/media-shadow.mjs','prototype/media-shadow.mjs');
 routes.set('/turnaround','prototype/turnaround-lab.html');
 routes.set('/shadow','prototype/shadow-lab.html');
 routes.set('/shadow-v2','prototype/contact-shadow-lab.html');
