@@ -1,5 +1,41 @@
 # Pixel Cat Card release notes
 
+## Pixel Cat Card 1.1.1
+
+### Dashboard visibility and controls
+
+- Cats stay fully opaque while dashboard geometry settles. Recovery still checks supports and landing positions, and cards that cease to be surfaces stop triggering resize recovery.
+- With **Reduce Motion** enabled, a visible home shows a still cat and a short explanation. Roaming resumes when the device preference is cleared.
+- Transparent and nonmodal dialog elements no longer suspend cats. Actual blocking dialogs and dashboard editing still can.
+- Native Home Assistant entity controls open directly, without running cat route searches. Ordinary card clicks check each eligible cat once, and scrolling inside More Info skips dashboard geometry refreshes.
+- **Pause** persists when returning to a cached dashboard view. Walking social encounters use checked stopping positions, including shallow crossings and turn transitions.
+
+### Trees, play and Behaviour Lab
+
+- You can drop a cat onto another home’s tree when both homes allow surface sharing. Tree landings still require a clear platform with enough room for the cat.
+- Multiple cats can share a tree level when they fit. Manually dropped cats sit in the nearest clear spot. They can resume their own activities independently.
+- Cats become eligible for another social episode after 10 seconds instead of 25. The same pair’s play cooldown is 12 seconds instead of 30. Encounters remain optional.
+- **Scratch card edges** is a new Behaviour Lab focus. It checks whether a cat can approach and reach an exposed edge, counts actual paw contacts and completed bouts, and releases its reservations when the focus ends. Cats can decline and still take quiet breaks. The focus reuses the existing scratching artwork.
+- **Natural behaviour** leaves the Behaviour Lab idle. The lab card runs no background roster scan in this mode, and its panel is excluded from cat surface discovery.
+
+### Examples and project tools
+
+- The README adds scenes showing a mouse chase and carry, a cardboard box and cat tree, and a cat scratching a temperature card before being picked up.
+- Development builds include repeatable media recipes, deterministic replay for interaction tests, desktop and narrow Chromium journeys, CI failure diagnostics, and a nightly interaction soak. Browser regressions cover four cats using the reported settings in Sections and Masonry layouts, and confirm entity controls open More Info without cat route searches.
+- The catalogue export plan and sequence-variation ideas are tracked separately. No new authored sprite sequences or source artwork changes are included in the audited candidate.
+
+## Release reconciliation for 1.1.1
+
+| Source | Status and release check |
+| --- | --- |
+| Published [v1.1.0](https://github.com/Future-Surfer/Pixel-Cat-Card/releases/tag/v1.1.0) | Comparison baseline. Use the tagged package and its checksum, since `main` already contains changes that postdate the release. |
+| Public `main` after v1.1.0 | [#38](https://github.com/Future-Surfer/Pixel-Cat-Card/pull/38) records publication and Marketplace verification. [#39](https://github.com/Future-Surfer/Pixel-Cat-Card/pull/39) adds the mouse and box/tree GIFs, safe walking pauses, cached-view Pause preservation, and browser and seeded tests. [#40](https://github.com/Future-Surfer/Pixel-Cat-Card/pull/40) adds edge scratching, the sequence idea intake and the deferred isolated acceptance checklist. [#41](https://github.com/Future-Surfer/Pixel-Cat-Card/pull/41) adds the temperature-card GIF. [#42](https://github.com/Future-Surfer/Pixel-Cat-Card/pull/42) documents development procedures. |
+| Home Assistant dev resource | The 2 December deployment added opacity recovery, shorter social cooldowns, the reduced-motion treatment and notice, cross-home tree drops, idle Natural behaviour, and the entity-click and dialog changes. [Layout recovery evidence](history/LAYOUT_OPACITY_DEV_2026-12-02.md) · [Live verification](history/TESTING_DASHBOARD_DEV_2026-12-02.md). |
+| Local release candidate | [#44](https://github.com/Future-Surfer/Pixel-Cat-Card/pull/44) combines the dev bundle changes, shared-platform seating and regression tests with public main. The temperature-card GIF SHA-256 matches the public manifest. Multiple cats sharing a tree level is verified in the packaged browser fixture. The live dev dashboard was last verified with the earlier cross-tree build. |
+| Unconfirmed reports | The missing-cats symptom reproduces in v1.1.0 with Reduce Motion or unrelated dialog markup. Repeated reflow reproduces blinking at 40% opacity. The dev fixes address those cases. The original reporter’s trigger in [#43](https://github.com/Future-Surfer/Pixel-Cat-Card/issues/43) and the cause on the original blinking dashboard remain unconfirmed. |
+
+Refresh this draft against the final release commit and generated bundle before tagging. See [release checks and deferred acceptance](design/PIXEL_CAT_RELEASE.md).
+
 ## Pixel Cat Card 1.1.0
 
 Give your cat a cardboard box, a taller tree, or a quieter corner of the dashboard. This release adds more ways to set up their home and more ways to see them play.

@@ -87,6 +87,10 @@ The editor’s **Chasing** switch lets each cat choose to follow motion it sees 
 
 **Behaviour Lab → Scratch card edges** offers standing scratches on reachable exposed card edges. Cats need native surfaces, social behaviour and interaction behaviour enabled; climbing can stay off. Each cat can decline or wait for a safe stance and way home. Choose **Natural behaviour** to end the focus. Counters distinguish attempted approaches, completed scratches with paw contact, and interruptions. [Surface and lifecycle rules](../design/VERTICAL_SURFACE_TRANSFERS.md#behaviour-lab-edge-scratching).
 
+## Reduced motion
+
+When your device requests Reduce Motion, a visible home card displays a still cat and a note about the device’s accessibility setting. Roaming, play and arrival animations pause until the device preference is cleared. A hidden home creates no card or stationary portrait.
+
 ## Hide the home card
 
 ```yaml

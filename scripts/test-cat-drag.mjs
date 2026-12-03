@@ -100,3 +100,34 @@ console.log('PASS: shared box landing for drops at multiple heights/scales and i
  a.surfaces.push(other);
  assert.equal(drag.target(a,44,-2000).surface,other,'An unrelated higher card still intercepts');
 }
+
+{
+ const a=actor(),treeNode=new Node();
+ const tree={id:'guest-tree',el:treeNode,left:30,right:170,min:30,max:122,top:250,tree:1};
+ const roof={id:'home-shell',el:{isConnected:true,contains:node=>node===treeNode},left:0,right:200,min:0,max:152,top:150};
+ a.surfaces.push(roof,tree);
+ assert.equal(drag.target(a,50,20).surface,tree,'A drop aligned to a shared tree reaches its platform through the card shell');
+ assert.equal(drag.target(a,0,20).surface,roof,'A drop beside the tree still uses the normal support order');
+ const shelf={...roof,id:'different-card',el:{isConnected:true},top:100};
+ a.surfaces.push(shelf);
+ assert.equal(drag.target(a,50,20).surface,shelf,'A different card still catches the fall first');
+ a.surfaces.pop();
+ a.social.clear=surface=>surface!==tree;
+ assert.equal(drag.target(a,50,20).surface,roof,'An occupied tree does not become a landing target');
+}
+const tree=box.window.pixelCatTreeV1;
+{
+ const a=actor(),node=new Node(),root={},platform={id:'upper',el:node,left:100,right:186,top:250,min:100,max:138,tree:2};
+ const first={active:true,root,scale:2,x:100,facing:1,drawnRows:art.sit,support:platform};
+ const second={active:true,root,scale:2,x:138,facing:1,drawnRows:art.sit,support:platform};
+ a.root=root;
+ a.social.owners=()=>new Map([[first,{root}]]);
+ const spot=tree.dropSpot(a,platform,112,art);
+ assert(spot>=124&&spot<=138,'A drop can choose a nearby clear seat next to a stationary adult');
+ a.social.owners=()=>new Map([[first,{root}],[second,{root}]]);
+ assert.equal(tree.dropSpot(a,platform,125,art),null,'A full platform declines the next adult rather than overlapping');
+ const lower={...platform,id:'lower',top:330};
+ assert.equal(tree.dropSpot(a,lower,125,art),125,'Occupancy on the upper level leaves the lower level available');
+ a.social.owners=()=>new Map([[first,{root}],[{...second,userHeld:true,dragState:{phase:'fall',targetId:platform.id,offset:38},surfaces:[platform]},{root}]]);
+ assert.equal(tree.dropSpot(a,platform,125,art),null,'A simultaneous fall reserves its intended seat before touchdown');
+}

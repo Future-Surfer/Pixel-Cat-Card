@@ -28,6 +28,114 @@ test('packaged bundle paints independent adult and kitten actors',async({page})=
  await expect(page.locator('#first').getByRole('button',{name:'Pause',exact:true})).toBeVisible();
  await expect.poll(()=>page.locator('#first').evaluate(a=>a.svg.querySelectorAll('rect').length)).toBeGreaterThan(0);
 });
+
+async function checkReportedCards(page, viewTag) {
+  await page.evaluate(viewTag => {
+   document.querySelector('#world').remove();
+   const view = document.createElement(viewTag);
+   const cards = view.attachShadow({mode:'open'});
+   cards.innerHTML = '<style>:host{display:block}#roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}</style><div id="roster"></div>';
+   document.querySelector('#mount').append(view);
+   const config = {
+    type:'custom:pixel-cat-home', life_stage:'adult', name:'Smudge', color:'#000000',
+    primary_home:true, bed_style:'box', arrival:'igloo', show_controls:false, debug_labels:false,
+    mood_behaviour:true, social_behaviour:true, interaction_behaviour:true, dashboard_props:true,
+    prop_reactions:true, landing_reactions:true, startle_followups:true, test_cat_tree:true,
+    card_climbing:true, native_vertical_surfaces:true, debug_mood:true, settling_mode:'default',
+    shared_home_surfaces:false, cat_id:'smudge', bed_primary_color:'#70818d', floor_shadow:false,
+    toy_balls:2, temperament:{boldness:0.25, patience:0.25}
+   };
+   const roster = cards.querySelector('#roster');
+   for (let index = 0; index < 4; index++) {
+    const cat = document.createElement(config.type.slice(7));
+    cat.setConfig(index === 0 ? config : {...config, cat_id:`companion-${index}`, name:`Companion ${index}`});
+    cat.hass = {states:{}};
+    roster.append(cat);
+   }
+  }, viewTag);
+  const cats = page.locator(`${viewTag} pixel-cat-home`);
+  const actorStatus = () => cats.evaluateAll(actors => actors.map(cat => ({
+   world: cat.root?.localName, grid: cat.getGridOptions(), masonry: cat.getCardSize(),
+   painted: !!cat.signature && !cat.suspended && getComputedStyle(cat.layer).visibility === 'visible' &&
+    getComputedStyle(cat.layer).opacity === '1' && !!cat.svg.querySelector('rect')
+  })));
+  const expected = Array.from({length:4}, () => ({
+   world:viewTag, grid:{columns:6, rows:'auto', min_columns:3}, masonry:2, painted:true
+  }));
+  await expect.poll(actorStatus).toEqual(expected);
+  await cats.evaluateAll(actors => {
+   for (const cat of actors) {
+    const layer = cat.layer;
+    for (const state of ['19','20','21']) cat.hass = {states:{'sensor.temperature':{state}}};
+    if (cat.layer !== layer) throw new Error('An entity update remounted the cat');
+   }
+  });
+
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(cats.locator('[data-reduced-motion-cat]:visible')).toHaveCount(4);
+  await expect(cats.locator('[data-reduced-motion-notice]:visible')).toHaveCount(4);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await expect.poll(actorStatus).toEqual(expected);
+
+  const layersBeforeDetach = await page.locator(viewTag).evaluate(view => {
+   window.detachedView = view;
+   const layers = [...view.shadowRoot.querySelectorAll('pixel-cat-home')].map(cat => cat.layer);
+   view.remove();
+   return layers.map(layer => layer.isConnected);
+  });
+  expect(layersBeforeDetach).toEqual([false, false, false, false]);
+  await page.evaluate(() => document.querySelector('#mount').append(window.detachedView));
+  await expect.poll(actorStatus).toEqual(expected);
+}
+
+test('four cats with the reported settings survive the Sections lifecycle', async ({page}) => {
+ await checkReportedCards(page, 'hui-sections-view');
+});
+
+test('four cats with the reported settings survive the Masonry lifecycle', async ({page}) => {
+ await checkReportedCards(page, 'hui-masonry-view');
+});
+
+test('entity clicks open More Info without looking up cat routes', async ({page}) => {
+ await placed(page);
+ await page.evaluate(() => {
+  const tile = document.createElement('hui-tile-card');
+  const shadow = tile.attachShadow({mode:'open'});
+  shadow.innerHTML = '<ha-card><span role="button" tabindex="0">Temperature</span><p>Ordinary surface</p></ha-card>';
+  const card = shadow.querySelector('ha-card');
+  card.style.cssText = 'display:block;position:absolute;bottom:20px;right:25px;width:200px;height:80px;background:white';
+  const dialog = document.createElement('ha-more-info-dialog');
+  dialog.hidden = true;
+  dialog.innerHTML = '<section role="dialog" aria-modal="true" aria-label="Temperature details">19 °C</section>';
+  dialog.querySelector('section').style.cssText = 'position:fixed;top:12px;right:12px;background:white;padding:8px';
+  shadow.querySelector('[role="button"]').addEventListener('click', () => {dialog.hidden = false;});
+  document.querySelector('.stage').append(tile);
+  document.body.append(dialog);
+  const cats = [...document.querySelectorAll('pixel-cat-home')];
+  window.routesDuringClicks = [];
+  let routes = 0;
+  // Count only the lookup for this test surface, regardless of autonomous route work.
+  window.addEventListener('click', () => {
+   routes = 0;
+   for (const cat of cats) cat.surfaces = [...cat.surfaces.filter(s => s.el !== card),{el:card,id:'fixture-tile'}];
+  }, {capture:true});
+  for (const cat of cats) {
+   const pathTo = cat.pathTo;
+   cat.pathTo = function (...args) {
+    if (args[0]?.id !== 'fixture-tile') return pathTo.apply(this,args);
+    routes++;
+    return null;
+   };
+  }
+  document.addEventListener('click', () => {window.routesDuringClicks.push(routes);});
+ });
+ await page.getByText('Ordinary surface',{exact:true}).click();
+ await page.getByRole('button',{name:'Temperature', exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Temperature details'})).toBeVisible();
+ expect(await page.evaluate(() => window.routesDuringClicks)).toEqual([2,0]);
+ await expect.poll(() => page.locator('#first').evaluate(cat => !cat.suspended && cat.layer.style.visibility === 'visible')).toBe(true);
+});
+
 test('real editor saves, reloads and preserves unknown YAML settings',async({page})=>{
  await page.getByRole('button',{name:'Edit cat',exact:true}).click();
  await page.locator('#editor').getByLabel('Name',{exact:true}).fill('Nori');
@@ -52,10 +160,59 @@ test('theme and viewport reflow retain usable actors and Pause',async({page})=>{
  await expect.poll(()=>page.locator('#first').evaluate(a=>!a.layoutPaused&&a.paused&&Number.isFinite(a.x)&&Number.isFinite(a.y))).toBe(true);
  await expect(page.locator('#first').getByRole('button',{name:'Resume',exact:true})).toBeVisible();
 });
-test('reduced-motion preference suspends the actual roaming controller',async({page})=>{
+test('dashboard resize keeps cats opaque and stops watching former surfaces',async({page})=>{
+ await placed(page);
+ const result=await page.evaluate(async()=>{
+  const world=document.querySelector('#world'),floor=document.querySelector('article'),cats=[...world.querySelectorAll('pixel-cat-home')];
+  const layout=()=>window.pixelCatLayoutV1.report(world);
+  const until=async predicate=>{const deadline=performance.now()+3000;while(!predicate()){if(performance.now()>deadline)throw Error('Layout condition timed out');await new Promise(requestAnimationFrame);}};
+  await until(()=>cats.every(a=>!a.needsMeasure&&a.surfaces.some(s=>s.el===floor)));
+  const original=layout().generation;
+  floor.style.height='85px';
+  await until(()=>layout().generation>original&&cats.every(a=>a.layoutPaused));
+  const opacity=cats.map(a=>getComputedStyle(a.layer).opacity);
+  await until(()=>cats.every(a=>!a.layoutPaused));
+  floor.removeAttribute('data-cat-surface');
+  for(const cat of cats)cat.invalidate();
+  await until(()=>cats.every(a=>!a.cardPanelElements.includes(floor)&&!a.needsMeasure));
+  const before=layout().generation;
+  floor.style.height='100px';
+  for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);
+  return {opacity, before, after:layout().generation};
+ });
+ expect(result.opacity).toEqual(['1','1']);
+ expect(result.after).toBe(result.before);
+});
+
+test('reduced motion keeps a still cat visible and resumes roaming when cleared',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
- await expect.poll(()=>page.locator('#first').evaluate(a=>a.suspended&&a.layer?.style.visibility==='hidden')).toBe(true);
- await page.emulateMedia({reducedMotion:'no-preference'});await placed(page);
+ await page.reload();
+ // The fixture uses fixed card positions. Leave room for the notice above the next card.
+ await page.addStyleTag({content:'#second-host{top:220px}'});
+ await page.locator('#first').evaluate(a=>a.setConfig({...a.config,bed_style:'box',arrival:'igloo'}));
+ await page.locator('#second').evaluate(a=>a.setConfig({...a.config,show_controls:false}));
+ const first=page.locator('#first'),sprite=first.locator('[data-reduced-motion-cat]');
+ const notice=first.locator('[data-reduced-motion-notice]');
+ const secondNotice=page.locator('#second').locator('[data-reduced-motion-notice]');
+ await expect(notice).toBeVisible();
+ await expect(notice).toContainText('Reduce Motion is on. Your cat stays still.');
+ await expect(notice).toContainText('accessibility settings');
+ await expect(secondNotice).toBeVisible();
+ await expect(sprite).toBeVisible();
+ await expect(first.locator('[data-cat-bed]')).toBeVisible();
+ await expect.poll(()=>first.evaluate(a=>a.suspended&&a.layer?.style.visibility==='hidden'&&!a.motion&&!a.boxBed)).toBe(true);
+ const bounds=await sprite.boundingBox();
+ await first.getByRole('button',{name:'Pause',exact:true}).click();
+ await expect(first.getByRole('button',{name:'Resume',exact:true})).toBeVisible();
+ await expect(sprite).toBeVisible();
+ expect(await sprite.boundingBox()).toEqual(bounds);
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await expect(sprite).toBeHidden();
+ await expect(notice).toBeHidden();
+ await expect(secondNotice).toBeHidden();
+ await expect.poll(()=>first.evaluate(a=>a.paused&&!a.suspended&&a.layer?.style.visibility==='visible')).toBe(true);
+ await first.getByRole('button',{name:'Resume',exact:true}).click();
+ await placed(page);
 });
 test('pointer pickup and Escape cancellation preserve manual Pause',async({page})=>{
  await placed(page);await page.locator('#first').getByRole('button',{name:'Pause',exact:true}).click();
@@ -64,6 +221,65 @@ test('pointer pickup and Escape cancellation preserve manual Pause',async({page}
  await expect.poll(()=>page.locator('#first').evaluate(a=>!!a.userHeld)).toBe(true);
  await page.keyboard.press('Escape');await page.mouse.up();
  await expect.poll(()=>page.locator('#first').evaluate(a=>!a.userHeld&&!a.dragState&&a.paused)).toBe(true);
+});
+
+test('two adult cats can be dropped onto the same shared tree platform',async({page})=>{
+ await page.setViewportSize({width:page.viewportSize().width,height:1100});
+ await placed(page);
+ await page.addStyleTag({content:'#second-host{top:290px}.stage{height:740px}.stage>article{top:680px}'});
+ const first=page.locator('#first'),second=page.locator('#second');
+ await second.evaluate(a=>a.setConfig({...a.config,life_stage:'adult',post_type:'tree'}));
+ const guest='guest-tree:browser-pip:2',own='home:test-tree:upper';
+ await expect.poll(()=>first.evaluate((a,id)=>!a.layoutPaused&&a.surfaces.some(s=>s.id===id),guest)).toBe(true);
+ for(const cat of [first,second])await cat.getByRole('button',{name:'Pause',exact:true}).click();
+ const drop=async(cat,id,edge)=>{
+  const points=await cat.evaluate((a,{id,edge})=>{
+   a.support=a.home;a.x=a.home.min+30*a.scale;a.y=a.home.top;a.motion=null;a.route=[];a.idle=null;
+   a.facing=1;a.draw(a.dragBinding.art.stand);
+   const ink=a.svg.querySelectorAll('g rect');
+   const pixel=ink[Math.floor(ink.length/2)].getBoundingClientRect(),perch=a.surfaces.find(s=>s.id===id);
+   const [x,y]=window.pixelCatDragV1.grip(a.dragBinding.art.lifted,1);
+   return {start:[pixel.x+pixel.width/2,pixel.y+pixel.height/2],drop:[perch[edge]+x*a.scale,perch.top-(25-y)*a.scale]};
+  },{id,edge});
+  await page.mouse.move(...points.start);
+  await page.mouse.down();
+  await page.mouse.move(...points.drop,{steps:8});
+  await expect.poll(()=>cat.evaluate(a=>a.dragState?.target?.surface.id)).toBe(id);
+  await page.mouse.up();
+  await expect.poll(()=>cat.evaluate((a,id)=>!a.userHeld&&a.support?.id===id&&a.y===a.support.top&&a.idle?.pose==='sit',id)).toBe(true);
+ };
+ await drop(first,guest,'min');
+ await drop(second,own,'max');
+ expect(await page.evaluate(()=>{
+  const [first,second]=['#first','#second'].map(id=>document.querySelector(id)),a=first.svg.querySelector('g').getBoundingClientRect(),b=second.svg.querySelector('g').getBoundingClientRect();
+  return first.support.el===second.support.el&&first.y===second.y&&a.right<=b.left+.5;
+ })).toBe(true);
+ await second.evaluate(a=>a.setConfig({...a.config,shared_home_surfaces:false}));
+ await expect.poll(()=>first.evaluate(a=>!a.layoutPaused&&!a.surfaces.some(s=>s.treeOwner?.config.cat_id==='browser-pip'))).toBe(true);
+});
+
+test('Natural behaviour stays idle and transparent dialogs leave cats visible',async({page})=>{
+ await placed(page);
+ await page.evaluate(()=>{
+  const lab=document.createElement('pixel-cat-behaviour-lab');
+  lab.id='natural-lab';
+  document.querySelector('#world').append(lab);
+  const other=document.createElement('ha-card');
+  other.id='unrelated-dialog';
+  other.innerHTML='<div role="dialog" aria-modal="true" style="opacity:0;width:200px;height:60px">Invisible dialog</div>';
+  document.querySelector('#world').append(other);
+  for(const cat of document.querySelectorAll('pixel-cat-home'))cat.invalidate();
+ });
+ const lab=page.locator('#natural-lab'),first=page.locator('#first');
+ await expect(lab.getByRole('combobox')).toHaveValue('');
+ await expect.poll(()=>lab.evaluate(a=>a.timer==null)).toBe(true);
+ await expect.poll(()=>first.evaluate(a=>!a.needsMeasure&&!a.layoutPaused&&
+  !a.surfaces.some(s=>s.el===document.querySelector('#natural-lab').shadowRoot.querySelector('ha-card'))&&
+  !a.blocked()&&a.layer.style.visibility==='visible')).toBe(true);
+ await page.locator('#unrelated-dialog').evaluate(a=>{a.firstElementChild.style.opacity='1';});
+ await expect.poll(()=>first.evaluate(a=>a.suspended&&a.layer.style.visibility==='hidden')).toBe(true);
+ await page.locator('#unrelated-dialog').evaluate(a=>a.remove());
+ await placed(page);
 });
 
 test('edge scratch focus plants real paws and completes after Pause and Resume',async({page},info)=>{

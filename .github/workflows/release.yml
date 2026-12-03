@@ -44,4 +44,7 @@ jobs:
           if [[ "$RELEASE_TAG" == *-* ]]; then
             release_flags+=(--prerelease)
           fi
-          gh release create "$RELEASE_TAG" dist/pixel-cat-card.js dist/pixel-cat-card.manifest.json dist/SHA256SUMS "${release_flags[@]}" --title "Pixel Cat Card $RELEASE_TAG" --notes-file docs/RELEASE_NOTES.md
+          notes="$RUNNER_TEMP/pixel-cat-release-notes.md"
+          awk -v heading="## Pixel Cat Card ${RELEASE_TAG#v}" '$0 == heading { found=1; next } found && /^## / { exit } found { print }' docs/RELEASE_NOTES.md > "$notes"
+          test -s "$notes"
+          gh release create "$RELEASE_TAG" dist/pixel-cat-card.js dist/pixel-cat-card.manifest.json dist/SHA256SUMS "${release_flags[@]}" --title "Pixel Cat Card $RELEASE_TAG" --notes-file "$notes"

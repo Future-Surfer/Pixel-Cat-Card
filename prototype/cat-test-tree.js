@@ -12,7 +12,50 @@ const testTree={
  ],
  pivot:{x:52,y:43},length:11
 };
+// Manual drops can use the narrower seated silhouette on a shared platform.
+const treeSeatBounds=new WeakMap();
+function seatBounds(rows,scale,facing,x){
+ let bounds=treeSeatBounds.get(rows);
+ if(!bounds){
+  let left=24,right=0;
+  for(const row of rows)for(let i=0;i<row.length;i++)if(row[i]!=='.'){left=Math.min(left,i);right=Math.max(right,i+1);}
+  bounds=[left,right];treeSeatBounds.set(rows,bounds);
+ }
+ const [left,right]=facing<0?[24-bounds[1],24-bounds[0]]:bounds;
+ return [x+left*scale,x+right*scale];
+}
 window.pixelCatTreeV1={
+ dropSpot(a,surface,wanted,art){
+  const same=s=>s?.el===surface.el&&Math.abs(s.top-surface.top)<2;
+  const seated=[],reserved=[];
+  for(const [peer,entry] of a.social?.owners?.()||[]){
+   if(peer===a||entry.root!==a.root||!peer.active||peer.stranded)continue;
+   if(peer.userHeld){
+    const drop=peer.dragState;
+    if(drop?.phase==='fall'){
+     const target=peer.surfaces?.find(s=>s.id===drop.targetId);
+     if(same(target))reserved.push(seatBounds(art.sit,peer.scale,peer.facing,target.left+drop.offset));
+    }
+    continue;
+   }
+   if(!same(peer.support)||peer.motion||peer.climb||peer.social?.episode||!peer.drawnRows)continue;
+   seated.push(peer);
+   reserved.push(seatBounds(peer.drawnRows,peer.scale,peer.drawnFacing??peer.facing,peer.idle?.placement?.x??peer.x));
+  }
+  const clear=x=>{
+   const [left,right]=seatBounds(art.sit,a.scale,a.facing,x);
+   return left>=surface.left&&right<=surface.right&&
+    reserved.every(([l,r])=>right<=l||left>=r)&&a.social?.clear?.(surface,x,seated)!==false;
+  };
+  const origin=Math.max(surface.min,Math.min(surface.max,wanted));
+  if(clear(origin))return origin;
+  for(let offset=a.scale;offset<=surface.max-surface.min+a.scale;offset+=a.scale){
+   const left=Math.max(surface.min,origin-offset),right=Math.min(surface.max,origin+offset);
+   if(clear(left))return left;
+   if(clear(right))return right;
+  }
+  return null;
+ },
  mount(a){
   const dock=a.shadowRoot?.querySelector('.dock');
   if(!dock)return;
@@ -55,15 +98,22 @@ window.pixelCatTreeV1={
   node.append(canvas,...ropeHosts,toy,ball);dock.append(node);dock.style.setProperty('--test-tree-height',(model.height+24)*s+'px');
   a.catTree={node,canvas,toy,ropeHosts,scale:s,model,pass:new WeakMap(),clock:0,impulses:[]};
  },
- geometry(a){
-  const tree=a.catTree,h=a.home;if(!tree||!h||tree.node.isConnected===false)return null;
+ geometry(a,h=a.home){
+  const tree=a.catTree;if(!tree||!h||tree.node.isConnected===false)return null;
   const model=tree.model||testTree;return {tree,model,s:tree.scale,x:h.right+4-model.width*tree.scale,y:h.top-model.height*tree.scale};
  },
- surfaces(a){
-  const g=this.geometry(a);if(!g)return;
-  const {tree,s,x,y,model}=g,r=a.home.rectSnapshot;
+ surfaces(a,owner=a){
+  if(!owner.catTree)return;
+  const own=owner===a,dock=own?a.home?.rectNode:owner.catTree.node.parentElement;
+  if(!own&&!dock)return;
+  const rect=own?a.home?.rectSnapshot:window.pixelCatSurfaceWorldV1.rect(a.root,dock);
+  const g=own?this.geometry(a):this.geometry(owner,{right:rect.right-4,top:rect.bottom});
+  if(!g)return;
+  const {tree,s,x,y,model}=g,rectSnapshot=own?rect:{left:rect.left,top:rect.top,width:rect.width,height:rect.height};
   for(const [level,p] of model.platforms.entries()){
-   a.surfaces.push({id:p.id,el:tree.node,rectNode:a.home.rectNode,rectSnapshot:r,left:x+p.left*s,right:x+p.right*s,top:y+p.top*s,label:p.label,source:'authored tree',tree:level+1});
+   const id=own?p.id:'guest-tree:'+owner.ownerKey+':'+(level+1);
+   const label=own?p.label:(owner.config.name||'Cat')+' · '+p.label;
+   a.surfaces.push({id,el:tree.node,rectNode:dock,rectSnapshot,left:x+p.left*s,right:x+p.right*s,top:y+p.top*s,label,source:'authored tree',tree:level+1,treeOwner:owner});
   }
  },
  face(a,level=1){
@@ -103,7 +153,7 @@ window.pixelCatTreeV1={
   tree.impulses.push({at:tree.clock,strength,direction,shake});
   if(tree.impulses.length>8)tree.impulses.shift();
  },
- land(a){if(a.support?.tree)this.impact(a.catTree,1,a.facing);},
+ land(a){if(a.support?.tree)this.impact((a.support.treeOwner||a).catTree,1,a.facing);},
  tick(a,t){
   const g=this.geometry(a);if(!g)return;
   const {tree,s,x,y}=g,raw=t-(tree.last??t);tree.last=t;

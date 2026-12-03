@@ -97,11 +97,9 @@
       if (!root) return;
       let view = views.get(root);
       if (!view || view.path !== location.pathname) {
-        view = {path:location.pathname, focus:'', cards:0, next:new WeakMap(), counts:{}};
+        view = {path:location.pathname, focus:'', panels:new Set(), next:new WeakMap(), counts:{}};
         views.set(root, view);
       }
-      view.cards++;
-      this.cleanup = () => { if (!--view.cards && views.get(root) === view) {window.pixelCatDashboardChaseV1?.resetFocus(view);window.pixelCatLabScratchV1?.reset(view);views.delete(root);} };
       const shadow = this.shadowRoot || this.attachShadow({mode:'open'});
       shadow.innerHTML = '<ha-card header="Behaviour Lab"><div class="card-content"><label>Focus <select><option value="">Natural behaviour</option></select></label><p></p></div></ha-card>';
       const select = shadow.querySelector('select'), status = shadow.querySelector('p');
@@ -113,21 +111,33 @@
         view.counts = {};
         view.next = new WeakMap();
         view.probeAt = 0;
-        refresh();
+        for(const refresh of view.panels)refresh();
       };
       const refresh = () => {
         select.value = view.focus;
+        if(!view.focus){
+          clearInterval(this.timer);this.timer=null;
+          status.textContent='Choose a focus for the cats on this view until you reload.';
+          return;
+        }
+        this.timer??=setInterval(refresh,1000);
         const cats = (window.pixelCatPrimaryV1?.current() || []).filter(a => a.root === root);
         const ready=scenarios[view.focus]?.ready||(a=>window.pixelCatClimbV1?.ready(a));
         const busy = cats.filter(a => !ready(a) || a.idle?.pose === 'sleep').length;
-        status.textContent = view.focus
-          ? [`${cats.length} cats (${busy} busy)`, ...scenarios[view.focus].counters.map(k => `${k}: ${view.counts[k] || 0}`)].join(' · ')
-          : 'Choose a focus for the cats on this view until you reload.';
+        status.textContent=[`${cats.length} cats (${busy} busy)`,...scenarios[view.focus].counters.map(k=>`${k}: ${view.counts[k]||0}`)].join(' · ');
+      };
+      view.panels.add(refresh);
+      this.cleanup=()=>{
+        view.panels.delete(refresh);
+        if(!view.panels.size&&views.get(root)===view){
+          window.pixelCatDashboardChaseV1?.resetFocus(view);
+          window.pixelCatLabScratchV1?.reset(view);
+          views.delete(root);
+        }
       };
       refresh();
-      this.timer = setInterval(refresh, 1000);
     }
-    disconnectedCallback() { clearInterval(this.timer); this.cleanup?.(); this.cleanup = null; }
+    disconnectedCallback() { clearInterval(this.timer); this.timer=null; this.cleanup?.(); this.cleanup = null; }
   }
   customElements.define('pixel-cat-behaviour-lab', BehaviourLab);
   (window.customCards ||= []).push({type:'pixel-cat-behaviour-lab',name:'Pixel Cat Behaviour Lab',description:'Temporarily favour a behaviour on this view.'});

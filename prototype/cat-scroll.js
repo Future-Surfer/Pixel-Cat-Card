@@ -5,10 +5,44 @@ const catScrollRoots=new WeakMap();
 const catOverlayGuards=new WeakMap(),catLayoutAttached=new WeakSet();
 const catScrollRect=(state,el)=>{if(!state.rects.has(el))state.rects.set(el,el.getBoundingClientRect());return state.rects.get(el);};
 const catScrollPoint=(p,dx,dy,cache)=>{if(!p||typeof p!=='object')return p;if(cache.has(p))return cache.get(p);const n={...p};cache.set(p,n);if(Number.isFinite(n.x))n.x+=dx;if(Number.isFinite(n.y))n.y+=dy;if(n.lookAt)n.lookAt=catScrollPoint(n.lookAt,dx,dy,cache);return n;};
+const catEntityDialogScrolls=new WeakMap();
+let catDialogCheck;
 const catScrollLayout={
+ entityDialogScroll(event){
+  if(event?.type!=='scroll')return false;
+  if(!catEntityDialogScrolls.has(event))catEntityDialogScrolls.set(event,!!event.composedPath?.().some(node=>node.localName==='ha-more-info-dialog'));
+  return catEntityDialogScrolls.get(event);
+ },
+ hasBlockingDialog(frameTime){
+  const polling=Number.isFinite(frameTime);
+  if(polling&&catDialogCheck&&frameTime>=catDialogCheck.at&&frameTime-catDialogCheck.at<100)return catDialogCheck.blocked;
+  const visible=el=>{
+   const rect=el.getBoundingClientRect();
+   if(!rect.width||!rect.height)return false;
+   for(let node=el;node;node=node.parentElement||node.getRootNode?.()?.host){
+    const style=getComputedStyle(node);
+    if(style.visibility==='hidden'||style.visibility==='collapse'||style.opacity==='0')return false;
+   }
+   return true;
+  };
+  const visit=root=>{
+   for(const el of root.children||[]){
+    if(el.localName==='ha-more-info-dialog'||el.hidden||el.inert||el.getAttribute('aria-hidden')==='true')continue;
+    const native=['dialog','ha-dialog','ha-drawer'].includes(el.localName)&&
+     (el.open===true||el.hasAttribute('open'));
+    const modal=el.getAttribute('role')==='dialog'&&el.getAttribute('aria-modal')==='true';
+    if((native||modal||el.localName.startsWith('hui-dialog-edit-'))&&visible(el))return true;
+    if((el.shadowRoot&&visit(el.shadowRoot))||visit(el))return true;
+   }
+   return false;
+  };
+  const blocked=visit(document);
+  if(polling)catDialogCheck={at:frameTime,blocked};
+  return blocked;
+ },
  // Dialog discovery is identical for actors in the same view/RAF. Keep local
  // disconnected/navigation/visibility guards ahead of the shared result.
- attach(a){if(catLayoutAttached.has(a)||typeof a.blocked!=='function')return;catLayoutAttached.add(a);const original=a.blocked;a.blocked=function(frameTime){if(document.hidden||location.pathname!==this.href||!this.isConnected||this.root?.editMode)return true;if(!this.root||!Number.isFinite(frameTime))return original.call(this);let cached=catOverlayGuards.get(this.root);if(cached?.at===frameTime)return cached.value;const value=original.call(this);catOverlayGuards.set(this.root,{at:frameTime,value});window.pixelCatMonitorV1?.diagnostics?.count('overlayScans');return value;};},
+ attach(a){if(catLayoutAttached.has(a)||typeof a.blocked!=='function')return;catLayoutAttached.add(a);const original=a.blocked;a.blocked=function(frameTime){if(document.hidden||location.pathname!==this.href||!this.isConnected||this.root?.editMode)return true;if(!this.root||!Number.isFinite(frameTime))return original.call(this);let cached=catOverlayGuards.get(this.root);if(cached?.at===frameTime)return cached.value;const value=original.call(this,frameTime);catOverlayGuards.set(this.root,{at:frameTime,value});window.pixelCatMonitorV1?.diagnostics?.count('overlayScans');return value;};},
  mark(a,event){
   a.scrollTranslation=null;
   if(event?.type!=='scroll'||!a.root||a.config?.scroll_reuse===false)return;

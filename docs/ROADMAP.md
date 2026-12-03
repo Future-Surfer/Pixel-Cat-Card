@@ -1,6 +1,6 @@
 # Pixel Cat roadmap
 
-Updated 10 November 2026. **Sole forward plan.** [Current state](CURRENT_STATE.md) records delivered facts; [feature contracts](FEATURE_DETAILS.md) describe current behaviour.
+Updated 19 November 2026. **Sole forward plan.** [Current state](CURRENT_STATE.md) records delivered facts; [feature contracts](FEATURE_DETAILS.md) describe current behaviour.
 
 ## Vision and principles
 
@@ -140,6 +140,8 @@ Semantic POIs need deliberate exact-version integration into a grip/mouth/contac
 ## Artwork backlog
 
 As features develop, record useful new sequences and variants in the [visual variety intake](design/SEQUENCE_VARIETY_IDEAS.md). Edge-scratching rhythm, glance, tentative touch and finishing-paw accents are ideas awaiting draft/review, not runtime commitments.
+
+**ART-13 · Planned — accessible, reusable artwork catalogue.** After current release acceptance work, inventory the existing sources and expose a documented catalogue, then a versioned portable JSON pack, a searchable read-only visual browser and image exports. Start from the existing Studio library and exact saved versions; preserve palettes, timing, contacts, tracks, provenance and separate review/integration status. Pilot reuse in one project outside Home Assistant before considering npm or a separate repository. [Assessment, staged deliverables and acceptance gates](design/ARTWORK_CATALOGUE.md). No artwork migration or publication is authorised by this planning item.
 
 | ID / status | Scope |
 | --- | --- |

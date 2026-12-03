@@ -2,16 +2,24 @@
 // Held and release-flight states are local to this actor, never a shared pause.
 const catDrag={
  grip(clip,facing){const [x,y]=clip.anchor,half=clip.anchorAtCellCenter?.5:0;return [facing<0?23-x+half:x+half,y+half];},
- target(a,x,top){
+ target(a,x,top,art=a.dragBinding?.art){
   const feet=top+23*a.scale;
   const box=window.pixelCatBoxV1?.project(a,x,top);
   const targets=(a.surfaces||[]).filter(s=>s.el?.isConnected!==false&&!s.narrow&&Number.isFinite(s.min)&&Number.isFinite(s.max)&&s.max>=s.min&&s.top>=feet-2*a.scale)
-   .map(s=>({surface:s,x:Math.max(s.min,Math.min(s.max,x))}))
-   .filter(p=>Math.abs(p.x-x)<=8*a.scale&&a.social?.clear?.(p.surface,p.x)!==false)
+   .map(s=>{
+    const clamped=Math.max(s.min,Math.min(s.max,x));
+    if(Math.abs(clamped-x)>8*a.scale)return null;
+    const tree=s.tree&&art?.sit&&window.pixelCatTreeV1;
+    const spot=tree?tree.dropSpot(a,s,clamped,art):a.social?.clear?.(s,clamped)!==false?clamped:null;
+    return spot===null?null:{surface:s,x:spot};
+   }).filter(Boolean)
    .filter(p=>!box||p.surface.el!==box.owner&&!p.surface.el?.contains?.(box.node));
   if(box)targets.push(box);
   targets.sort((p,q)=>p.surface.top-q.surface.top||Math.abs(p.x-x)-Math.abs(q.x-x));
-  const target=targets[0];
+  const centre=x+12*a.scale;
+  const tree=targets.find(({surface:s})=>s.tree&&centre>=s.left&&centre<=s.right);
+  // A drop aimed at a platform can pass through that tree's enclosing card.
+  const target=tree?targets.find(({surface:s})=>s.tree||!s.el?.contains?.(tree.surface.el)):targets[0];
   return target&&box&&target.surface.top===box.surface.top?box:target||null;
  },
  install(a,art){
@@ -54,7 +62,7 @@ const catDrag={
   a.x=d.x;a.y=d.top+23*s;a.draw(clip.rows);a.svg.style.transform=`translate(${d.x}px,${d.top}px)`;
   a.svg.style.filter=`drop-shadow(${3*s}px ${4*s}px ${1.5*s}px rgba(0,0,0,.24))`;
   a.setAttribute('data-activity','held');a.setAttribute('data-pose','lifted');a.setAttribute('data-frame','lifted-1');a.setAttribute('data-sequence-id',clip.sequenceId);
-  d.target=this.target(a,d.x,d.top);this.preview(a,d.target);a.renderMoodDebug?.(performance.now());a.status('Picked up · release above a surface; Escape cancels');
+  d.target=this.target(a,d.x,d.top,art);this.preview(a,d.target);a.renderMoodDebug?.(performance.now());a.status('Picked up · release above a surface; Escape cancels');
  },
  release(a,t,art){
   const d=a.dragState;if(!d?.target){this.restore(a);return false;}
@@ -89,7 +97,14 @@ const catDrag={
   const u=Math.min(1,d.elapsed/d.duration),x=Math.max(s.min,Math.min(s.max,s.left+d.offset)),rows=u<.85?(art.freefallSequence?.frames?.[0]||art.across[2]):art.across.at(-1);
   const feet=d.fromTop+this.bottom(rows)*a.scale;
   a.x=d.fromX+(x-d.fromX)*u;a.y=feet+(s.top-feet)*u*u;a.draw(rows);a.setAttribute('data-activity','drop');a.setAttribute('data-pose','drop');a.setAttribute('data-frame-origin',u<.85?(art.freefallSequence?.origins?.[0]||'mixed'):art.frameProvenance?.across?.at(-1)||'human');a.renderMoodDebug?.(t);a.status('Landing after pickup');
-  if(u===1){this.finish(a,s,x,t);a.publishLanding?.({kind:'jump',fromY:Math.min(s.top,d.fromTop+23*a.scale),y:s.top,target:s,x},t);}
+  if(u===1){
+   const tree=s.tree&&art.sit&&window.pixelCatTreeV1;
+   const landingX=tree?tree.dropSpot(a,s,x,art):x;
+   if(landingX===null){this.restore(a);return true;}
+   this.finish(a,s,landingX,t);
+   if(tree)a.seatAfterTreeDrop?.(t);
+   a.publishLanding?.({kind:'jump',fromY:Math.min(s.top,d.fromTop+23*a.scale),y:s.top,target:s,x:landingX},t);
+  }
   return true;
  },
  uninstall(a){

@@ -43,7 +43,7 @@ For a dev install alongside Marketplace, serve the dev bundle from a versioned p
 | Layer | Current evidence | Remaining boundary |
 | --- | --- | --- |
 | Node contracts | Packaging/artwork, motion/contact, perception/behaviour, props, persistence, lifecycle and media; 192 walking-edge cases include half-size kitten scales | Broader composed feature journeys and statistical calibration |
-| Browser | Actual `dist/pixel-cat-card.js`; editor save/reload, adult/kitten paint, cached navigation/Pause, theme/reflow, reduced motion, pointer/Escape cancellation and edge-scratch contact/completion/removal | Synthetic local host, Chromium only; not real HA or a physical phone |
+| Browser | Packaged bundle in Chromium at desktop and narrow widths, including nested Sections and Masonry hosts, the settings from #43 with four cats, repeated `hass` assignment, More Info click handling, reflow, reduced motion, shared tree drops, and editor and pointer journeys | Synthetic hosts model selected Home Assistant contracts. Live installation and physical device checks are separate. |
 | Seeded simulation | Explicit VM randomness/virtual clocks in the interaction fixture; fixed PR seed and five nightly/release seeds | More scenario families must adopt the shared seed helper |
 | Manual release/device | Current release history records actual evidence | Isolated clean install/update/reinstall/restore, physical touch/inertia, PiDisplay FPS and wider accessibility remain open |
 
@@ -51,7 +51,9 @@ For a dev install alongside Marketplace, serve the dev bundle from a versioned p
 
 Browser setup starts and closes its own loopback-only, read-only synthetic fixture in the runner process. It has no Studio/store endpoints and uses isolated browser contexts. Playwright retains failure screenshots/traces and per-test synthetic actor/console diagnostics under `.test-artifacts/browser/`; no automatic retries hide an unstable result. For a workspace-only browser install, set `PLAYWRIGHT_BROWSERS_PATH` to an ignored local directory before installation and test execution. `PIXEL_CAT_BROWSER_PORT` overrides the default `8774`.
 
-CI retains the existing required `build-and-test` job, adds browser smoke and Windows replay jobs, and uploads scoped diagnostics with `always()` even after failure. The nightly soak runs the declared seeds independently. New jobs report on PRs; branch-protection requirements are unchanged. New features should declare released/experimental scope and cover success, voluntary non-participation, interruption, cleanup, affected scale/age/direction/geometry combinations and browser evidence where layout/input matters. Keep unverified device and release gates explicit.
+Home Assistant documents [Marketplace validation](https://contributors.home-assistant.io/marketplace/reference/validation/) with `hacs/action` and `category: plugin` for dashboard cards. The Marketplace workflow runs it on pushes and pull requests. The browser suite exercises the [custom-card API](https://contributors.home-assistant.io/frontend/custom-ui/card/) with the release bundle. Home Assistant's [frontend test suites](https://contributors.home-assistant.io/frontend/development/testing/) validate its own frontend, including built-in dashboards.
+
+CI runs the required `build-and-test` job, browser smoke and Windows replay, and uploads scoped diagnostics with `always()` even after failure. The nightly soak runs the declared seeds independently. New features should declare released or experimental scope and cover success, voluntary non-participation, interruption, cleanup, affected scale, age, direction and geometry, and browser evidence where layout or input matters. Keep unverified device and release checks explicit.
 
 ## Source map
 

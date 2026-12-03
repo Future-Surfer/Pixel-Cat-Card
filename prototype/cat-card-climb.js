@@ -62,6 +62,7 @@ window.pixelCatCardClimbV1={
  },
  treeRoute(a,target,origin){
   if(!origin||(!origin.home&&!origin.tree)||origin.id!==a.support?.id||a.config.climbing===false||a.carriedToy||target.narrow)return null;
+  if((origin.treeOwner&&origin.treeOwner!==a)||(target.treeOwner&&target.treeOwner!==a))return null;
   const fromLevel=origin.tree||0,toLevel=target.tree;
   if(Math.abs(toLevel-fromLevel)!==1)return null;
   const face=window.pixelCatTreeV1?.face(a,Math.max(fromLevel,toLevel));
