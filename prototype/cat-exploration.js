@@ -15,7 +15,7 @@ const catExploration={
   const q=this.observe(a,t);if(!q)return false;
   const mood=a.ensureMood(),r=()=>mood.random(),v=a.config.mood_behaviour?mood.values:{playfulness:.4,sleepiness:.35,alertness:.25};
   const residence=Math.max(0,Math.min(1,1-(t-q.since)/q.horizon)),s=a.support;
-  const points=s.narrow?[]:tools.points(s).filter(p=>Number.isFinite(p.x)&&p.x>=s.min&&p.x<=s.max&&Math.abs(p.x-a.x)>=6*a.scale&&(!a.social?.corridor||a.social.corridor(s,p.x)));
+  const points=s.narrow?[]:tools.points(s).filter(p=>Number.isFinite(p.x)&&p.x>=s.min&&p.x<=s.max&&Math.abs(p.x-a.x)>=6*a.scale&&(s.tree||a.social?.corridor?.(s,p.x)!==false));
   const choices=[{kind:'stay',weight:.25+.5*v.sleepiness+.4*residence}];
   if(points.length)choices.push({kind:'local',weight:.55+.6*residence});
   if(!localOnly)choices.push({kind:'leave',weight:.65+.4*v.alertness+.2*v.playfulness});

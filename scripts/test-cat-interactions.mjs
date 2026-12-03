@@ -99,5 +99,29 @@ for(let seed=0;seed<6;seed++){reset();box.Math=seededMath((rootSeed+seed)>>>0);c
 console.log('PASS: real motion onset/gaze/dwell/blindness/dedup, view isolation and frozen world time, stable traits, authored pat contact in actual ticks at 3 scales/both sides, independent ambush fade/landing, Home cleanup, exclusive observed interception with misses/no homing, and bounded encounters.');
 
 // Real ordinary tick schedules: same world/mood/seeds, varying only the age policy.
-const activity={};for(const stage of ['adult','senior','kitten']){let idle=0,moving=0;for(const seed of [7,19,43]){reset();const actor=cat('activity-'+seed,100);actor.lifeStage=stage;actor.config.interaction_behaviour=false;actor.config.social_behaviour=false;actor.deadline=time+10000;actor.mood=new CatMood('activity-'+seed,{seed});actor.mood.held=false;let state=seed;box.Math=Object.assign(Object.create(Math),{random:()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;}});for(let frame=0;frame<5400;frame++){time+=1000/60;actor.tick(time);if(actor.motion)moving++;else idle++;}}activity[stage]={idle,moving,idleFraction:Number((idle/(idle+moving)).toFixed(3))};}
-assert.deepEqual(activity.adult,activity.senior);assert.ok(activity.kitten.idleFraction<activity.adult.idleFraction-.08,JSON.stringify(activity));assert.ok(activity.kitten.idleFraction>.1,'Activity preference retains meaningful quiet time');console.log(JSON.stringify({ordinaryActivity:activity,seeds:[7,19,43],secondsPerSeed:90,equalGeometry:true}));
+const activitySeeds=[7,19,43,61,103,199,503,991,1009,1103,2081,3001];
+const secondsPerSeed=120,activity={};
+for(const stage of ['adult','senior','kitten']){
+ let idle=0,moving=0;
+ for(const seed of activitySeeds){
+  reset();
+  const actor=cat('activity-'+seed,100);
+  actor.lifeStage=stage;
+  actor.config.interaction_behaviour=false;
+  actor.config.social_behaviour=false;
+  actor.deadline=time+10000;
+  actor.mood=new CatMood('activity-'+seed,{seed});
+  box.Math=seededMath(seed);
+  for(let frame=0;frame<secondsPerSeed*60;frame++){
+   time+=1000/60;
+   actor.tick(time);
+   if(actor.motion)moving++;
+   else idle++;
+  }
+ }
+ activity[stage]={idle,moving,idleFraction:Number((idle/(idle+moving)).toFixed(3))};
+}
+assert.deepEqual(activity.adult,activity.senior);
+assert.ok(activity.kitten.idleFraction<activity.adult.idleFraction-.08,JSON.stringify(activity));
+assert.ok(activity.kitten.idleFraction>.1,'Activity preference retains meaningful quiet time');
+console.log(JSON.stringify({ordinaryActivity:activity,seeds:activitySeeds,secondsPerSeed,equalGeometry:true}));

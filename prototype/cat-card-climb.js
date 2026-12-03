@@ -98,7 +98,7 @@ window.pixelCatCardClimbV1={
  edge(a,face,from,target,x,mode,sides=face.edges||['left','right'],limit=64){
   const s=a.scale,w=a.worldRect,m=window.pixelCatClimbModelV1,assets=window.pixelCatClimbAssetsV1;
   const probe=m.runtimeProbe(a.constructor,cardClimbArt(),{...a.config,grip_max_rise:30,climbWorld:w},s);
-  const clear=(f,x)=>a.social?.clear(f,x)!==false,fit=f=>flightFits(f,w,s,m.framePlacement);
+  const clear=(f,x)=>f.tree||a.social?.clear(f,x)!==false,fit=f=>flightFits(f,w,s,m.framePlacement);
   const quick=mode.endsWith('wall-jump'),min=quick?0:4,direction=mode.endsWith('ascent')||target.top<=from.top?1:-1;
   const speed=Math.max(.25,Math.min(3,Number(a.config.climb_speed)||2));
   const draft={...assets,config:{...m.defaults,entryPose:'side',entry:'jump-up',exitPose:'none',tempo:Math.min(6,2*speed),decisionHold:160,maxCycles:24}};
@@ -165,7 +165,7 @@ window.pixelCatCardClimbV1={
   a.climb.plan=plan;a.climb.elapsed=0;a.climb.nativeTransfer={faceId:choice.face.id,rect:{...choice.face.rect},node:next.tree?a.catTree?.node:a.cardGeometry.byOwner.get(choice.face.panelId),tree:next.tree?Math.max(a.support.tree||0,target.tree):0,kind:choice.result.route.kind,releaseAt:plan.releaseAt};a.route=[];a.setAttribute('data-native-transfer',choice.result.route.kind);if(next.manualWallJump)a.setAttribute('data-wall-jump-command','wall-jump');return true;
  },
  audit(a){const e=a.climb,n=e.nativeTransfer;if(!n)return true;if(n.node?.isConnected===false)return false;const base=a.surfaces.find(s=>s.id===e.base.id),target=a.surfaces.find(s=>s.id===e.goalSurface.id),face=n.tree?window.pixelCatTreeV1?.face(a,n.tree):this.reconcile(a)?.faces.find(f=>f.id===n.faceId);if(!base||!target||!face)return false;const dx=base.left-e.geometry[0],dy=base.top-e.geometry[1];if(['left','right','top','bottom'].some(k=>Math.abs(face.rect[k]-n.rect[k]-(k==='left'||k==='right'?dx:dy))>.75))return false;
-  if(!n.releaseChecked&&e.elapsed+50>=n.releaseAt){const flight=e.plan.segments.at(-1).jump,x=flight.landingX+dx;if(x<target.min||x>target.max||a.social?.clear(target,x)===false)return false;n.releaseChecked=true;}return true;
+  if(!n.releaseChecked&&e.elapsed+50>=n.releaseAt){const flight=e.plan.segments.at(-1).jump,x=flight.landingX+dx;if(x<target.min||x>target.max||(!target.tree&&a.social?.clear(target,x)===false))return false;n.releaseChecked=true;}return true;
  },
  debug(a,add){
   const g=this.reconcile(a);if(!g)return;for(const p of g.panels){if(!p.visible||!p.connected)continue;const r=p.rect;add('rect',{x:r.left,y:r.top,width:r.right-r.left,height:r.bottom-r.top,rx:p.radius,fill:'none',stroke:'#008da8','stroke-width':1.5,'data-card-outline':p.id,'data-card-permission':p.permissionReason||'eligible','stroke-dasharray':p.permissionReason?'4 3':'none'});if(p.permissionReason)add('text',{x:r.left+5,y:r.top+14,fill:'#78623b','font-size':10,'data-card-exclusion':p.id},p.permissionReason);}

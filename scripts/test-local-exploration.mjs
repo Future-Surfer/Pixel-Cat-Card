@@ -25,6 +25,7 @@ for(const r of [.05,.4,.9]){const a=cat(surface(),r),b=cat(surface(),r);b.surfac
 // No ungrounded or commanded work is commandeered; opt-out retains old behaviour.
 for(const change of [{command:'home'},{goal:'s::left'},{motion:{kind:'jump'}},{play:{}},{previewPose:'lookdown'},{toyHunt:{}},{social:{episode:{}}},{paused:true},{userHeld:true},{config:{local_exploration:false}}]){const a=Object.assign(cat(),change);assert.equal(h.plan(a,now,tools),false);assert.equal(a.attrs['data-exploration'],undefined);}
 {const a=cat();a.social={corridor:()=>false};assert.ok(h.plan(a,now,tools,true));assert.equal(a.route.length,0,'Occupied local corridors produce a quiet alternative');}
+{const a=cat(surface(),.8);a.support.tree=2;a.social={corridor:()=>false};assert.ok(h.plan(a,now,tools,true));assert.equal(a.route.length,1,'An occupied tree level still offers a local walk');a.advance(now);assert.equal(a.motion.kind,'walk');assert.equal(a.motion.target,a.support);}
 {const a=cat();a.support.narrow=true;assert.ok(h.plan(a,now,tools,true));assert.equal(a.route.length,0,'Narrow perches cannot invent local walk room');}
 // Commands and already-selected social responses precede the leisure layer in actual plan().
 {const a=cat();a.config={mood_behaviour:true};a.decisionLayer=()=>({decide:()=>{a.deadline=9000;return true;}});a.plan();assert.equal(a.deadline,9000);assert.equal(a.attrs['data-exploration'],undefined);}

@@ -72,9 +72,9 @@ for(const [age,scale] of [['adult',2],['kitten',1]]){
  }
  let t=0;a.x=lower.min-20*scale;
  for(const platform of [lower,upper]){
-  const from=a.support,clear=a.social.clear;a.social.clear=s=>s!==platform;
-  assert.equal(N.treeRoute(a,platform,from),null,'Occupied tree destination is rejected');
-  a.social.clear=clear;
+  const from=a.support;
+  a.social.clear=s=>!s.tree;
+  assert.ok(N.treeRoute(a,platform,from),'Occupied tree platforms still allow a climb');
   const path=b.window.pixelCatPointRoutesV1.plan(a,platform,platform.min);assert.ok(path,age+' checked climb to level '+platform.tree);
   a.route=path;N.start(a,path[0],t);assert.ok(a.climb?.nativeTransfer?.tree);assert.ok(a.climb.plan.segments.some(s=>s.kind==='climb'&&b.window.pixelCatClimbAssetsV1.frames.some(f=>f.id===s.frame.id)),'Tree uses authored side frames');
   const end=t+25000;while(a.climb&&t<end){t+=16;C.tick(a,t,art);}

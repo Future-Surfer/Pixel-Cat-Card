@@ -21,9 +21,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-// Pixel Cat Card 1.1.1 | MIT | https://github.com/Future-Surfer/Pixel-Cat-Card
+// Pixel Cat Card 1.1.2 | MIT | https://github.com/Future-Surfer/Pixel-Cat-Card
 (()=>{'use strict';
-if(window.pixelCatCardRelease){if(window.pixelCatCardRelease.version!=="1.1.1")console.warn('Pixel Cat Card: multiple versions loaded; remove duplicate resources and reload.');return;}
+if(window.pixelCatCardRelease){if(window.pixelCatCardRelease.version!=="1.1.2")console.warn('Pixel Cat Card: multiple versions loaded; remove duplicate resources and reload.');return;}
 if(customElements.get('pixel-cat-home')){console.warn('Pixel Cat Card: a separate roaming runtime is already loaded; migrate its resources before loading this bundle.');return;}
 
 // Module: pixel-cat-roaming-art.js
@@ -773,6 +773,29 @@ names:["Alfie","Archie","Arthur","Atlas","Bagel","Bailey","Basil","Beans","Bear"
 name(random=Math.random){const used=new Set((window.pixelCatPrimaryV1?.current?.()||[]).map(a=>a.config.name)),pool=this.names.filter(n=>!used.has(n)),choices=pool.length?pool:this.names;return choices[Math.min(choices.length-1,Math.floor(random()*choices.length))];},
 hold(pose,clip,i,rate=1){if(pose==='loaf'&&clip.roles?.[i]==='cycle')return (i===clip.roles.indexOf('cycle')?8000:1200)*rate;return clip.durations[i]*rate*(pose==='scratch'&&clip.roles?.[i]==='cycle'?this.scratchCycleMs/180:1);},
 departureAnchor(old,art){if(old.pose!=='backRoll'||!old.anchor)return null;const clip=art.idleSequences.backRoll,offset=clip.frames[0][23].lastIndexOf('R')-clip.anchors[0][0];return [old.anchor[0]+offset,old.anchor[1]];},
+backRollFits(a,art,t,contact,feet,bounds){
+const s=a.support,old=a.idle,clip=art.idleSequences?.backRoll;
+if(!clip||s.narrow||s.bed||s.iglooRoof||s.internal||a.bedInside||a.bedEntry||!['loaf','alertLying','sit','sithead'].includes(old?.pose))return false;
+const facing=a.facing,scale=a.scale,frame={rows:clip.frames[0],anchor:clip.anchors[0]};
+const bridge=this.restBridge(art,old.pose,'backRoll',old,a.config,t);
+const bearing=contact(old,'backRoll',bridge.length?{rows:bridge[0]}:frame,facing,scale,a.x);
+const rollBearing=bridge.length?bearing+(frame.anchor[0]-feet(frame.rows)[0])*facing*scale:bearing;
+let left=Infinity,right=-Infinity;
+const span=(rows,anchor,at)=>{
+const b=bounds(rows),x=at-(facing<0?23-anchor[0]:anchor[0])*scale;
+left=Math.min(left,x+(facing<0?24-b.right:b.left)*scale);
+right=Math.max(right,x+(facing<0?24-b.left:b.right)*scale);
+};
+bridge.forEach(rows=>span(rows,feet(rows),bearing));
+clip.frames.forEach((rows,i)=>span(rows,clip.anchors[i],rollBearing));
+if(left<s.left||right>s.right)return false;
+if(!s.home)return true;
+for(const furniture of s.rectNode?.children||[]){
+const box=furniture.getBoundingClientRect();
+if(box.width&&box.height&&left<box.right&&right>box.left)return false;
+}
+return true;
+},
 alertExit(art,old,config={},now=0){
 const clip=art.idleSequences.alertLying,rate=Math.max(80,Number(config.idle_frame_ms)||250)/250,indices=clip.roles.flatMap((r,i)=>r==='exit'?[i]:[]),current=clip.frames.indexOf(old?.rows),frames=[],holds=[];
 let remaining=indices.reduce((n,i)=>n+clip.durations[i]*rate,0);
@@ -817,6 +840,7 @@ const up=[...walkToSit].reverse();
 const standing=pose=>['walk','stand','look','sniff','perch','lookdown','rub','wiggle','postScratch'].includes(pose);
 const timed=frames=>{frames.holds=frames.map(()=>100);return frames;};
 if(to==='backRoll'&&from==='loaf')return [];
+if(to==='backRoll'&&seated)return [...sitToLoaf];
 if(to===from)return [];
 if(from==='alertLying'){
 const frames=this.alertExit(art,old,config,now),rise=[...sitToLoaf].reverse();
@@ -1215,6 +1239,12 @@ const clip=art.idleSequences?.[pose];if(!clip)return null;const gaze=clip.gazes?
 const local=pose==='bat'?art.interactionContacts.bat.point[0]+.5:Math.min(23,gaze.x+.5),choices=[1,-1].map(facing=>({facing,x:Math.round((target.x-(facing>0?local:24-local)*a.scale)/a.scale)*a.scale})).filter(o=>o.x>=target.s.min&&o.x<=target.s.max);
 return choices.sort((x,y)=>Math.abs(x.x-a.x)-Math.abs(y.x-a.x))[0]||null;
 },
+localToy(a,toy){
+const s=this.surface(a,toy),floor=a.support;
+if(!s||!floor||s.id!==floor.id&&!(s.toyHomeOwner===a&&floor.home&&s.el===floor.el&&s.top===floor.top))return null;
+const point=a.observedToyPoint(toy,s);
+return point&&{toy,s:floor,x:point.x,y:point.y};
+},
 begin(a,kind,target,t,art=window.pixelCatRoamingExtrasV1){
 if(!this.free(a)||a.carriedToy&&kind!=='drop')return false;const pose=kind==='food'||kind==='pickup'?'eat':kind==='bat'?'bat':'nose',plan=kind==='drop'&&a.support?.id===target.s.id?{facing:a.facing,x:a.x}:this.plan(a,target,pose,art);if(!plan)return false;
 const path=a.pathTo(target.s);if(!path)return false;const p=target.toy;if(kind==='pickup'&&p?.asset?.mouthCarryable===false)return false;if(p&&(p.claimedBy||p.carrier||p.ballMotion))return false;
@@ -1254,14 +1284,14 @@ if(a.carriedToy){if(q.clock>=q.dropAt&&!a.support?.home&&!a.support?.narrow)this
 if(this.reclaim(a,t,art))return;this.follow(a,t);
 if(a.config.bowl_eating!==false&&this.appetite(a,t)>.3&&this.random(a)<.12){const target=this.bowlTarget(a,a);if(target&&this.begin(a,'food',target,t,art))return;}
 if(a.config.toy_carrying===false||!a.propScene?.enabled||this.random(a)>.3)return;
-const options=a.propScene.props.filter(p=>p.asset.affordance!=='scratch'&&!p.carrier&&!p.claimedBy&&!p.ballMotion&&!p.releaseFall&&p.id!==q.justDropped&&p.cooldownUntil<=a.propScene.time).map(toy=>{const s=this.surface(a,toy),point=s&&a.observedToyPoint(toy,s);return point&&{toy,s,x:point.x,y:point.y};}).filter(o=>o&&o.s.id===a.support?.id&&Math.abs(o.x-(a.x+12*a.scale))<65*a.scale);
+const options=a.propScene.props.filter(p=>p.asset.affordance!=='scratch'&&!p.carrier&&!p.claimedBy&&!p.ballMotion&&!p.releaseFall&&p.id!==q.justDropped&&p.cooldownUntil<=a.propScene.time).map(toy=>this.localToy(a,toy)).filter(o=>o&&Math.abs(o.x-(a.x+12*a.scale))<65*a.scale);
 if(options.length){const option=options[Math.floor(this.random(a)*options.length)];this.begin(a,this.random(a)<.65&&option.toy.asset.mouthCarryable!==false?'pickup':'nose',option,t,art);}
 },
 reclaim(a,t,art){
 const q=a.mouthState;if(!q.possessiveToy||q.clock>=q.possessiveUntil||q.clock<(q.reclaimAfter||0))return false;
 const p=a.propScene?.props.find(p=>p.id===q.possessiveToy);if(!p||p.carrier||p.claimedBy||p.releaseFall||p.ballMotion)return false;
-const s=this.surface(a,p),point=s&&a.observedToyPoint(p,s);if(!point||s.id!==a.support?.id||this.random(a)>.65)return false;
-q.reclaimAfter=q.clock+12000;return this.begin(a,'pickup',{toy:p,s,x:point.x,y:point.y},t,art);
+const target=this.localToy(a,p);if(!target||this.random(a)>.65)return false;
+q.reclaimAfter=q.clock+12000;return this.begin(a,'pickup',target,t,art);
 },
 follow(a,t){
 if(!a.config.interaction_behaviour||!a.config.social_behaviour||!a.social?.propMemory)return;const q=a.mouthState;if(q.clock<(q.nextFollow||0))return;
@@ -1284,9 +1314,8 @@ const targets=(a.surfaces||[]).filter(s=>s.el?.isConnected!==false&&!s.narrow&&N
 .map(s=>{
 const clamped=Math.max(s.min,Math.min(s.max,x));
 if(Math.abs(clamped-x)>8*a.scale)return null;
-const tree=s.tree&&art?.sit&&window.pixelCatTreeV1;
-const spot=tree?tree.dropSpot(a,s,clamped,art):a.social?.clear?.(s,clamped)!==false?clamped:null;
-return spot===null?null:{surface:s,x:spot};
+if(s.tree)return {surface:s,x:art?.sit?window.pixelCatTreeV1?.dropSpot(a,s,clamped,art)??clamped:clamped};
+return a.social?.clear?.(s,clamped)===false?null:{surface:s,x:clamped};
 }).filter(Boolean)
 .filter(p=>!box||p.surface.el!==box.owner&&!p.surface.el?.contains?.(box.node));
 if(box)targets.push(box);
@@ -1374,7 +1403,6 @@ a.x=d.fromX+(x-d.fromX)*u;a.y=feet+(s.top-feet)*u*u;a.draw(rows);a.setAttribute(
 if(u===1){
 const tree=s.tree&&art.sit&&window.pixelCatTreeV1;
 const landingX=tree?tree.dropSpot(a,s,x,art):x;
-if(landingX===null){this.restore(a);return true;}
 this.finish(a,s,landingX,t);
 if(tree)a.seatAfterTreeDrop?.(t);
 a.publishLanding?.({kind:'jump',fromY:Math.min(s.top,d.fromTop+23*a.scale),y:s.top,target:s,x:landingX},t);
@@ -1506,7 +1534,7 @@ if(a.config.local_exploration===false||a.command||a.goal||a.motion||a.play||a.pr
 const q=this.observe(a,t);if(!q)return false;
 const mood=a.ensureMood(),r=()=>mood.random(),v=a.config.mood_behaviour?mood.values:{playfulness:.4,sleepiness:.35,alertness:.25};
 const residence=Math.max(0,Math.min(1,1-(t-q.since)/q.horizon)),s=a.support;
-const points=s.narrow?[]:tools.points(s).filter(p=>Number.isFinite(p.x)&&p.x>=s.min&&p.x<=s.max&&Math.abs(p.x-a.x)>=6*a.scale&&(!a.social?.corridor||a.social.corridor(s,p.x)));
+const points=s.narrow?[]:tools.points(s).filter(p=>Number.isFinite(p.x)&&p.x>=s.min&&p.x<=s.max&&Math.abs(p.x-a.x)>=6*a.scale&&(s.tree||a.social?.corridor?.(s,p.x)!==false));
 const choices=[{kind:'stay',weight:.25+.5*v.sleepiness+.4*residence}];
 if(points.length)choices.push({kind:'local',weight:.55+.6*residence});
 if(!localOnly)choices.push({kind:'leave',weight:.65+.4*v.alertness+.2*v.playfulness});
@@ -3163,7 +3191,7 @@ const attentionWinner = (candidates,x,y) => candidates.filter(c=>c.active&&!c.us
 const visitWeight = (visits,id,now) => {const v=visits?.get(id);return v?Math.max(.025,1-Math.exp(-Math.max(0,now-v.at)/60000))/(1+v.count*.15):1;};
 const weightedPick = (items,weight,random=Math.random) => {const weights=items.map(weight),total=weights.reduce((a,b)=>a+b,0);let p=random()*total;return items.find((_,i)=>(p-=weights[i])<0)||items.at(-1);};
 const lookDownFacing=(surface,x,scale,facing=1)=>{if(!surface||surface.home||surface.internal&&!surface.poses?.includes('lookdown'))return null;const left=Math.abs(x-surface.left),right=Math.abs(surface.right-(x+24*scale));if(!surface.narrow&&Math.min(left,right)>8*scale)return null;return Math.abs(left-right)<scale?facing:left<right?-1:1;};
-const idlePoseWeight=(pose,history,peek)=>{const recent=Array.isArray(history)?history:history?[history]:[],distance=[...recent].reverse().findIndex(p=>p.pose===pose);return (distance===0?.05:distance===1?.35:distance===2?.65:1)*(pose==='lookdown'?(peek===null?0:3):({backRoll:.15,alertLying:.6,sleep:.5,yawn:.5,meow:.12,chatter:.08,scratch:.85}[pose]||1));};
+const idlePoseWeight=(pose,history,peek)=>{const recent=Array.isArray(history)?history:history?[history]:[],distance=[...recent].reverse().findIndex(p=>p.pose===pose);return (distance===0?.05:distance===1?.35:distance===2?.65:1)*(pose==='lookdown'?(peek===null?0:3):({backRoll:4,alertLying:.6,sleep:.5,yawn:.5,meow:.12,chatter:.08,scratch:.85}[pose]||1));};
 const restingPoints = surface => {const {min,max}=surface;if(surface.home)return [{id:'bed',x:Math.min(max,min+20*(surface.scale||2)),weight:1}];const base=max-min<12?[{id:'perch',x:(min+max)/2,weight:1}]:[{id:'left',x:min,weight:2},{id:'right',x:max,weight:2},{id:'middle',x:(min+max)/2,weight:1}];return [...base,...surface.roamPoints||[],...surface.propPoints||[],...surface.inspectionPoints||[]];};
 const loafBridge = (...args) => window.pixelCatPolishV1.restBridge(...args);
 const deepElements = (root, predicate) => {
@@ -3798,7 +3826,7 @@ else if(!this.play&&!this.social?.episode&&t>this.deadline) {this.plan();}
 else {
 if(!this.idle||this.idle.support!==this.support.id||t>=this.idle.poseUntil||this.inspectionPending){
 const oldIdle=this.idle,previousFacing=this.facing,oldPose=this.idle?.pose||'walk';
-const base=this.support.poses?.length?this.support.poses:this.support.home||this.support.internal?['alertLying','loaf','sit','sithead','clean','look','stretch','stand','sniff','scratch','yawn','sleep','meow']:['backRoll','alertLying','perch','sit','sithead','glance','clean','loaf','look','lookdown','stand','scratch','yawn','meow','chatter'];const peek=lookDownFacing(this.support,this.x,this.scale,this.facing),choices=base.filter(p=>(window.pixelCatBehaviourV1?.allowed(this,CAT_ART.idleSequences?.[p])!==false)&&(p!=='backRoll'||['loaf','alertLying'].includes(oldPose))&&(p!=='lookdown'||peek!==null)&&(!['sniff','scratch','yawn','sleep','meow','chatter'].includes(p)||CAT_ART.idleSequences?.[p]));
+const base=this.support.poses?.length?this.support.poses:this.support.home||this.support.internal?['backRoll','alertLying','loaf','sit','sithead','clean','look','stretch','stand','sniff','scratch','yawn','sleep','meow']:['backRoll','alertLying','perch','sit','sithead','glance','clean','loaf','look','lookdown','stand','scratch','yawn','meow','chatter'];const peek=lookDownFacing(this.support,this.x,this.scale,this.facing),choices=base.filter(p=>(window.pixelCatBehaviourV1?.allowed(this,CAT_ART.idleSequences?.[p])!==false)&&(p!=='backRoll'||window.pixelCatPolishV1?.backRollFits(this,CAT_ART,t,idleTransitionContact,idleContact,catBounds))&&(p!=='lookdown'||peek!==null)&&(!['sniff','scratch','yawn','sleep','meow','chatter'].includes(p)||CAT_ART.idleSequences?.[p]));
 if(!this.support.narrow&&!this.support.poses?.length&&this.config.mood_behaviour&&CAT_ART.idleSequences?.sleep&&window.pixelCatBehaviourV1?.allowed(this,CAT_ART.idleSequences.sleep)!==false&&!choices.includes('sleep'))choices.push('sleep');const inspection=this.inspectionPending;let pose=this.previewPose||this.play?.pose||this.previewBedPose||this.social?.restPose()||this.labPose||(inspection?'look':weightedPick(choices,p=>idlePoseWeight(p,this.recentPoses,peek)*(window.pixelCatBehaviourV1?.weight(this,CAT_ART.idleSequences?.[p])??1)*(this.social?.poseWeight(p)||1)*(window.pixelCatPostRestV1?.poseWeight(this,p)||1),this.config.mood_behaviour?()=>this.ensureMood().random():Math.random));if(!pose||window.pixelCatBehaviourV1?.allowed(this,CAT_ART.idleSequences?.[pose])===false)pose='stand';this.recentPoses||=[];this.recentPoses.push({pose});if(this.recentPoses.length>3)this.recentPoses.shift();if(['glance','lookdown'].includes(pose)&&!CAT_ART.idleSequences?.[pose])pose='sit';if(pose==='lookdown'&&peek!==null)this.facing=peek;this.inspectionPending=null;if(inspection)this.facing=inspection.lookAt.x>=this.x+12*this.scale?1:-1;this.idleSequence=(this.idleSequence||0)+1;
 this.labPose=this.previewBedPose=null;if((this.support?.bedOwner||this).config.bed_style==='box'?window.pixelCatBoxV1?.begin(this,pose,t):window.pixelCatBedEntryV1?.beforeIdle(this,pose,t,CAT_ART,groundedFront))return;
 const poseConfig=pose==='bat'?{...this.config,bat_stroke:this.play?.strokes?.[this.play.strokeIndex]}:this.config,first=idleSample(CAT_ART,pose,0,poseConfig);
@@ -4163,7 +4191,7 @@ return null;
 edge(a,face,from,target,x,mode,sides=face.edges||['left','right'],limit=64){
 const s=a.scale,w=a.worldRect,m=window.pixelCatClimbModelV1,assets=window.pixelCatClimbAssetsV1;
 const probe=m.runtimeProbe(a.constructor,cardClimbArt(),{...a.config,grip_max_rise:30,climbWorld:w},s);
-const clear=(f,x)=>a.social?.clear(f,x)!==false,fit=f=>flightFits(f,w,s,m.framePlacement);
+const clear=(f,x)=>f.tree||a.social?.clear(f,x)!==false,fit=f=>flightFits(f,w,s,m.framePlacement);
 const quick=mode.endsWith('wall-jump'),min=quick?0:4,direction=mode.endsWith('ascent')||target.top<=from.top?1:-1;
 const speed=Math.max(.25,Math.min(3,Number(a.config.climb_speed)||2));
 const draft={...assets,config:{...m.defaults,entryPose:'side',entry:'jump-up',exitPose:'none',tempo:Math.min(6,2*speed),decisionHold:160,maxCycles:24}};
@@ -4230,7 +4258,7 @@ plan.segments.at(-1).jump.motion.target={...target,source:target};
 a.climb.plan=plan;a.climb.elapsed=0;a.climb.nativeTransfer={faceId:choice.face.id,rect:{...choice.face.rect},node:next.tree?a.catTree?.node:a.cardGeometry.byOwner.get(choice.face.panelId),tree:next.tree?Math.max(a.support.tree||0,target.tree):0,kind:choice.result.route.kind,releaseAt:plan.releaseAt};a.route=[];a.setAttribute('data-native-transfer',choice.result.route.kind);if(next.manualWallJump)a.setAttribute('data-wall-jump-command','wall-jump');return true;
 },
 audit(a){const e=a.climb,n=e.nativeTransfer;if(!n)return true;if(n.node?.isConnected===false)return false;const base=a.surfaces.find(s=>s.id===e.base.id),target=a.surfaces.find(s=>s.id===e.goalSurface.id),face=n.tree?window.pixelCatTreeV1?.face(a,n.tree):this.reconcile(a)?.faces.find(f=>f.id===n.faceId);if(!base||!target||!face)return false;const dx=base.left-e.geometry[0],dy=base.top-e.geometry[1];if(['left','right','top','bottom'].some(k=>Math.abs(face.rect[k]-n.rect[k]-(k==='left'||k==='right'?dx:dy))>.75))return false;
-if(!n.releaseChecked&&e.elapsed+50>=n.releaseAt){const flight=e.plan.segments.at(-1).jump,x=flight.landingX+dx;if(x<target.min||x>target.max||a.social?.clear(target,x)===false)return false;n.releaseChecked=true;}return true;
+if(!n.releaseChecked&&e.elapsed+50>=n.releaseAt){const flight=e.plan.segments.at(-1).jump,x=flight.landingX+dx;if(x<target.min||x>target.max||(!target.tree&&a.social?.clear(target,x)===false))return false;n.releaseChecked=true;}return true;
 },
 debug(a,add){
 const g=this.reconcile(a);if(!g)return;for(const p of g.panels){if(!p.visible||!p.connected)continue;const r=p.rect;add('rect',{x:r.left,y:r.top,width:r.right-r.left,height:r.bottom-r.top,rx:p.radius,fill:'none',stroke:'#008da8','stroke-width':1.5,'data-card-outline':p.id,'data-card-permission':p.permissionReason||'eligible','stroke-dasharray':p.permissionReason?'4 3':'none'});if(p.permissionReason)add('text',{x:r.left+5,y:r.top+14,fill:'#78623b','font-size':10,'data-card-exclusion':p.id},p.permissionReason);}
@@ -4795,7 +4823,7 @@ const testTree={
  ],
  pivot:{x:52,y:43},length:11
 };
-// Manual drops can use the narrower seated silhouette on a shared platform.
+// Prefer room between seated cats. Crowding never vetoes a drop.
 const treeSeatBounds=new WeakMap();
 function seatBounds(rows,scale,facing,x){
  let bounds=treeSeatBounds.get(rows);
@@ -4837,7 +4865,7 @@ window.pixelCatTreeV1={
    if(clear(left))return left;
    if(clear(right))return right;
   }
-  return null;
+  return origin;
  },
  mount(a){
   const dock=a.shadowRoot?.querySelector('.dock');
@@ -5168,7 +5196,7 @@ window.pixelCatDashboardChaseV1={
 
 })();
 
-window.pixelCatCardRelease=Object.freeze({version:"1.1.1",sourceHash:"9d13f88b8e7a219e69bfd4bdab8523adba00fa8ede191467aa29d95722429d2b"});
+window.pixelCatCardRelease=Object.freeze({version:"1.1.2",sourceHash:"ea3cfd8cc0ac3263f8f4405f03fd12e7cc73320b876a2a7cf52e358bcba4c52a"});
 const card=window.customCards?.find(c=>c.type==='pixel-cat-home');if(card){card.name='Pixel Cat Card';card.documentationURL='https://github.com/Future-Surfer/Pixel-Cat-Card#readme';}
-console.info('Pixel Cat Card',"1.1.1");
+console.info('Pixel Cat Card',"1.1.2");
 })();

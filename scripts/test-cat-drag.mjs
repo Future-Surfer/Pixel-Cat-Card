@@ -113,7 +113,7 @@ console.log('PASS: shared box landing for drops at multiple heights/scales and i
  assert.equal(drag.target(a,50,20).surface,shelf,'A different card still catches the fall first');
  a.surfaces.pop();
  a.social.clear=surface=>surface!==tree;
- assert.equal(drag.target(a,50,20).surface,roof,'An occupied tree does not become a landing target');
+ assert.equal(drag.target(a,50,20).surface,tree,'An occupied tree still takes priority over its card shell');
 }
 const tree=box.window.pixelCatTreeV1;
 {
@@ -125,9 +125,12 @@ const tree=box.window.pixelCatTreeV1;
  const spot=tree.dropSpot(a,platform,112,art);
  assert(spot>=124&&spot<=138,'A drop can choose a nearby clear seat next to a stationary adult');
  a.social.owners=()=>new Map([[first,{root}],[second,{root}]]);
- assert.equal(tree.dropSpot(a,platform,125,art),null,'A full platform declines the next adult rather than overlapping');
+ assert.equal(tree.dropSpot(a,platform,125,art),125,'A full platform uses the requested seat when overlap is unavoidable');
  const lower={...platform,id:'lower',top:330};
  assert.equal(tree.dropSpot(a,lower,125,art),125,'Occupancy on the upper level leaves the lower level available');
  a.social.owners=()=>new Map([[first,{root}],[{...second,userHeld:true,dragState:{phase:'fall',targetId:platform.id,offset:38},surfaces:[platform]},{root}]]);
- assert.equal(tree.dropSpot(a,platform,125,art),null,'A simultaneous fall reserves its intended seat before touchdown');
+ assert.equal(tree.dropSpot(a,platform,125,art),125,'A simultaneous fall cannot veto another drop');
+ const crowd=Array.from({length:20},(_,index)=>[{...(index%2?first:second)},{root}]);
+ a.social.owners=()=>new Map(crowd);
+ assert.equal(tree.dropSpot(a,platform,125,art),125,'An already crowded level still accepts more cats');
 }

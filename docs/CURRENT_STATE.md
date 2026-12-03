@@ -20,6 +20,12 @@ The [entity-card media recipe](../scripts/media-recipes/entity-card.mjs) draft 3
 
 The Home Assistant dev build keeps cats opaque during layout recovery, shows a still cat with a Reduce Motion notice, supports drops onto shared trees, and avoids cat route searches on native entity clicks. Natural behaviour leaves the lab idle. The live Testing view passed a cross-tree drop and repeated temperature-dialog opens. [Dev deployment and verification](history/TESTING_DASHBOARD_DEV_2026-12-02.md).
 
-The [v1.1.1 release notes](RELEASE_NOTES.md#pixel-cat-card-111) reconcile public main, the deployed dev build and the local shared-platform seating work. [Coverage and remaining checks](DEVELOPMENT.md#test-coverage-and-failure-replay) include the reported card settings in synthetic Sections and Masonry views, native entity click handling and the unresolved real-dashboard report.
+The [v1.1.2 release notes](RELEASE_NOTES.md#pixel-cat-card-112) reconcile all changes since the published v1.1.0, including the later dev fixes. The earlier unpublished v1.1.1 candidate remains tagged. [Coverage and remaining checks](DEVELOPMENT.md#test-coverage-and-failure-replay) include the reported card settings in synthetic Sections and Masonry views and native entity click handling.
+
+The 3 December HA dev build also allows drops, walking and climbs on an occupied tree level. Drops use a clear seat when available and allow overlap otherwise. The Testing dashboard loaded the exact dev bundle (`a1682a3eed96ec50…`) with 27 cats running.
+
+The subsequent HA dev bundle (`92ff062f253157f8…`) raises the back-roll pose weight from 0.15 to 4.0, accepts seated entry through the authored sit-to-loaf bridge, and checks the full roll against surface edges and home furniture. Beds and enclosed rests remain excluded. The browser fixture verified the exact animation on a clear home floor, and the live dashboard loaded the bundle with 27 cats running. The natural occurrence rate on the live dashboard remains unmeasured.
+
+The current HA dev bundle (`8e290a4f59ba2d51…`) fixes home-mouse pickup and reclaim when the toy uses a separate ID for the cat’s current floor. Regression coverage checks actual mouth contact, observation, and exclusion of toys on other levels. The live Testing dashboard loaded the bundle and rendered the mouse toy.
 
 Live stores, personal dashboards/backups, deployment identities, historical attachments and uncleared reference images remain outside this repository. Never infer an artwork receipt for a different saved version.
