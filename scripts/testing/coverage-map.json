@@ -3,9 +3,13 @@
   "meaning": "Ownership and evidence map, not a line-coverage percentage or proof that all combinations are tested.",
   "browserChecks": {
     "bundle": "packaged bundle paints independent adult and kitten actors",
+    "sections": "four cats with the reported settings survive the Sections lifecycle",
+    "masonry": "four cats with the reported settings survive the Masonry lifecycle",
+    "nativeEntity": "entity clicks open More Info without looking up cat routes",
     "editor": "real editor saves, reloads and preserves unknown YAML settings",
     "navigation": "manual Pause survives cached view leave and reconnect",
     "reflow": "theme and viewport reflow retain usable actors and Pause",
+    "layoutOpacity": "dashboard resize keeps cats opaque and stops watching former surfaces",
     "motionPreference": "reduced motion keeps a still cat visible and resumes roaming when cleared",
     "handling": "pointer pickup and Escape cancellation preserve manual Pause",
     "sharedTreeDrop": "two adult cats can be dropped onto the same shared tree platform",
@@ -53,7 +57,7 @@
       "id": "ui-and-lifecycle",
       "feature": "Editor, controls, dragging, diagnostics, pause and navigation/layout lifecycle",
       "suitePattern": "^test-(cat-(setup|home-editor|drag|monitor|debug|diagnostics|scroll)|dashboard-return|world-authority|scroll-overlay|layout-settling|endurance-metrics|force-action-preview|editor-workbench)\\.mjs$",
-      "browser": ["editor", "navigation", "reflow", "motionPreference", "handling", "sharedTreeDrop", "naturalLab"],
+      "browser": ["editor", "navigation", "sections", "masonry", "nativeEntity", "reflow", "layoutOpacity", "motionPreference", "handling", "sharedTreeDrop", "naturalLab"],
       "openChecks": ["Full keyboard and touch accessibility", "Physical phone/tablet and PiDisplay performance", "Scrolling/drag release across more real dashboard layouts"]
     },
     {

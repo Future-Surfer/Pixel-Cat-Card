@@ -28,6 +28,114 @@ test('packaged bundle paints independent adult and kitten actors',async({page})=
  await expect(page.locator('#first').getByRole('button',{name:'Pause',exact:true})).toBeVisible();
  await expect.poll(()=>page.locator('#first').evaluate(a=>a.svg.querySelectorAll('rect').length)).toBeGreaterThan(0);
 });
+
+async function checkReportedCards(page, viewTag) {
+  await page.evaluate(viewTag => {
+   document.querySelector('#world').remove();
+   const view = document.createElement(viewTag);
+   const cards = view.attachShadow({mode:'open'});
+   cards.innerHTML = '<style>:host{display:block}#roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}</style><div id="roster"></div>';
+   document.querySelector('#mount').append(view);
+   const config = {
+    type:'custom:pixel-cat-home', life_stage:'adult', name:'Smudge', color:'#000000',
+    primary_home:true, bed_style:'box', arrival:'igloo', show_controls:false, debug_labels:false,
+    mood_behaviour:true, social_behaviour:true, interaction_behaviour:true, dashboard_props:true,
+    prop_reactions:true, landing_reactions:true, startle_followups:true, test_cat_tree:true,
+    card_climbing:true, native_vertical_surfaces:true, debug_mood:true, settling_mode:'default',
+    shared_home_surfaces:false, cat_id:'smudge', bed_primary_color:'#70818d', floor_shadow:false,
+    toy_balls:2, temperament:{boldness:0.25, patience:0.25}
+   };
+   const roster = cards.querySelector('#roster');
+   for (let index = 0; index < 4; index++) {
+    const cat = document.createElement(config.type.slice(7));
+    cat.setConfig(index === 0 ? config : {...config, cat_id:`companion-${index}`, name:`Companion ${index}`});
+    cat.hass = {states:{}};
+    roster.append(cat);
+   }
+  }, viewTag);
+  const cats = page.locator(`${viewTag} pixel-cat-home`);
+  const actorStatus = () => cats.evaluateAll(actors => actors.map(cat => ({
+   world: cat.root?.localName, grid: cat.getGridOptions(), masonry: cat.getCardSize(),
+   painted: !!cat.signature && !cat.suspended && getComputedStyle(cat.layer).visibility === 'visible' &&
+    getComputedStyle(cat.layer).opacity === '1' && !!cat.svg.querySelector('rect')
+  })));
+  const expected = Array.from({length:4}, () => ({
+   world:viewTag, grid:{columns:6, rows:'auto', min_columns:3}, masonry:2, painted:true
+  }));
+  await expect.poll(actorStatus).toEqual(expected);
+  await cats.evaluateAll(actors => {
+   for (const cat of actors) {
+    const layer = cat.layer;
+    for (const state of ['19','20','21']) cat.hass = {states:{'sensor.temperature':{state}}};
+    if (cat.layer !== layer) throw new Error('An entity update remounted the cat');
+   }
+  });
+
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(cats.locator('[data-reduced-motion-cat]:visible')).toHaveCount(4);
+  await expect(cats.locator('[data-reduced-motion-notice]:visible')).toHaveCount(4);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await expect.poll(actorStatus).toEqual(expected);
+
+  const layersBeforeDetach = await page.locator(viewTag).evaluate(view => {
+   window.detachedView = view;
+   const layers = [...view.shadowRoot.querySelectorAll('pixel-cat-home')].map(cat => cat.layer);
+   view.remove();
+   return layers.map(layer => layer.isConnected);
+  });
+  expect(layersBeforeDetach).toEqual([false, false, false, false]);
+  await page.evaluate(() => document.querySelector('#mount').append(window.detachedView));
+  await expect.poll(actorStatus).toEqual(expected);
+}
+
+test('four cats with the reported settings survive the Sections lifecycle', async ({page}) => {
+ await checkReportedCards(page, 'hui-sections-view');
+});
+
+test('four cats with the reported settings survive the Masonry lifecycle', async ({page}) => {
+ await checkReportedCards(page, 'hui-masonry-view');
+});
+
+test('entity clicks open More Info without looking up cat routes', async ({page}) => {
+ await placed(page);
+ await page.evaluate(() => {
+  const tile = document.createElement('hui-tile-card');
+  const shadow = tile.attachShadow({mode:'open'});
+  shadow.innerHTML = '<ha-card><span role="button" tabindex="0">Temperature</span><p>Ordinary surface</p></ha-card>';
+  const card = shadow.querySelector('ha-card');
+  card.style.cssText = 'display:block;position:absolute;bottom:20px;right:25px;width:200px;height:80px;background:white';
+  const dialog = document.createElement('ha-more-info-dialog');
+  dialog.hidden = true;
+  dialog.innerHTML = '<section role="dialog" aria-modal="true" aria-label="Temperature details">19 °C</section>';
+  dialog.querySelector('section').style.cssText = 'position:fixed;top:12px;right:12px;background:white;padding:8px';
+  shadow.querySelector('[role="button"]').addEventListener('click', () => {dialog.hidden = false;});
+  document.querySelector('.stage').append(tile);
+  document.body.append(dialog);
+  const cats = [...document.querySelectorAll('pixel-cat-home')];
+  window.routesDuringClicks = [];
+  let routes = 0;
+  // Count only the lookup for this test surface, regardless of autonomous route work.
+  window.addEventListener('click', () => {
+   routes = 0;
+   for (const cat of cats) cat.surfaces = [...cat.surfaces.filter(s => s.el !== card),{el:card,id:'fixture-tile'}];
+  }, {capture:true});
+  for (const cat of cats) {
+   const pathTo = cat.pathTo;
+   cat.pathTo = function (...args) {
+    if (args[0]?.id !== 'fixture-tile') return pathTo.apply(this,args);
+    routes++;
+    return null;
+   };
+  }
+  document.addEventListener('click', () => {window.routesDuringClicks.push(routes);});
+ });
+ await page.getByText('Ordinary surface',{exact:true}).click();
+ await page.getByRole('button',{name:'Temperature', exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Temperature details'})).toBeVisible();
+ expect(await page.evaluate(() => window.routesDuringClicks)).toEqual([2,0]);
+ await expect.poll(() => page.locator('#first').evaluate(cat => !cat.suspended && cat.layer.style.visibility === 'visible')).toBe(true);
+});
+
 test('real editor saves, reloads and preserves unknown YAML settings',async({page})=>{
  await page.getByRole('button',{name:'Edit cat',exact:true}).click();
  await page.locator('#editor').getByLabel('Name',{exact:true}).fill('Nori');
