@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "name": "Pixel Cat Card",
-  "version": "1.1.1",
-  "sourceHash": "9d13f88b8e7a219e69bfd4bdab8523adba00fa8ede191467aa29d95722429d2b",
+  "version": "1.1.2",
+  "sourceHash": "ea3cfd8cc0ac3263f8f4405f03fd12e7cc73320b876a2a7cf52e358bcba4c52a",
   "artifact": {
     "file": "pixel-cat-card.js",
-    "bytes": 799384,
-    "sha256": "ece5739d386fd4fd064f74d722db636b04518c8cc512195f5c3bcc032b0c5c51"
+    "bytes": 800772,
+    "sha256": "da71ef82f73c36104b32f8fb1f1e567fa897a089b25453749e58dafb89569b10"
   },
   "modules": [
     {
@@ -19,7 +19,7 @@
     },
     {
       "file": "pixel-cat-affordances.js",
-      "sha256": "f6843511e4b71422cdeb251cd131be6d14fb7d38c402c3474f6a1550d9eb009f"
+      "sha256": "ad38bb064a863b6cee10dc8ab55b6ca1b66fb73bfc821ec07c3ccc6563fdb74c"
     },
     {
       "file": "pixel-cat-behaviours.js",
@@ -27,15 +27,15 @@
     },
     {
       "file": "pixel-cat-roaming.js",
-      "sha256": "19b8dd247fc7ae2c04f7d11d1b7ba43b79694697a18b151f8618005fc4891956"
+      "sha256": "c868e7f014d56476974b86b0fe255fc716bd901ad18682bbf4b2a39224079126"
     },
     {
       "file": "pixel-cat-climbing.js",
-      "sha256": "d04c438cc6f7fbc9653eab87e394b86e54b3f90b5cc419ddf046ce41a0bebd44"
+      "sha256": "38cc88a1dd0861a75ed20918b2c37b114bf1fd39b6bb044e6a559e53278d5869"
     },
     {
       "file": "pixel-cat-box.js",
-      "sha256": "a69b6f2928f9feb76875ef8548918f491b31cfc9b968093e07edb5b8afc75029"
+      "sha256": "eac8ac21a36a53f16ea879b728e69bba21e3202fd342629dffb499b0c917685f"
     },
     {
       "file": "pixel-cat-dashboard-chase.js",

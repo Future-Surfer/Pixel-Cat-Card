@@ -9,9 +9,8 @@ const catDrag={
    .map(s=>{
     const clamped=Math.max(s.min,Math.min(s.max,x));
     if(Math.abs(clamped-x)>8*a.scale)return null;
-    const tree=s.tree&&art?.sit&&window.pixelCatTreeV1;
-    const spot=tree?tree.dropSpot(a,s,clamped,art):a.social?.clear?.(s,clamped)!==false?clamped:null;
-    return spot===null?null:{surface:s,x:spot};
+    if(s.tree)return {surface:s,x:art?.sit?window.pixelCatTreeV1?.dropSpot(a,s,clamped,art)??clamped:clamped};
+    return a.social?.clear?.(s,clamped)===false?null:{surface:s,x:clamped};
    }).filter(Boolean)
    .filter(p=>!box||p.surface.el!==box.owner&&!p.surface.el?.contains?.(box.node));
   if(box)targets.push(box);
@@ -100,7 +99,6 @@ const catDrag={
   if(u===1){
    const tree=s.tree&&art.sit&&window.pixelCatTreeV1;
    const landingX=tree?tree.dropSpot(a,s,x,art):x;
-   if(landingX===null){this.restore(a);return true;}
    this.finish(a,s,landingX,t);
    if(tree)a.seatAfterTreeDrop?.(t);
    a.publishLanding?.({kind:'jump',fromY:Math.min(s.top,d.fromTop+23*a.scale),y:s.top,target:s,x:landingX},t);

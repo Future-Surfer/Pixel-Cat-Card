@@ -29,6 +29,27 @@ test('packaged bundle paints independent adult and kitten actors',async({page})=
  await expect.poll(()=>page.locator('#first').evaluate(a=>a.svg.querySelectorAll('rect').length)).toBeGreaterThan(0);
 });
 
+test('a seated cat can choose the authored back-roll on an open home floor',async({page})=>{
+ const cat=page.locator('#first');
+ await cat.evaluate(a=>a.setConfig({...a.config,include_bed:false,include_bowl:false,show_scratching_post:false,mood_behaviour:true}));
+ await placed(page);
+ await cat.evaluate(a=>{
+  const home=a.home,rows=a.dragBinding.art.sit,t=performance.now();
+  a.support=home;
+  a.x=(home.min+home.max)/2;
+  a.y=home.top;
+  a.facing=1;
+  a.motion=null;
+  a.route=[];
+  a.deadline=t+10000;
+  a.idle={pose:'sit',rows,start:t-1200,poseUntil:t,support:home.id,placement:{x:a.x,top:a.y-24*a.scale},contactX:a.x+14*a.scale};
+  a.ensureMood().random=()=>0;
+ });
+ await expect(cat).toHaveAttribute('data-frame',/^idle-backRoll-/);
+ await expect(cat).toHaveAttribute('data-sequence-id','1e45b460-9a78-46eb-b96d-4dbe33f02801');
+ expect(await cat.evaluate(a=>a.support===a.home)).toBe(true);
+});
+
 async function checkReportedCards(page, viewTag) {
   await page.evaluate(viewTag => {
    document.querySelector('#world').remove();
@@ -223,15 +244,25 @@ test('pointer pickup and Escape cancellation preserve manual Pause',async({page}
  await expect.poll(()=>page.locator('#first').evaluate(a=>!a.userHeld&&!a.dragState&&a.paused)).toBe(true);
 });
 
-test('two adult cats can be dropped onto the same shared tree platform',async({page})=>{
- await page.setViewportSize({width:page.viewportSize().width,height:1100});
+test('a crowded shared tree platform still accepts another cat',async({page})=>{
+ await page.setViewportSize({width:page.viewportSize().width,height:1300});
  await placed(page);
- await page.addStyleTag({content:'#second-host{top:290px}.stage{height:740px}.stage>article{top:680px}'});
- const first=page.locator('#first'),second=page.locator('#second');
+ await page.addStyleTag({content:'#second-host{top:290px}.stage{height:925px}.stage>article{top:860px}'});
+ const first=page.locator('#first'),second=page.locator('#second'),third=page.locator('#third');
  await second.evaluate(a=>a.setConfig({...a.config,life_stage:'adult',post_type:'tree'}));
+ await first.evaluate(a=>{
+  const host=document.createElement('section');
+  host.className='home';
+  host.style.top='620px';
+  const cat=document.createElement('pixel-cat-home');
+  cat.id='third';
+  cat.setConfig({...a.config,cat_id:'browser-olive',name:'Olive'});
+  host.append(cat);
+  document.querySelector('.stage').append(host);
+ });
  const guest='guest-tree:browser-pip:2',own='home:test-tree:upper';
- await expect.poll(()=>first.evaluate((a,id)=>!a.layoutPaused&&a.surfaces.some(s=>s.id===id),guest)).toBe(true);
- for(const cat of [first,second])await cat.getByRole('button',{name:'Pause',exact:true}).click();
+ for(const cat of [first,third])await expect.poll(()=>cat.evaluate((a,id)=>!a.layoutPaused&&a.surfaces.some(s=>s.id===id),guest)).toBe(true);
+ for(const cat of [first,second,third])await cat.getByRole('button',{name:'Pause',exact:true}).click({timeout:5000});
  const drop=async(cat,id,edge)=>{
   const points=await cat.evaluate((a,{id,edge})=>{
    a.support=a.home;a.x=a.home.min+30*a.scale;a.y=a.home.top;a.motion=null;a.route=[];a.idle=null;
@@ -253,6 +284,11 @@ test('two adult cats can be dropped onto the same shared tree platform',async({p
  expect(await page.evaluate(()=>{
   const [first,second]=['#first','#second'].map(id=>document.querySelector(id)),a=first.svg.querySelector('g').getBoundingClientRect(),b=second.svg.querySelector('g').getBoundingClientRect();
   return first.support.el===second.support.el&&first.y===second.y&&a.right<=b.left+.5;
+ })).toBe(true);
+ await drop(third,guest,'min');
+ expect(await page.evaluate(()=>{
+  const [first,second,third]=['#first','#second','#third'].map(id=>document.querySelector(id));
+  return [first,second].every(cat=>cat.support.el===third.support.el&&cat.y===third.y);
  })).toBe(true);
  await second.evaluate(a=>a.setConfig({...a.config,shared_home_surfaces:false}));
  await expect.poll(()=>first.evaluate(a=>!a.layoutPaused&&!a.surfaces.some(s=>s.treeOwner?.config.cat_id==='browser-pip'))).toBe(true);

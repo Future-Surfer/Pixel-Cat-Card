@@ -3,6 +3,7 @@
   "meaning": "Ownership and evidence map, not a line-coverage percentage or proof that all combinations are tested.",
   "browserChecks": {
     "bundle": "packaged bundle paints independent adult and kitten actors",
+    "backRoll": "a seated cat can choose the authored back-roll on an open home floor",
     "sections": "four cats with the reported settings survive the Sections lifecycle",
     "masonry": "four cats with the reported settings survive the Masonry lifecycle",
     "nativeEntity": "entity clicks open More Info without looking up cat routes",
@@ -12,7 +13,7 @@
     "layoutOpacity": "dashboard resize keeps cats opaque and stops watching former surfaces",
     "motionPreference": "reduced motion keeps a still cat visible and resumes roaming when cleared",
     "handling": "pointer pickup and Escape cancellation preserve manual Pause",
-    "sharedTreeDrop": "two adult cats can be dropped onto the same shared tree platform",
+    "sharedTreeDrop": "a crowded shared tree platform still accepts another cat",
     "naturalLab": "Natural behaviour stays idle and transparent dialogs leave cats visible",
     "edgeScratch": "edge scratch focus plants real paws and completes after Pause and Resume",
     "edgeRemoval": "removed scratch edge releases its claim and cancels the focused episode"
@@ -29,7 +30,7 @@
       "id": "motion-and-registration",
       "feature": "Walking, sneaking, running, jumps, routes and pose handoffs",
       "suitePattern": "^test-(roaming-(routing|physics|motion|play|multiple-cats|autonomy|idle|inspection|attention-and-head)|point-routes|motion-options|gallop-runtime|user-refined-runtime|rest-handoffs|stalking-continuity|lookdown-placement|walking-encounters|bed-entry-travel|bed-rest-alignment|refined-actions|refinement-batch|latest-saved-refinements|late-studio-assets)\\.mjs$",
-      "browser": ["bundle", "reflow"],
+      "browser": ["bundle", "reflow", "backRoll"],
       "openChecks": ["Broader authored pose-pair visual review", "More multi-feature browser journeys around edges"]
     },
     {

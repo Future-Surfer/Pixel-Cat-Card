@@ -25,6 +25,43 @@ for(const scale of [1,2,3,4,5,6])for(const facing of [-1,1]){
 }
 function tickAction(a,until,frame=true){for(let t=0;t<=until;t+=50){if(a.route.length){a.support=a.route.at(-1).surface;a.x=a.route.at(-1).x;a.y=a.support.top;a.route=[];}M.step(a,t,art);if(frame&&a.previewPose){const f=idleSample(art,a.previewPose,t,a.config),anchor=f.anchor||[12,23],place={x:a.x,top:a.support.top-(anchor[1]+1)*a.scale};a.idle={pose:a.previewPose};a.attrs['data-frame']='idle-'+a.previewPose+'-'+(f.frame+1);M.frame(a,f.rows,[null,String(place.x),String(place.top)],t,art);}}}
 {
+ const {a,p,home,scene}=fixture();
+ const toyFloor={...home,id:'home-toys:cat',home:false,internal:true,toyHomeOwner:a};
+ a.surfaces=[home,toyFloor];
+ a.support=home;
+ a.config.bowl_eating=false;
+ scene.enabled=true;
+ p.surfaceSuffix=':cat';
+ a.x=M.point(p,toyFloor).x-20*a.scale;
+
+ toyFloor.top+=10;
+ assert.equal(M.localToy(a,p),null,'A toy on a different level is not local');
+ toyFloor.top=home.top;
+ const observe=a.observedToyPoint;
+ a.observedToyPoint=()=>null;
+ assert.equal(M.localToy(a,p),null,'A home mouse must still be observed');
+ a.observedToyPoint=(toy,surface)=>{
+  assert.equal(surface,toyFloor,'Read the mouse on its registered toy floor');
+  return observe(toy,surface);
+ };
+
+ const state=M.state(a,0);
+ state.possessiveToy=p.id;
+ state.possessiveUntil=20000;
+ assert.ok(M.reclaim(a,0,art),'A cat may also reclaim its mouse from the home floor');
+ assert.equal(a.mouthAction.target.s,home);
+ M.cancel(a);
+ a.route=[];
+ state.possessiveToy=null;
+ state.next=0;
+ M.step(a,1,art);
+ assert.equal(a.mouthAction?.kind,'pickup','The normal idle check considers the home mouse');
+ assert.equal(a.route.at(-1).surface,home,'Approach uses the cat’s current floor');
+ tickAction(a,1800);
+ assert.equal(a.carriedToy,p.id,'Physical mouth contact picks up the mouse');
+ assert.equal(a.support,home);
+}
+{
  const {a,p,s}=fixture();a.config.social_behaviour=false;const point=M.point(p,s);assert.equal(M.begin(a,'pickup',{toy:p,s,...point},0,art),true);tickAction(a,1800);assert.equal(a.carriedToy,p.id,'Real eating frames make mouth contact and pick up');assert.equal(a.mouthAction,null);assert.equal(a.previewPose,null);
  a.config.toy_carrying=false;M.step(a,1850,art);assert.equal(a.carriedToy,null,'Disabling carrying releases an existing toy');
 }

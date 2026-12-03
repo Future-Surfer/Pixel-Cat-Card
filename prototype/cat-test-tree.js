@@ -12,7 +12,7 @@ const testTree={
  ],
  pivot:{x:52,y:43},length:11
 };
-// Manual drops can use the narrower seated silhouette on a shared platform.
+// Prefer room between seated cats. Crowding never vetoes a drop.
 const treeSeatBounds=new WeakMap();
 function seatBounds(rows,scale,facing,x){
  let bounds=treeSeatBounds.get(rows);
@@ -54,7 +54,7 @@ window.pixelCatTreeV1={
    if(clear(left))return left;
    if(clear(right))return right;
   }
-  return null;
+  return origin;
  },
  mount(a){
   const dock=a.shadowRoot?.querySelector('.dock');

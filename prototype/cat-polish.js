@@ -22,6 +22,29 @@ window.pixelCatPolishV1={
  name(random=Math.random){const used=new Set((window.pixelCatPrimaryV1?.current?.()||[]).map(a=>a.config.name)),pool=this.names.filter(n=>!used.has(n)),choices=pool.length?pool:this.names;return choices[Math.min(choices.length-1,Math.floor(random()*choices.length))];},
  hold(pose,clip,i,rate=1){if(pose==='loaf'&&clip.roles?.[i]==='cycle')return (i===clip.roles.indexOf('cycle')?8000:1200)*rate;return clip.durations[i]*rate*(pose==='scratch'&&clip.roles?.[i]==='cycle'?this.scratchCycleMs/180:1);},
  departureAnchor(old,art){if(old.pose!=='backRoll'||!old.anchor)return null;const clip=art.idleSequences.backRoll,offset=clip.frames[0][23].lastIndexOf('R')-clip.anchors[0][0];return [old.anchor[0]+offset,old.anchor[1]];},
+ backRollFits(a,art,t,contact,feet,bounds){
+  const s=a.support,old=a.idle,clip=art.idleSequences?.backRoll;
+  if(!clip||s.narrow||s.bed||s.iglooRoof||s.internal||a.bedInside||a.bedEntry||!['loaf','alertLying','sit','sithead'].includes(old?.pose))return false;
+  const facing=a.facing,scale=a.scale,frame={rows:clip.frames[0],anchor:clip.anchors[0]};
+  const bridge=this.restBridge(art,old.pose,'backRoll',old,a.config,t);
+  const bearing=contact(old,'backRoll',bridge.length?{rows:bridge[0]}:frame,facing,scale,a.x);
+  const rollBearing=bridge.length?bearing+(frame.anchor[0]-feet(frame.rows)[0])*facing*scale:bearing;
+  let left=Infinity,right=-Infinity;
+  const span=(rows,anchor,at)=>{
+   const b=bounds(rows),x=at-(facing<0?23-anchor[0]:anchor[0])*scale;
+   left=Math.min(left,x+(facing<0?24-b.right:b.left)*scale);
+   right=Math.max(right,x+(facing<0?24-b.left:b.right)*scale);
+  };
+  bridge.forEach(rows=>span(rows,feet(rows),bearing));
+  clip.frames.forEach((rows,i)=>span(rows,clip.anchors[i],rollBearing));
+  if(left<s.left||right>s.right)return false;
+  if(!s.home)return true;
+  for(const furniture of s.rectNode?.children||[]){
+   const box=furniture.getBoundingClientRect();
+   if(box.width&&box.height&&left<box.right&&right>box.left)return false;
+  }
+  return true;
+ },
  // Only replay exit frames that have not already been shown by idleSample.
  alertExit(art,old,config={},now=0){
   const clip=art.idleSequences.alertLying,rate=Math.max(80,Number(config.idle_frame_ms)||250)/250,indices=clip.roles.flatMap((r,i)=>r==='exit'?[i]:[]),current=clip.frames.indexOf(old?.rows),frames=[],holds=[];
@@ -67,6 +90,7 @@ window.pixelCatPolishV1={
   const standing=pose=>['walk','stand','look','sniff','perch','lookdown','rub','wiggle','postScratch'].includes(pose);
   const timed=frames=>{frames.holds=frames.map(()=>100);return frames;};
   if(to==='backRoll'&&from==='loaf')return [];
+  if(to==='backRoll'&&seated)return [...sitToLoaf];
   if(to===from)return [];
   if(from==='alertLying'){
    const frames=this.alertExit(art,old,config,now),rise=[...sitToLoaf].reverse();
