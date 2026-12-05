@@ -30,7 +30,7 @@ const catDrag={
    e.preventDefault();e.stopPropagation();
    const t=performance.now(),s=a.support;
    a.dragState={pointer:e.pointerId,phase:'held',returnId:s.id,returnOffset:a.x-s.left,paused:a.paused,clientX:e.clientX,clientY:e.clientY,faceX:e.clientX,last:t};
-   a.userHeld=true;window.pixelCatBoxV1?.cancel(a);window.pixelCatPostRestV1?.interrupt(a);
+   a.userHeld=true;a.placementInterest=null;window.pixelCatBoxV1?.cancel(a);window.pixelCatPostRestV1?.interrupt(a);
    window.pixelCatMouthV1?.startled?.(a,t);
    a.social?.finish('picked up');a.cancelPlay(t);
    a.arriving=null;a.arrived=true;a.motion=null;a.route=[];a.idle=null;a.goal=null;a.command=null;a.recallPending=false;a.finishing=false;a.inspectionPending=null;a.requestedPoint=null;a.toyHuntRequested=false;a.toyAssetRequest=null;
@@ -65,7 +65,7 @@ const catDrag={
  },
  release(a,t,art){
   const d=a.dragState;if(!d?.target){this.restore(a);return false;}
-  const target=d.target;d.phase='fall';d.targetId=target.surface.id;d.offset=target.x-target.surface.left;d.surfaceLeft=target.surface.left;d.surfaceTop=target.surface.top;d.fromX=d.x;d.fromTop=Math.min(d.top,target.surface.top-this.bottom(art.lifted.rows)*a.scale);d.elapsed=0;d.last=t;
+  const target=d.target;d.phase='fall';d.box=!!target.owner;d.targetId=target.surface.id;d.offset=target.x-target.surface.left;d.surfaceLeft=target.surface.left;d.surfaceTop=target.surface.top;d.fromX=d.x;d.fromTop=Math.min(d.top,target.surface.top-this.bottom(art.lifted.rows)*a.scale);d.elapsed=0;d.last=t;
   const bottom=this.bottom(art.across.at(-1));d.height=Math.max(0,target.surface.top-bottom*a.scale-d.top);d.duration=Math.max(100,Math.min(1800,1000*Math.sqrt(2*d.height/(900*a.scale))));
   a.svg.style.filter='';a.svg.style.cursor='grab';a.dragMarker?.remove();a.dragMarker=null;a.setAttribute('data-drag-state','fall');
   if(a.svg.hasPointerCapture?.(d.pointer))a.svg.releasePointerCapture(d.pointer);
@@ -102,6 +102,7 @@ const catDrag={
    this.finish(a,s,landingX,t);
    if(tree)a.seatAfterTreeDrop?.(t);
    a.publishLanding?.({kind:'jump',fromY:Math.min(s.top,d.fromTop+23*a.scale),y:s.top,target:s,x:landingX},t);
+   window.pixelCatPlacementV1?.land(a,s,landingX,d,t);
   }
   return true;
  },

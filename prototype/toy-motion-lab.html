@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toy motion lab</title>
+<style>
+body{margin:24px;background:#f4f2ea;color:#302a23;font:16px system-ui}
+main{max-width:760px;margin:auto}fieldset{margin:1rem 0;border:1px solid #8b8070}
+button,select{font:inherit;padding:.5rem;margin:.25rem}pixel-cat-home{display:block}
+output{display:block;min-height:3em;font-variant-numeric:tabular-nums}
+</style>
+<main>
+<h1>Toy motion lab</h1>
+<fieldset><legend>Scene</legend>
+ <label>Layout <select id="layout"><option value="floor">Single cat</option><option value="tree">Cat tree</option><option value="crowd">Six cats</option></select></label>
+ <label>Toy <select id="kind"><option value="mixed">Mixed</option><option value="ball">Ball</option><option value="toy_mouse">Mouse</option><option value="toy_fish">Fish</option><option value="toy_yarn">Yarn</option><option value="toy_feather">Feather</option></select></label>
+ <button id="one">Drop one</button><button id="burst">Drop 20</button>
+ <button id="upper">Mouse on upper perch</button><button id="chew">Offer toy to chew</button><button id="clear">Clear toys</button>
+</fieldset>
+<p>Drag a toy with a mouse and let go to throw it. Tap a toy to offer it to a cat. Use Escape to put a held toy back.</p>
+<output id="status" aria-live="off"></output>
+<section id="world" data-cat-world></section>
+</main>
+<script type="module" src="/prototype/toy-motion-lab.mjs"></script>
+<script type="module" src="/frame-studio/dist/lab-nav.js"></script>
+</html>

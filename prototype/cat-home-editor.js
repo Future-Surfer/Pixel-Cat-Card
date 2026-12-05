@@ -30,7 +30,11 @@ const catEditorGroups=[
   ['bowl_secondary_color','Bowl secondary colour','color','#c95e4b','Pick a colour for the rim.'],
   ['show_scratching_post','Include a scratching post','checkbox',true,'Give your cat somewhere to scratch.'],
   ['post_type','Post type','select','post','A tree gives your cat extra places to climb.'],
-  ['tree_levels','Tree levels','select','2','Choose the height of the climbing tree.']
+  ['tree_levels','Tree levels','select','2','Choose the height of the climbing tree.'],
+  ['show_spawn_toy','Show Add toy on the card','checkbox',false,'Add a button to put out a temporary toy.'],
+  ['spawn_toy_style','Add toy button style','select','text','Choose how the button looks on this card.'],
+  ['spawn_toy_kind','Toy','select','mixed','Choose which toy appears on a button press.'],
+  ['spawn_toy_minutes','Toy lifetime (minutes)','number',5,'Unused button toys fade out. Cats can finish playing first.',1,30]
  ]},
  {title:'Home & appearance',fields:[
   ['cell_size','Pixel scale','number',2,'Higher numbers make cats, toys, and furniture bigger.',1,6],
@@ -49,8 +53,13 @@ const catEditorGroups=[
   ['toy_balls','Add balls','number',1,'How many shared balls to put out.',0,6],
   ['click_attention','Follow dashboard clicks','checkbox',true,'The nearest eligible cat can investigate the clicked surface.']
  ]},
+ {title:'Household interactions',fields:[
+  ['attention_entity','What gets your cat’s attention?','entity','','Pick a light, switch, remote button or sensor. The cat only reads its state.'],
+  ['attention_rule','When to notice','select','auto','Automatic uses a fresh button press or an entity turning on. Choose any state change for other entities.'],
+  ['spawn_toy_button','Toy button helper','entity','','Use a Home Assistant Button helper to put out the same temporary toy. Choose the toy and lifetime under Make them at home.']
+ ]},
  {title:'Advanced settings',fields:[
-  ['show_controls','Show on-card controls','checkbox',false,'Show Pause, Spawn toy, Come home, and diagnostics.'],
+  ['show_controls','Show on-card controls','checkbox',false,'Show Pause, Come home, and diagnostics.'],
   ['draggable','Pick up and drag cats','checkbox',true,'Pick up your cat and set them down somewhere clear. Press Escape to cancel.']
  ]},
  {title:'Labels & diagnostics',fields:[
@@ -66,13 +75,15 @@ const catEditorGroups=[
  ]}
 ];
 const catEditorFields=new Map(catEditorGroups.flatMap(g=>g.fields.map(f=>[f[0],f])));
-const catEditorOptions={mood_preset:[['natural','Natural'],['playful','Playful'],['relaxed','Relaxed'],['alert','Alert']],post_type:[['post','Post'],['tree','Tree']],tree_levels:[['1','One level'],['2','Two levels']],scratch_debris:[['small','Small bits'],['pixel','Pixel-sized bits'],['none','No bits']],outline:[['auto','Automatic'],['none','None'],['black','Black'],['white','White']],life_stage:[['kitten','Kitten'],['adult','Adult'],['senior','Senior']],bed_style:[['igloo','Igloo'],['simple','Simple bed'],['box','Cardboard box']],settling_mode:[['active','Always active'],['default','Default settle periods (5–10 min)'],['extended','Extended settle periods (15–30 min)'],['custom','Custom']]};
+const catEditorOptions={spawn_toy_style:[['icon','Icon only'],['text','Icon and text']],attention_rule:[['auto','Automatic'],['on','Turns on'],['off','Turns off'],['any','Any state change']],spawn_toy_kind:[['ball','Ball'],['toy_mouse','Mouse'],['toy_fish','Fish'],['toy_yarn','Yarn ball'],['toy_feather','Feather'],['mixed','Surprise me']],mood_preset:[['natural','Natural'],['playful','Playful'],['relaxed','Relaxed'],['alert','Alert']],post_type:[['post','Post'],['tree','Tree']],tree_levels:[['1','One level'],['2','Two levels']],scratch_debris:[['small','Small bits'],['pixel','Pixel-sized bits'],['none','No bits']],outline:[['auto','Automatic'],['none','None'],['black','Black'],['white','White']],life_stage:[['kitten','Kitten'],['adult','Adult'],['senior','Senior']],bed_style:[['igloo','Igloo'],['simple','Simple bed'],['box','Cardboard box']],settling_mode:[['active','Always active'],['default','Default settle periods (5–10 min)'],['extended','Extended settle periods (15–30 min)'],['custom','Custom']]};
 const catEditorValue=(config,key)=>{
+ if(key==='spawn_toy_style')return config[key]==='icon'?'icon':'text';
  if(key==='settling_mode')return catEditorOptions.settling_mode.some(([v])=>v===config[key])?config[key]:'default';
  if(config[key]!==undefined)return config[key];
  if(key==='bed_primary_color')return config.igloo_color||'#aa6627';
  if(key==='show_scratching_post')return config.scratching_posts!==false;
  if(key==='show_controls')return config.show_home!==false;
+ if(key==='show_spawn_toy')return catEditorValue(config,'show_controls');
  if(catEditorFields.get(key)?.[2]==='range')return 1+Math.round(4*(window.pixelCatTemperamentV1?.(config.cat_id||'cat',config.temperament)[key]??.5));
  if(key==='post_type')return config.test_cat_tree?'tree':'post';
  if(key==='scratch_debris')return config.full_pixel_scratch_debris?'pixel':'small';
@@ -96,7 +107,32 @@ const catEditorChange=(config,key,raw)=>{
 };
 class PixelCatHomeEditor extends HTMLElement{
  constructor(){super();this.attachShadow({mode:'open'});this.config={};this.timers=new Map();}
- set hass(value){this._hass=value;}
+ set hass(value){
+  this._hass=value;
+  for(const picker of this.shadowRoot.querySelectorAll?.('ha-selector[data-key]')||[])this.updateEntityPicker(picker);
+ }
+ updateEntityPicker(picker){
+  picker.hass=this._hass;
+  const entity=picker.value,state=this._hass?.states?.[entity]?.state;
+  if(picker.nextElementSibling)picker.nextElementSibling.hidden=!entity||!this._hass||!!state&&state!=='unavailable';
+ }
+ addEntityField(fields,key,title,help){
+  const row=document.createElement('div'),picker=document.createElement('ha-selector'),warning=document.createElement('small');
+  const attention=key==='attention_entity';
+  const previous=this.config[key]??(attention?this.config.attention_sensor:undefined)??'';
+  row.className='row';picker.dataset.key=key;picker.label=title;picker.helper=help;picker.value=previous;picker.required=false;
+  picker.setAttribute('aria-label',title);
+  picker.selector={entity:attention?{}:{filter:[{domain:'input_button'}]}};
+  warning.textContent='This entity is unavailable.';warning.hidden=true;row.append(picker,warning);fields.append(row);this.updateEntityPicker(picker);
+  picker.addEventListener('value-changed',event=>{
+   const value=event.detail?.value??'',pattern=attention?/^[a-z0-9_]+\.[a-z0-9_]+$/:/^input_button\.[a-z0-9_]+$/;
+   if(typeof value!=='string'||value&&!pattern.test(value)||previous===value)return;
+   this.config=catEditorChange(this.config,key,value);
+   if(attention)delete this.config.attention_sensor;
+   this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{...this.config}},bubbles:true,composed:true}));
+   this.render();
+  });
+ }
  setConfig(config){if(this.rendered&&JSON.stringify(config)===JSON.stringify(this.config))return;this.clearPending();this.config={...config};this.render();}
  clearPending(){for(const timer of this.timers.values())clearTimeout(timer);this.timers.clear();}
  connectedCallback(){if(this.rendered&&!this.catPreview&&!['monitor','behaviour-lab'].includes(this.config.mode))this.render();}
@@ -163,6 +199,10 @@ class PixelCatHomeEditor extends HTMLElement{
    for(const [key,title,kind,,help,min,max]of group.fields){
     if(key.startsWith('bed_')&&(this.config.include_bed===false||this.config.show_home===false)||key.startsWith('bowl_')&&this.config.include_bowl===false||key==='post_type'&&!catEditorValue(this.config,'show_scratching_post')||key==='tree_levels'&&(!catEditorValue(this.config,'show_scratching_post')||catEditorValue(this.config,'post_type')!=='tree')||key.startsWith('toy_')&&!this.config.dashboard_props)continue;
     if(['settle_after_minutes','settled_rest_min_minutes','settled_rest_max_minutes'].includes(key)&&catEditorValue(this.config,'settling_mode')!=='custom')continue;
+    if(key==='attention_rule'&&!this.config.attention_entity&&!this.config.attention_sensor)continue;
+    if(key==='spawn_toy_style'&&!catEditorValue(this.config,'show_spawn_toy'))continue;
+    if((key==='spawn_toy_kind'||key==='spawn_toy_minutes')&&!this.config.spawn_toy_button&&!catEditorValue(this.config,'show_spawn_toy'))continue;
+    if(kind==='entity'){this.addEntityField(fields,key,title,help);continue;}
     const label=document.createElement('label');label.className='field';const copy=document.createElement('span');copy.textContent=title;
     const hint=document.createElement('small');hint.id='hint-'+key;hint.textContent=help;copy.append(hint);
     const input=document.createElement(kind==='select'?'select':'input');if(kind!=='select')input.type=kind==='percent'?'range':kind;else for(const [value,text]of catEditorOptions[key]){const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option);}input.dataset.key=key;input.setAttribute('aria-label',title);input.setAttribute('aria-describedby',hint.id);
@@ -183,7 +223,7 @@ class PixelCatHomeEditor extends HTMLElement{
      this.config=next;
      this.updatePreview();
      this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{...this.config}},bubbles:true,composed:true}));
-     if(['settling_mode','include_bed','include_bowl','show_scratching_post','post_type','dashboard_props'].includes(key))this.render();
+     if(['settling_mode','include_bed','include_bowl','show_scratching_post','post_type','dashboard_props','show_controls','show_spawn_toy'].includes(key))this.render();
     };
     input.addEventListener('change',commit);
     if(kind!=='checkbox'&&kind!=='select')input.addEventListener('input',()=>{input.setCustomValidity?.('');clearTimeout(this.timers.get(key));this.timers.set(key,setTimeout(commit,200));});

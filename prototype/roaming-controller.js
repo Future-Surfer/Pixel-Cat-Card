@@ -248,11 +248,12 @@ class PixelCatHome extends HTMLElement {
   static async getConfigElement(){await customElements.whenDefined('pixel-cat-home-editor');return document.createElement('pixel-cat-home-editor');}
   constructor() { super(); this.attachShadow({mode:'open'}); this.config = {}; this.facing=1;this.onLayout = e => {if(window.pixelCatScrollV1?.entityDialogScroll(e))return;window.pixelCatLayoutV1?.notify(this,e);window.pixelCatScrollV1?.mark(this,e);this.invalidate();}; this.onCardClick=event=>this.attractToClick(event); }
   setConfig(config) {
+    this.household=undefined;
     this.creationColour||=window.pixelCatPolishV1?.colour()||'#222';this.config = {interaction_behaviour:true,prop_reactions:true,landing_reactions:true,startle_followups:true,...config,color:config.color||this.creationColour,show_controls:config.show_controls??config.show_home!==false,use_surface_candidates:config.use_surface_candidates!==false,card_climbing:config.card_climbing!==false,native_vertical_surfaces:config.native_vertical_surfaces!==false}; this.worldScale = Math.max(1,Math.min(6,Math.round(config.cell_size || 2)));this.lifeStage=['kitten','adult','senior'].includes(config.life_stage)?config.life_stage:'adult';this.scale=this.worldScale*(this.lifeStage==='kitten'?.5:1);
     if (this.isConnected) { this.disconnectedCallback(); this.connectedCallback(); }
   }
-  set hass(value) { this._hass = value;if(this.monitorCard)this.monitorCard.hass=value; }
-  getCardSize() { return this.config.mode==='monitor'?4:this.config.show_home===false&&this.config.show_controls!==true?0:2; }
+  set hass(value) { this._hass = value;window.pixelCatHouseholdV1?.update(this,value?.states);if(this.monitorCard)this.monitorCard.hass=value; }
+  getCardSize() { return this.config.mode==='monitor'?4:this.config.show_home===false&&this.config.show_controls!==true&&!window.pixelCatHouseholdV1?.hasButton(this.config)?0:2; }
   getGridOptions() { return {columns:['monitor','behaviour-lab'].includes(this.config.mode)||(this.worldScale||this.scale)>3?12:6,rows:'auto',min_columns:3}; }
   paintHome() {
     this.primaryFlag=null;this.primaryAt=0;this.debugOrganized=false;this.homeArtReady=false;
@@ -283,6 +284,7 @@ class PixelCatHome extends HTMLElement {
     };
   }
   connectedCallback() {
+    window.pixelCatHouseholdV1?.update(this,this._hass?.states);
     if(this.active) return;
     const mode=this.config.mode;
     if(mode==='monitor'||mode==='behaviour-lab'){
@@ -292,7 +294,7 @@ class PixelCatHome extends HTMLElement {
       return;
     }
     this.boxArrivalChecked=false;window.pixelCatBoxV1?.cancel(this);this.bedEntryManaged=true;this.waitingForSurface=false;this.surfaceRetryAt=0;
-    this.home=null;this.scale ||= 2; this.paintHome();this.style.display=this.config.show_home===false&&!this.config.show_controls&&!editorPreviewFor(this)?'none':''; this.root=this.worldRoot();
+    this.home=null;this.scale ||= 2; this.paintHome();this.style.display=this.config.show_home===false&&!this.config.show_controls&&!window.pixelCatHouseholdV1?.hasButton(this.config)&&!editorPreviewFor(this)?'none':''; this.root=this.worldRoot();
     this.href = location.pathname;
     if(!this.root||editorPreviewFor(this)){this.active=false;this.observePreviewProps();this.status('Dashboard preview');for(const button of this.shadowRoot.querySelectorAll('button'))button.disabled=true;return;}
     if(!window.pixelCatWorldV1&&['world_id','world_owner','world_settings'].some(k=>this.config[k]!==undefined)){this.active=false;this.worldReadyHandler??=()=>{this.worldReadyHandler=null;if(this.isConnected)this.connectedCallback();};window.addEventListener('pixel-cat-world-ready',this.worldReadyHandler,{once:true});return;}
@@ -330,6 +332,7 @@ class PixelCatHome extends HTMLElement {
     this.observer.observe(dock);
   }
   disconnectedCallback() {
+    this.household=undefined;
     this.observer?.disconnect();window.pixelCatBoxV1?.cancel(this);
     if(this.worldReadyHandler){window.removeEventListener('pixel-cat-world-ready',this.worldReadyHandler);this.worldReadyHandler=null;}
     window.pixelCatClimbV1?.cancel(this,'removed',false);window.pixelCatWorldV1?.leave(this);
@@ -345,11 +348,9 @@ class PixelCatHome extends HTMLElement {
   }
   ensurePropScene(){let scene=DASHBOARD_PROP_SCENES.get(this.root);if(!scene){scene=new DashboardPropScene(this.root);DASHBOARD_PROP_SCENES.set(this.root,scene);}for(const [cat,info]of CAT_OWNERS)if(info.root===this.root&&cat.active){cat.propScene=scene;scene.join(cat);}return scene;}
   installPropControls(){
-    const box=document.createElement('div');box.className='dashboard-prop-controls';const label=document.createElement('label'),toggle=document.createElement('input');toggle.type='checkbox';toggle.dataset.propsToggle='';toggle.checked=!!this.config.dashboard_props;toggle.onchange=()=>{this.ensurePropScene().setEnabled(toggle.checked);this.invalidate();};label.append(toggle,document.createTextNode('Dashboard props'));box.append(label);
-    const moving=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.dataset.propsMoving='';input.checked=true;input.onchange=()=>{const scene=this.ensurePropScene();scene.movingMice=input.checked;for(const p of scene.props)if(p.asset.id==='toy_mouse')p.moving=input.checked;};moving.append(input,document.createTextNode('Moving mice'));box.append(moving);
-    for(const [name,action]of [['Spawn post',()=>this.spawnDashboardProp('scratching_post')],['Spawn mouse',()=>this.spawnDashboardProp('toy_mouse')],['Spawn ball',()=>this.spawnDashboardProp('ball')],['Bat a ball',()=>{this.toyAssetRequest='ball';this.toyHuntRequested=true;this.paused=false;this.shadowRoot.querySelector('[data-action="pause"]').textContent='Pause';if(!this.propScene?.props.some(p=>p.asset.id==='ball'))this.spawnDashboardProp('ball');}],['Hunt a toy',()=>{this.toyAssetRequest=null;this.toyHuntRequested=true;this.paused=false;this.shadowRoot.querySelector('[data-action="pause"]').textContent='Pause';if(!this.propScene?.props.length)this.spawnDashboardProp('toy_mouse');}],['Clear props',()=>{const scene=this.propScene;if(!scene)return;scene.clear();for(const cat of scene.members){if(cat.play?.toyId)cat.cancelPlay();else cat.cancelToyHunt();cat.invalidate();}}]]){const b=document.createElement('button');b.textContent=name;b.onclick=action;box.append(b);}const status=document.createElement('small');status.className='prop-scene-status';status.style.display='block';box.append(status);this.shadowRoot.querySelector('details').append(box);
+    window.pixelCatPropControlsV1?.call(this);
   }
-  spawnDashboardProp(id){const result=this.ensurePropScene().spawn(this,id);if(!result)this.status('No suitable reachable surface, or eight-prop limit reached');for(const cat of this.propScene.members)cat.invalidate();return result;}
+  spawnDashboardProp(id){const result=this.ensurePropScene().spawn(this,id,null,false,id!=='scratching_post');if(!result)this.status('No suitable reachable surface, or eight-prop limit reached');return result;}
   cancelToyHunt(t=performance.now()){if(this.toyHunt){this.propScene?.release(this.ownerKey,this.toyHunt.completed?45000:8000);this.toyHunt=null;this.nextToyAt=t+20000;this.removeAttribute?.('data-toy-target');this.removeAttribute?.('data-toy-hunt-wait');}}
   observedToyPoint(toy,surface,forced=false){const point=surface&&propPosition(toy,surface);return this.social?.toyPoint?this.social.toyPoint(toy,surface,point,forced):point;}
   toyPaw(direction){const clip=CAT_ART.across,last=clip.length-1;return frameContact(clip[last],direction,CAT_ART.leapAnchors.across[last].point)[0];}
@@ -357,10 +358,10 @@ class PixelCatHome extends HTMLElement {
   startToyBat(t,toy,plan){if(!CAT_ART.idleSequences?.bat||this.motion||this.route?.length)return false;this.facing=plan.direction;if(plan.reactive){this.idle.poseUntil=t;}else this.idle=null;this.play={toyId:toy.id,stage:'bat',pose:'bat',direction:plan.direction,forced:true,supportId:this.support.id,waitUntil:Infinity,struck:false,reactive:!!plan.reactive,strokes:this.config.toy_bat_variation===false?['bat']:batRecipe(),strokeIndex:0};this.setAttribute('data-bat-recipe',this.play.strokes.join(','));this.playHistory=['bat'];this.setAttribute('data-play-stage','bat');this.setAttribute('data-last-play-stages','bat');this.deadline=t+10000;return true;}
   tryIdleMouseBat(t){
     const scene=this.propScene,clip=CAT_ART.idleSequences?.bat,c=CAT_ART.interactionContacts?.bat;
-    if(this.social?.episode||!scene?.enabled||!clip||!c||this.config.toy_hunting===false||this.paused||this.motion||this.route?.length||this.play||this.toyHunt||this.goal||this.command||this.previewPose||this.toyHuntRequested||this.playRequested||t<(this.nextReactiveMouseAt||0)||!this.idle||t-this.idle.start<750||!['sit','sithead','perch','look','lookdown','glance'].includes(this.idle.pose)||this.support?.home||this.support?.narrow)return false;
+    if(this.social?.episode||!scene?.enabled||!clip||!c||this.config.toy_hunting===false||this.paused||this.motion||this.route?.length||this.play||this.toyHunt||this.goal||this.command||this.previewPose||this.toyHuntRequested||this.playRequested||t<(this.nextReactiveMouseAt||0)||!this.idle||t-this.idle.start<750||!['sit','sithead','perch','look','lookdown','glance'].includes(this.idle.pose)||this.support?.narrow)return false;
     const anchor=frameContact(clip.frames[c.frame],this.facing,clip.anchors[c.frame]),paw=frameContact(clip.frames[c.frame],this.facing,c.point),x=cellSnap(this.idle.contactX-anchor[0]*this.scale,this.scale),top=cellSnap(this.support.top-(anchor[1]+1)*this.scale,this.scale),contact={x:x+(paw[0]+.5)*this.scale,y:top+(paw[1]+.5)*this.scale};
     if(!Number.isFinite(x)||x<this.support.min||x>this.support.max)return false;
-    const toy=scene.props.filter(p=>p.asset.id==='toy_mouse'&&!p.claimedBy&&p.cooldownUntil<=scene.time).find(p=>{const s=propSurfaceFor(this,p);if(s?.id!==this.support.id)return false;const point=propPosition(p,s);return Math.abs(point.x-contact.x)<=p.asset.width*p.scale/2+2*this.scale&&contact.y+this.scale/2>=point.y-p.asset.height*p.scale&&contact.y-this.scale/2<=point.y;});
+    const toy=scene.props.filter(p=>mouseLikeToy(p.asset)&&p.householdFadeAt===undefined&&!p.flight&&!p.held&&!p.claimedBy&&p.cooldownUntil<=scene.time).find(p=>{const s=propSurfaceFor(this,p);if(s?.id!==this.support.id&&!(s?.toyHomeOwner===this&&this.support.home&&s.top===this.support.top))return false;const point=propPosition(p,s);return Math.abs(point.x-contact.x)<=p.asset.width*p.scale/2+2*this.scale&&contact.y+this.scale/2>=point.y-p.asset.height*p.scale&&contact.y-this.scale/2<=point.y;});
     if(!toy)return false;
     // Reuse the seated support and facing: no approach, turn or repositioning.
     toy.claimedBy=this.ownerKey;this.toyHunt={id:toy.id,started:t,forced:false,stage:'play',reactive:true};
@@ -368,24 +369,27 @@ class PixelCatHome extends HTMLElement {
     this.nextReactiveMouseAt=t+12000+Math.random()*8000;this.setAttribute('data-toy-target',toy.id);this.setAttribute('data-last-reactive-mouse-bat',toy.id);return true;
   }
   handleToyBatContact(sample,placement,bridging){const p=this.play,c=CAT_ART.interactionContacts?.bat;if(!p||p.stage!=='bat'||p.struck||bridging||this.idle?.pose!=='bat'||!c||sample.frame<c.frame)return false;
-    const point=frameContact(sample.rows,this.facing,c.point),contact={x:placement.x+(point[0]+.5)*this.scale,y:placement.top+(point[1]+.5)*this.scale};p.struck=true;const toy=this.propScene?.props.find(toy=>toy.id===p.toyId),mouse=toy?.asset.id==='toy_mouse',hit=mouse?this.propScene.touchMouse(p.toyId,this.ownerKey,contact,this.scale):this.propScene?.strikeBall(p.toyId,this.ownerKey,contact,p.direction,p.strokes?.[p.strokeIndex]==='pat'?.14:1);if(mouse)this.setAttribute('data-last-mouse-bat-result',hit?'contact':'miss');if(hit){this.toyHunt.completed=true;this.setAttribute(mouse?'data-last-mouse-bat':'data-last-ball-bat',p.toyId);this.setAttribute(mouse?'data-last-mouse-contact':'data-last-ball-contact',JSON.stringify({...contact,frame:c.frame}));}return !!hit;
+    const point=frameContact(sample.rows,this.facing,c.point),contact={x:placement.x+(point[0]+.5)*this.scale,y:placement.top+(point[1]+.5)*this.scale};p.struck=true;const toy=this.propScene?.props.find(toy=>toy.id===p.toyId),mouse=mouseLikeToy(toy?.asset),hit=mouse?this.propScene.touchMouse(p.toyId,this.ownerKey,contact,this.scale):this.propScene?.strikeBall(p.toyId,this.ownerKey,contact,p.direction,p.strokes?.[p.strokeIndex]==='pat'?.14:1);if(mouse)this.setAttribute('data-last-mouse-bat-result',hit?'contact':'miss');if(hit){this.toyHunt.completed=true;this.setAttribute(mouse?'data-last-mouse-bat':'data-last-ball-bat',p.toyId);this.setAttribute(mouse?'data-last-mouse-contact':'data-last-ball-contact',JSON.stringify({...contact,frame:c.frame}));}return !!hit;
   }
   toyLanding(id,direction){const toy=this.propScene?.props.find(p=>p.id===id),s=toy&&propSurfaceFor(this,toy);return s?cellSnap((this.observedToyPoint(toy,s,this.toyHunt?.forced)?.x??NaN)-this.toyPaw(direction)*this.scale,this.scale):NaN;}
   beginToyHunt(t,forced=false,invitedToy=null){
     const scene=this.propScene;if(!scene?.enabled||this.motion||this.route?.length||this.play||this.goal||this.command||!CAT_ART.sneak?.every(Boolean))return false;
-    const options=scene.props.filter(p=>(!invitedToy||p===invitedToy)&&p.asset.affordance!=='scratch'&&!p.claimedBy&&!p.carrier&&!p.ballMotion&&!p.releaseFall&&(forced||p.cooldownUntil<=scene.time)&&(!this.toyAssetRequest||p.asset.id===this.toyAssetRequest)).map(toy=>{const surface=propSurfaceFor(this,toy),point=this.observedToyPoint(toy,surface,forced),approach=point&&this.toyApproachFor(toy,surface,point.x);return {toy,surface,approach};}).filter(p=>p.approach&&this.pathTo(p.surface)&&this.pathTo(this.home,p.surface));if(!options.length){this.setAttribute('data-toy-hunt-wait','No available toy with safe approach and return');return false;}
-    this.removeAttribute?.('data-toy-hunt-wait');const option=weightedPick(options,p=>1/(1+p.approach.cost/200)),{toy,surface,approach}=option;this.cancelPlay(t);toy.claimedBy=this.ownerKey;this.toyAssetRequest=null;this.toyHunt={id:toy.id,started:t,forced,stage:'approach'};this.toyHuntRequested=false;this.setAttribute('data-toy-target',toy.id);this.route=[...this.pathTo(surface),{settle:true,surface,x:approach.approach}];this.destinationId=surface.id;this.destinationPoint=toy.id;this.urgency='interested';this.deadline=0;return true;
+    const options=scene.props.filter(p=>(!invitedToy||p===invitedToy)&&p.householdFadeAt===undefined&&p.asset.affordance!=='scratch'&&!p.flight&&!p.held&&!p.claimedBy&&!p.carrier&&!p.ballMotion&&(forced||p.cooldownUntil<=scene.time)&&(!this.toyAssetRequest||p.asset.id===this.toyAssetRequest)).map(toy=>{const surface=propSurfaceFor(this,toy),point=this.observedToyPoint(toy,surface,forced),approach=point&&this.toyApproachFor(toy,surface,point.x);return {toy,surface:surface?.toyHomeOwner===this?this.home:surface,approach};}).filter(p=>p.approach&&this.pathTo(p.surface)&&this.pathTo(this.home,p.surface));if(!options.length){this.setAttribute('data-toy-hunt-wait','No safe toy approach and return');return false;}
+    this.removeAttribute?.('data-toy-hunt-wait');const option=weightedPick(options,p=>1/(1+p.approach.cost/200)),{toy,surface,approach}=option;this.cancelPlay(t);toy.claimedBy=this.ownerKey;this.toyAssetRequest=null;this.toyHunt={id:toy.id,started:t,forced,direction:approach.direction,stage:'approach'};this.toyHuntRequested=false;this.setAttribute('data-toy-target',toy.id);this.route=[...this.pathTo(surface),{settle:true,surface,x:approach.approach}];this.destinationId=surface.id;this.destinationPoint=toy.id;this.urgency='interested';this.deadline=0;return true;
   }
   updateToyHunt(t){
     if(this.carriedToy||this.mouthAction)return;
     if(!this.propScene?.enabled){if(this.toyHunt)this.cancelPlay(t);return;}
     const hunt=this.toyHunt;
-    if(hunt){const toy=this.propScene.props.find(p=>p.id===hunt.id),surface=toy&&propSurfaceFor(this,toy);if(!toy||!surface||toy.claimedBy!==this.ownerKey&&!this.play?.released||t-hunt.started>45000){this.cancelPlay(t);return;}if(hunt.stage==='approach'&&!this.motion&&!this.route?.length){const observed=this.observedToyPoint(toy,surface,hunt.forced),plan=observed&&this.toyApproachFor(toy,surface,observed.x);if(!plan||this.support.id!==surface.id){this.cancelPlay(t);return;}
+    if(hunt){const toy=this.propScene.props.find(p=>p.id===hunt.id),surface=toy&&propSurfaceFor(this,toy);if(!toy||!surface||toy.claimedBy!==this.ownerKey&&!this.play?.released||t-hunt.started>45000){this.cancelPlay(t);return;}if(hunt.stage==='approach'&&!this.motion&&!this.route?.length){const floor=surface.toyHomeOwner===this?this.home:surface;if(this.support.id!==floor.id){this.cancelPlay(t);return;}
+      let plan=hunt;
+      if(toy.asset.id==='ball'){const point=this.observedToyPoint(toy,surface,hunt.forced);plan=point&&this.toyApproachFor(toy,surface,point.x);if(!plan){this.cancelPlay(t);return;}}
       // The mouse keeps its own schedule. Arrive at the chosen lookout instead
       // of chasing its changing position back and forth before every attempt.
-      if(toy.asset.id==='ball'&&Math.abs(this.x-plan.approach)>.5*this.scale){this.moveTo(plan.approach,surface.top,0,'walk',surface,t);return;}
+      if(toy.asset.id==='ball'&&Math.abs(this.x-plan.approach)>.5*this.scale){this.moveTo(plan.approach,floor.top,0,'walk',floor,t);return;}
       hunt.stage='play';if(!(toy.asset.id==='ball'?this.startToyBat(t,toy,plan):this.startPlay(t,hunt.forced,{id:toy.id,direction:plan.direction})))this.cancelPlay(t);}return;}
     if(this.social?.episode||this.previewPose||this.play||this.motion||this.route?.length||this.goal||this.command||this.config.toy_hunting===false&&!this.toyHuntRequested)return;
+    if(window.pixelCatPlacementV1?.hunt(this,t,propSurfaceFor))return;
     this.nextToyAt??=t+12000;if(!this.toyHuntRequested&&t<this.nextToyAt)return;this.nextToyAt=t+12000;
     if(this.toyHuntRequested||Math.random()<(this.config.mood_behaviour?.15+.7*this.ensureMood().values.playfulness*(1-.6*this.ensureMood().values.sleepiness):.6)){if(t<(this.nextToyAttemptAt||0))return;this.nextToyAttemptAt=t+2000;this.beginToyHunt(t,this.toyHuntRequested);}
   }
@@ -417,7 +421,7 @@ class PixelCatHome extends HTMLElement {
     const sample=idleSample(CAT_ART,'sit',0,this.config),rows=sample.rows;
     const point=frameContact(rows,this.facing,sample.anchor||idleContact(rows));
     this.deadline=t+restDuration(this.config,false,this);
-    this.idle={pose:'sit',start:t,poseUntil:this.deadline,support:this.support.id,contactX:this.x+point[0]*this.scale,rows,facing:this.facing,
+    this.idle={pose:'sit',start:t,poseUntil:Math.min(this.deadline,t+1400),support:this.support.id,contactX:this.x+point[0]*this.scale,rows,facing:this.facing,
       placement:{x:this.x,top:this.y-(point[1]+1)*this.scale}};
     this.draw(rows);this.svg.style.transform=`translate(${this.x}px,${this.idle.placement.top}px)`;
   }
@@ -504,26 +508,27 @@ class PixelCatHome extends HTMLElement {
     if(surface.narrow||!toy&&available<45){this.nextPlayAt=t+20000;this.status('Pounce needs a wider surface');return false;}
     const direction=toy?toy.direction:right===left?(this.facing||1):right>left?1:-1,stalk=toy?15:available>=60&&Math.random()<.5?20:15,pounce=toy?18:18+Math.floor(Math.random()*9);
     this.noPathMessage='';this.playRequested=false;this.playHistory=['sit'];this.setAttribute('data-last-play-stages','sit');this.play={toyId:toy?.id,stage:'sit',direction,supportId:surface.id,stalk,pounce,forced,waitUntil:t+1000+Math.random()*1200,pose:'sit'};
-    this.paused=false;this.deadline=this.play.waitUntil+1000;if(this.idle)this.idle.poseUntil=t;if(toy){this.play.stage='watch';this.play.waitUntil=t;this.playHistory=['watch'];this.setAttribute('data-last-play-stages','watch');}this.setAttribute('data-play-stage',this.play.stage);return true;
+    this.paused=false;this.deadline=this.play.waitUntil+1000;if(this.idle)this.idle.poseUntil=t;if(toy){this.facing=direction;this.play.stage='watch';this.play.waitUntil=t;this.playHistory=['watch'];this.setAttribute('data-last-play-stages','watch');}this.setAttribute('data-play-stage',this.play.stage);return true;
   }
   advancePlay(t){
     const p=this.play;if(!p)return;
-    const mouse=p.toyId&&this.propScene?.props.find(toy=>toy.id===p.toyId&&toy.asset.id==='toy_mouse');
+    const mouse=p.toyId&&this.propScene?.props.find(toy=>toy.id===p.toyId&&mouseLikeToy(toy.asset));
     if(mouse&&['sit','notice','sneak','watch'].includes(p.stage)){
-      const surface=propSurfaceFor(this,mouse),point=this.observedToyPoint(mouse,surface,p.forced),opening=point&&(this.social?.toyOpening?.(mouse,this.x,point.x,this.scale,mouseOpening(mouse,this.x,point.x,this.scale))??mouseOpening(mouse,this.x,point.x,this.scale));
+      const surface=propSurfaceFor(this,mouse),point=this.observedToyPoint(mouse,surface,p.forced),opening=point&&!mouse.flight&&!mouse.held&&!mouse.ballMotion&&(this.social?.toyOpening?.(mouse,this.x,point.x,this.scale,mouseOpening(mouse,this.x,point.x,this.scale))??mouseOpening(mouse,this.x,point.x,this.scale));
+      if(point)p.seenAt=t;else if(t-p.seenAt<180)return;
       if(!opening||p.stage==='watch'){
         if(this.motion?.sneakTimeline){const m=this.motion,step=walkSample(m,t-m.start,this.scale,CAT_ART.walk).step,beat=m.sneakTimeline[step];m.sneakTimeline=m.sneakTimeline.slice(0,step+1);m.duration=beat.until;m.x=m.fromX+m.direction*beat.offset*this.scale;}
-        if(p.stage!=='watch'){if(this.idle)this.idle.poseUntil=t;this.playHistory?.push('watch');this.setAttribute('data-last-play-stages',this.playHistory?.join(',')||'watch');}p.stage='watch';p.pose='sit';p.waitUntil=t;this.deadline=t+2000;this.setAttribute('data-play-stage','watch');this.setAttribute('data-toy-hunt-wait',opening?'Opening available':'Watching for a paused mouse facing away');
+        if(p.stage!=='watch'){if(this.idle&&this.idle.pose!=='sit')this.idle.poseUntil=t;this.playHistory?.push('watch');this.setAttribute('data-last-play-stages',this.playHistory?.join(',')||'watch');}p.stage='watch';p.pose='sit';p.waitUntil=t;this.deadline=t+2000;this.setAttribute('data-play-stage','watch');this.setAttribute('data-toy-hunt-wait',opening?'Opening available':mouse.moving?'Waiting for a mouse opening':'Watching');
         if(this.motion||!opening)return;
-        const landing=this.toyLanding(mouse.id,mouse.direction),distance=(landing-this.x)*mouse.direction/this.scale;
+        const direction=mouse.moving?mouse.direction:p.direction,landing=this.toyLanding(mouse.id,direction),distance=(landing-this.x)*direction/this.scale;
         if(!Number.isFinite(distance)||distance<6||landing<this.support.min||landing>this.support.max)return;
-        p.direction=mouse.direction;p.stalk=Math.max(0,Math.min(15,Math.floor(distance-12)));p.stage='sit';p.waitUntil=t;this.removeAttribute?.('data-toy-hunt-wait');
+        p.direction=direction;p.stalk=Math.max(0,Math.min(15,Math.floor(distance-12)));p.stage='sit';p.waitUntil=t;this.removeAttribute?.('data-toy-hunt-wait');
       }
     }
     if(this.motion||t<p.waitUntil)return;
     if(p.toyId&&!p.released&&!this.propScene?.props.some(toy=>toy.id===p.toyId&&toy.claimedBy===this.ownerKey)){this.cancelPlay(t);return;}
     if(this.support?.id!==p.supportId||this.goal||this.command){this.cancelPlay(t);return;}
-    const wait=(stage,pose,ms)=>{p.stage=stage;p.pose=pose;p.waitUntil=t+ms;this.deadline=p.waitUntil+1000;if(this.idle)this.idle.poseUntil=t;};
+    const wait=(stage,pose,ms)=>{p.stage=stage;p.pose=pose;p.waitUntil=t+ms;this.deadline=p.waitUntil+1000;if(this.idle&&this.idle.pose!==pose)this.idle.poseUntil=t;};
     if(window.pixelCatBehaviourRefinementsV1?.wiggle(this,p,t,CAT_ART))return;
     if(p.stage==='bat'){if(p.strokes&&p.strokeIndex<p.strokes.length-1)wait('bat-pause','sit',350+Math.random()*900);else wait('settle','sit',800+Math.random()*600);}
     else if(p.stage==='bat-pause'){
@@ -531,14 +536,14 @@ class PixelCatHome extends HTMLElement {
       if(!point||toy.ballMotion||Math.abs(point.x-pawX)>toy.asset.width*toy.scale/2+this.scale){wait('settle','sit',900);}
       else {p.strokeIndex++;p.struck=false;p.stage='bat';p.pose='bat';p.waitUntil=Infinity;if(this.idle)this.idle.poseUntil=t;this.setAttribute('data-bat-stroke',p.strokes[p.strokeIndex]);}
     }
-    else if(p.stage==='sit'){this.facing=p.direction;wait('notice',Math.random()<.5?'glance':'look',700+Math.random()*900);}
+    else if(p.stage==='sit'){this.facing=p.direction;wait('notice',p.toyId?'sit':Math.random()<.5?'glance':'look',700+Math.random()*900);}
     else if(p.stage==='notice'){
       p.stage='sneak';p.pose=null;p.waitUntil=Infinity;
       if(p.toyId&&p.stalk===0){p.waitUntil=t;return;}
       const end=this.x+p.direction*p.stalk*this.scale;
       if(end<this.support.min||end>this.support.max){this.cancelPlay(t);return;}
       this.moveTo(end,this.y,0,'walk',this.support,t,'sneak');
-    }else if(p.stage==='sneak'){
+    }else if(p.stage==='sneak'||p.stage==='reflex'){
       // Sometimes interest fades; a playful episode need not always pounce.
       if(!p.forced&&Math.random()<.18){wait('settle','sit',1500);}
       else {p.stage='pounce';p.waitUntil=Infinity;const end=p.toyId?this.toyLanding(p.toyId,p.direction):this.x+p.direction*p.pounce*this.scale;
@@ -789,11 +794,12 @@ class PixelCatHome extends HTMLElement {
     window.pixelCatCommandsV1?.tick(this,t);
     if(window.pixelCatBoxV1?.tick(this,t,gap))return;
     const focus=window.pixelCatBehaviourLabV1?.tick(this,t,CAT_ART);if(focus===2)return;
+    window.pixelCatHouseholdV1?.spawn(this,t);
     if(!focus&&!window.pixelCatSettlingV1?.holding(this,t)){
     const decisionAt=this.config.debug_performance?performance.now():0;this.decisionLayer()?.step(gap>1000?0:gap,t);if(this.config.debug_performance)this.decisionCost=performance.now()-decisionAt;
     if(window.pixelCatClimbV1?.tick(this,t,CAT_ART))return;
     window.pixelCatMouthV1?.step?.(this,t,CAT_ART);window.pixelCatHomeLifeV1?.tick(this,t);
-    this.runStartleFollowup(t);this.propScene?.tick(t,this);this.tryIdleMouseBat(t);this.updateToyHunt(t);
+    this.runStartleFollowup(t);this.propScene?.tick(t,this);window.pixelCatPropWorldV1?.notice(this,t);this.tryIdleMouseBat(t);this.updateToyHunt(t);
     if(this.previewPose&&t>=this.forcedIdleUntil){this.previewPose=null;this.actionTarget=null;}
     if(!this.previewPose&&this.playRequested&&!this.motion&&!this.route?.length){this.playRequested=false;this.startPlay(t,true);}
     if(this.play)this.advancePlay(t);
@@ -833,12 +839,12 @@ class PixelCatHome extends HTMLElement {
         else if(this.finishing) {this.finishing=false;this.recordVisit(t);this.deadline=t+restDuration(this.config,this.support.home,this);this.urgency='relaxed';}
       }
     } else if(this.route?.length){this.advance(t);if(this.motion?.departure?.facings&&window.pixelCatPolishV1.departure(this,t,frameContact,idleContact))return;}
-    else if(!this.play&&!this.social?.episode&&t>this.deadline) {this.plan();}
+    else if(!window.pixelCatHouseholdV1?.ready(this,t)&&!this.play&&!this.social?.episode&&t>this.deadline) {this.plan();}
     else {
-      if(!this.idle||this.idle.support!==this.support.id||t>=this.idle.poseUntil||this.inspectionPending){
+      if(!this.idle||this.idle.support!==this.support.id||t>=this.idle.poseUntil||this.inspectionPending||window.pixelCatHouseholdV1?.ready(this,t)){
         const oldIdle=this.idle,previousFacing=this.facing,oldPose=this.idle?.pose||'walk';
         const base=this.support.poses?.length?this.support.poses:this.support.home||this.support.internal?['backRoll','alertLying','loaf','sit','sithead','clean','look','stretch','stand','sniff','scratch','yawn','sleep','meow']:['backRoll','alertLying','perch','sit','sithead','glance','clean','loaf','look','lookdown','stand','scratch','yawn','meow','chatter'];const peek=lookDownFacing(this.support,this.x,this.scale,this.facing),choices=base.filter(p=>(window.pixelCatBehaviourV1?.allowed(this,CAT_ART.idleSequences?.[p])!==false)&&(p!=='backRoll'||window.pixelCatPolishV1?.backRollFits(this,CAT_ART,t,idleTransitionContact,idleContact,catBounds))&&(p!=='lookdown'||peek!==null)&&(!['sniff','scratch','yawn','sleep','meow','chatter'].includes(p)||CAT_ART.idleSequences?.[p]));
-        if(!this.support.narrow&&!this.support.poses?.length&&this.config.mood_behaviour&&CAT_ART.idleSequences?.sleep&&window.pixelCatBehaviourV1?.allowed(this,CAT_ART.idleSequences.sleep)!==false&&!choices.includes('sleep'))choices.push('sleep');const inspection=this.inspectionPending;let pose=this.previewPose||this.play?.pose||this.previewBedPose||this.social?.restPose()||this.labPose||(inspection?'look':weightedPick(choices,p=>idlePoseWeight(p,this.recentPoses,peek)*(window.pixelCatBehaviourV1?.weight(this,CAT_ART.idleSequences?.[p])??1)*(this.social?.poseWeight(p)||1)*(window.pixelCatPostRestV1?.poseWeight(this,p)||1),this.config.mood_behaviour?()=>this.ensureMood().random():Math.random));if(!pose||window.pixelCatBehaviourV1?.allowed(this,CAT_ART.idleSequences?.[pose])===false)pose='stand';this.recentPoses||=[];this.recentPoses.push({pose});if(this.recentPoses.length>3)this.recentPoses.shift();if(['glance','lookdown'].includes(pose)&&!CAT_ART.idleSequences?.[pose])pose='sit';if(pose==='lookdown'&&peek!==null)this.facing=peek;this.inspectionPending=null;if(inspection)this.facing=inspection.lookAt.x>=this.x+12*this.scale?1:-1;this.idleSequence=(this.idleSequence||0)+1;
+        if(!this.support.narrow&&!this.support.poses?.length&&this.config.mood_behaviour&&CAT_ART.idleSequences?.sleep&&window.pixelCatBehaviourV1?.allowed(this,CAT_ART.idleSequences.sleep)!==false&&!choices.includes('sleep'))choices.push('sleep');const inspection=this.inspectionPending;let pose=this.previewPose||this.play?.pose||this.previewBedPose||this.social?.restPose()||this.labPose||window.pixelCatHouseholdV1?.pose(this,t,choices)||(inspection?'look':weightedPick(choices,p=>idlePoseWeight(p,this.recentPoses,peek)*(window.pixelCatBehaviourV1?.weight(this,CAT_ART.idleSequences?.[p])??1)*(this.social?.poseWeight(p)||1)*(window.pixelCatPostRestV1?.poseWeight(this,p)||1)*(window.pixelCatPlacementV1?.weight(this,p,t)??1),this.config.mood_behaviour?()=>this.ensureMood().random():Math.random));if(!pose||window.pixelCatBehaviourV1?.allowed(this,CAT_ART.idleSequences?.[pose])===false)pose='stand';this.recentPoses||=[];this.recentPoses.push({pose});if(this.recentPoses.length>3)this.recentPoses.shift();if(['glance','lookdown'].includes(pose)&&!CAT_ART.idleSequences?.[pose])pose='sit';if(pose==='lookdown'&&peek!==null)this.facing=peek;this.inspectionPending=null;if(!inspection&&!this.previewPose&&!this.play&&!this.social?.episode)window.pixelCatPlacementV1?.face(this,pose,t);if(inspection)this.facing=inspection.lookAt.x>=this.x+12*this.scale?1:-1;this.idleSequence=(this.idleSequence||0)+1;
         this.labPose=this.previewBedPose=null;if((this.support?.bedOwner||this).config.bed_style==='box'?window.pixelCatBoxV1?.begin(this,pose,t):window.pixelCatBedEntryV1?.beforeIdle(this,pose,t,CAT_ART,groundedFront))return;
         const poseConfig=pose==='bat'?{...this.config,bat_stroke:this.play?.strokes?.[this.play.strokeIndex]}:this.config,first=idleSample(CAT_ART,pose,0,poseConfig);
         const duration={backRoll:16000,alertLying:12000,loaf:20000,sit:12000,sithead:12000,perch:12000,clean:3000,look:4000,lookdown:3000,glance:3000,stretch:1250,stand:6000,sniff:2200,scratch:2200,yawn:2300,sleep:8500,meow:950,chatter:850,rub:1900,bat:2600}[pose];

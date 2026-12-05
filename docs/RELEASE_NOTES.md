@@ -1,5 +1,18 @@
 # Pixel Cat Card release notes
 
+## Pixel Cat Card 1.2.0
+
+The Toys Update gives you a new way to play with your dashboard cat. Put out a toy and see whether they chase it, pounce, or let it roll by.
+
+### What's Changed
+
+- Turn on **Add toy** under **Make them at home**. Choose an icon or a label and pick one of five toys, or use **Surprise me**. Toys fade after their configured lifetime. A Home Assistant Button helper can add toys too.
+- Toss toys across the dashboard. On touchscreens, press and hold until you see a ripple, then drag and release. Balls bounce, feathers flutter, and yarn trails behind as it rolls.
+- Cats can notice toys in the air, startle at a nearby pop or landing, or pounce and sometimes tear a fish toy or unravel yarn.
+- Cats take more interest in what you place them beside. A Home Assistant light, switch, sensor, or button can also get a resting cat’s attention.
+
+[**Full Changelog**](https://github.com/Future-Surfer/Pixel-Cat-Card/compare/v1.1.2...v1.2.0)
+
 ## Pixel Cat Card 1.1.2
 
 This update brings together the changes since v1.1.0. Cats can share a tree level, roll on their backs more often, and pick up mice on their home floor. Changes to dashboard layout and dialogs are less likely to interrupt them.

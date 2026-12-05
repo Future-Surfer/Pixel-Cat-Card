@@ -22,23 +22,24 @@ Object.assign(window.pixelCatMouthV1||={}, {
   return choices.sort((x,y)=>Math.abs(x.x-a.x)-Math.abs(y.x-a.x))[0]||null;
  },
  localToy(a,toy){
+  if(toy.flight||toy.held)return null;
   const s=this.surface(a,toy),floor=a.support;
   if(!s||!floor||s.id!==floor.id&&!(s.toyHomeOwner===a&&floor.home&&s.el===floor.el&&s.top===floor.top))return null;
   const point=a.observedToyPoint(toy,s);
   return point&&{toy,s:floor,x:point.x,y:point.y};
  },
  begin(a,kind,target,t,art=window.pixelCatRoamingExtrasV1){
-  if(!this.free(a)||a.carriedToy&&kind!=='drop')return false;const pose=kind==='food'||kind==='pickup'?'eat':kind==='bat'?'bat':'nose',plan=kind==='drop'&&a.support?.id===target.s.id?{facing:a.facing,x:a.x}:this.plan(a,target,pose,art);if(!plan)return false;
-  const path=a.pathTo(target.s);if(!path)return false;const p=target.toy;if(kind==='pickup'&&p?.asset?.mouthCarryable===false)return false;if(p&&(p.claimedBy||p.carrier||p.ballMotion))return false;
+  if(!this.free(a)||a.carriedToy&&kind!=='drop'||kind==='chew'&&!target.toy?.asset.worn)return false;const pose=kind==='food'||kind==='pickup'||kind==='chew'?'eat':kind==='bat'?'bat':'nose',plan=kind==='drop'&&a.support?.id===target.s.id?{facing:a.facing,x:a.x}:this.plan(a,target,pose,art);if(!plan)return false;
+  const path=a.pathTo(target.s);if(!path)return false;const p=target.toy;if(kind==='pickup'&&p?.asset?.mouthCarryable===false)return false;if(p&&(p.householdFadeAt!=null||p.flight||p.held||p.claimedBy||p.carrier||p.ballMotion))return false;
   a.social?.finish('mouth affordance');a.cancelPlay(t);if(p)p.claimedBy=a.ownerKey;if(target.owner)target.owner.bowlClaim=a.ownerKey;
-  a.mouthAction={kind,target,plan,pose,phase:'approach',started:t,clock:this.state(a,t).clock,duration:kind==='food'?(3+Math.floor(this.random(a)*3))*1000:kind==='drop'||kind==='nose'?3000:1600};a.route=[...path,{settle:true,surface:target.s,x:plan.x}];a.urgency=kind==='food'?'prompted':'interested';a.deadline=0;a.setAttribute?.('data-mouth-action',kind);return true;
+  a.mouthAction={kind,target,plan,pose,phase:'approach',started:t,clock:this.state(a,t).clock,duration:kind==='food'?(3+Math.floor(this.random(a)*3))*1000:kind==='drop'||kind==='nose'?3000:kind==='chew'?2400:1600};a.route=target.afterPounce&&plan.x===a.x?[]:[...path,{settle:true,surface:target.s,x:plan.x}];a.urgency=kind==='food'?'prompted':'interested';a.deadline=0;a.setAttribute?.('data-mouth-action',kind);return true;
  },
  cancel(a){if(a.mouthState)a.mouthState.foodOffer=null;const action=a.mouthAction;if(!action)return;if(action.target.owner?.bowlClaim===a.ownerKey)action.target.owner.bowlClaim=null;const p=action.target.toy;if(p&&!p.carrier&&p.claimedBy===a.ownerKey)p.claimedBy=null;if(a.previewPose===action.pose){a.previewPose=null;a.forcedIdleUntil=0;}a.mouthAction=null;a.removeAttribute?.('data-mouth-action');},
  step(a,t,art){
   if(!this.state)return;
   if(!a.foodBowl){const bowl=a.shadowRoot?.querySelector?.('[data-cat-bowl]');if(bowl)this.bowl(a,bowl);}
   const q=this.state(a,t);if(q.clock>=(q.justDroppedUntil||Infinity))q.justDropped=null;if(a.config.toy_carrying===false&&a.carriedToy){const p=a.propScene?.props.find(p=>p.id===a.carriedToy);this.release(a,p,a.propScene,t,true);}
-  const play=a.play;if(!a.carriedToy&&play?.stage==='pounce'&&!a.motion&&play.landingX!==undefined&&!play.mouthChecked){play.mouthChecked=true;const p=a.propScene?.props.find(p=>p.id===play.toyId),s=p&&this.surface(a,p);if(s&&Math.abs(this.point(p,s).x-(play.landingX+a.toyPaw(play.direction)*a.scale))<=4*a.scale&&this.random(a)<.45&&this.attach(a,p,t,art,true)){play.released=true;a.cancelPlay(t);}}
+  this.afterPounce(a,t,art);
   const action=a.mouthAction;
   if(action){
    const target=action.target,p=target.toy,live=a.surfaces?.find(s=>s.id===target.s.id);if(!live||a.goal||a.command||a.motion?.kind==='startle'||q.clock-action.clock>30000||target.owner&&(target.owner.config.show_home===false||!target.owner.active)||p&&(!a.propScene?.props.includes(p)||p.claimedBy!==a.ownerKey)){this.cancel(a);return;}
@@ -50,13 +51,14 @@ Object.assign(window.pixelCatMouthV1||={}, {
    }
    const elapsed=q.clock-action.actAt;if(action.phase==='act'){a.forcedIdleUntil=t+10000;a.deadline=t+10000;}
    if(action.phase==='act'&&elapsed>700&&!action.contacted){
+    if(action.kind==='chew'){const s=this.surface(a,p);if(s&&window.pixelCatToyWearV1?.bite(a,p,s,t))action.contacted=true;}
     if(action.kind==='pickup'&&this.attach(a,p,t,art)){action.contacted=true;}
     if(action.kind==='food'&&a.mouthPoint&&Math.abs(a.mouthPoint.x-target.x)<=4*a.scale&&Math.abs(a.mouthPoint.y-target.y)<=4*a.scale)action.contacted=true;
     if(action.kind==='drop'&&elapsed>1000){const held=a.propScene?.props.find(p=>p.id===a.carriedToy);if(this.release(a,held,a.propScene,t))action.contacted=true;}
    }
    if(elapsed>action.duration){
     const ate=action.kind==='food'&&action.contacted;if(ate){q.lastMeal=q.clock;a.setAttribute?.('data-last-meal',String(q.clock));window.pixelCatPostRestV1?.afterMeal(a);}this.cancel(a);a.idle=null;a.deadline=t+1500;q.next=q.clock+12000;
-    if(action.kind==='drop'&&action.contacted&&this.random(a)<.4){const toy=a.propScene.props.find(p=>p.id===q.justDropped),s=toy&&this.surface(a,toy);if(s&&!toy.releaseFall)this.begin(a,'bat',{toy,s,...this.point(toy,s)},t,art);}return;
+    if(action.kind==='drop'&&action.contacted&&this.random(a)<.4){const toy=a.propScene.props.find(p=>p.id===q.justDropped),s=toy&&this.surface(a,toy);if(s&&!toy.flight)this.begin(a,'bat',{toy,s,...this.point(toy,s)},t,art);}return;
    }return;
   }
   if(q.foodOffer&&q.clock>q.foodOffer.until)q.foodOffer=null;
@@ -65,13 +67,25 @@ Object.assign(window.pixelCatMouthV1||={}, {
   if(a.carriedToy){if(q.clock>=q.dropAt&&!a.support?.home&&!a.support?.narrow)this.begin(a,'drop',{s:a.support,x:a.x+12*a.scale,y:a.y},t,art);return;}
   if(this.reclaim(a,t,art))return;this.follow(a,t);
   if(a.config.bowl_eating!==false&&this.appetite(a,t)>.3&&this.random(a)<.12){const target=this.bowlTarget(a,a);if(target&&this.begin(a,'food',target,t,art))return;}
-  if(a.config.toy_carrying===false||!a.propScene?.enabled||this.random(a)>.3)return;
-  const options=a.propScene.props.filter(p=>p.asset.affordance!=='scratch'&&!p.carrier&&!p.claimedBy&&!p.ballMotion&&!p.releaseFall&&p.id!==q.justDropped&&p.cooldownUntil<=a.propScene.time).map(toy=>this.localToy(a,toy)).filter(o=>o&&Math.abs(o.x-(a.x+12*a.scale))<65*a.scale);
-  if(options.length){const option=options[Math.floor(this.random(a)*options.length)];this.begin(a,this.random(a)<.65&&option.toy.asset.mouthCarryable!==false?'pickup':'nose',option,t,art);}
+  const canCarry=a.config.toy_carrying!==false;
+  if(!a.propScene?.enabled||!canCarry&&!a.propScene.props.some(p=>p.asset.worn)||this.random(a)>.3)return;
+  const options=a.propScene.props.filter(p=>p.asset.affordance!=='scratch'&&(canCarry||p.asset.worn)&&p.householdFadeAt==null&&!p.carrier&&!p.claimedBy&&!p.ballMotion&&!p.flight&&p.id!==q.justDropped&&p.cooldownUntil<=a.propScene.time).map(toy=>this.localToy(a,toy)).filter(o=>o&&Math.abs(o.x-(a.x+12*a.scale))<65*a.scale);
+  if(options.length){const option=options[Math.floor(this.random(a)*options.length)];const roll=this.random(a);this.begin(a,option.toy.asset.worn&&(!canCarry||roll<.32)?'chew':roll<.65&&option.toy.asset.mouthCarryable!==false?'pickup':'nose',option,t,art);}
+ },
+ afterPounce(a,t,art){
+  const play=a.play;
+  if(a.carriedToy||play?.stage!=='pounce'||a.motion||play.landingX===undefined||play.mouthChecked)return;
+  play.mouthChecked=true;
+  const toy=a.propScene?.props.find(p=>p.id===play.toyId),surface=toy&&this.surface(a,toy);
+  if(!surface||toy.flight||toy.held||toy.ballMotion||toy.carrier||toy.claimedBy!==a.ownerKey)return;
+  const point=this.point(toy,surface),paw=play.landingX+a.toyPaw(play.direction)*a.scale;
+  if(Math.abs(point.x-paw)>4*a.scale)return;
+  if(window.pixelCatToyWearV1?.afterPounce(a,toy,surface,point,t,art))return;
+  if(this.random(a)<.45&&this.attach(a,toy,t,art,true)){play.released=true;a.cancelPlay(t);}
  },
  reclaim(a,t,art){
   const q=a.mouthState;if(!q.possessiveToy||q.clock>=q.possessiveUntil||q.clock<(q.reclaimAfter||0))return false;
-  const p=a.propScene?.props.find(p=>p.id===q.possessiveToy);if(!p||p.carrier||p.claimedBy||p.releaseFall||p.ballMotion)return false;
+  const p=a.propScene?.props.find(p=>p.id===q.possessiveToy);if(!p||p.flight||p.held||p.carrier||p.claimedBy||p.flight||p.ballMotion)return false;
   const target=this.localToy(a,p);if(!target||this.random(a)>.65)return false;
   q.reclaimAfter=q.clock+12000;return this.begin(a,'pickup',target,t,art);
  },

@@ -5,7 +5,7 @@
 
 Updated 23 October 2026. **Cat controls & diagnostics** has six task-based sections; one opens at a time. Controls retain their original handlers. Changes here apply to this browser session; use HA **Edit card** to save defaults.
 
-The main buttons are **Pause / Resume**, **Spawn toy** and **Come home**. Spawn toy places a mouse on a reachable surface for the cats to discover.
+The main buttons are **Pause / Resume**, **Add toy** and **Come home**. Add toy puts out a temporary toy for the cats to discover.
 
 Open **Cat controls & diagnostics → Travel & climbing** for **Explore**, **Startle all** and **Wall jump**:
 

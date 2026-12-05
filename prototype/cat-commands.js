@@ -1,7 +1,12 @@
 // Explicit invitations share the existing actor tick: no extra timers or world scans.
 window.pixelCatCommandsV1={
  bind(a,owners){
-  a.shadowRoot.querySelector('[data-action="spawn-toy"]').onclick=()=>a.spawnDashboardProp('toy_mouse');
+  const toyButton=a.shadowRoot.querySelector('[data-action="spawn-toy"]');
+  if(toyButton)toyButton.onclick=()=>{
+   const toy=window.pixelCatHouseholdV1?.putOutToy(a,performance.now());
+   const feedback=toyButton.parentElement.querySelector('[role="status"]');
+   feedback.textContent=toy?'Toy placed':a.paused?'Resume the cat to add a toy':'No space for another toy right now';
+  };
   a.shadowRoot.querySelector('[data-action="startle-all"]').onclick=()=>this.startleAll(a,owners,performance.now());
   a.shadowRoot.querySelector('[data-action="wall-jump"]').onclick=()=>this.wallJump(a,performance.now());
  },

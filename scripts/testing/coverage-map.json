@@ -3,6 +3,11 @@
   "meaning": "Ownership and evidence map, not a line-coverage percentage or proof that all combinations are tested.",
   "browserChecks": {
     "bundle": "packaged bundle paints independent adult and kitten actors",
+    "temporaryToy": "an entity press spawns one selected gallery toy and expires it",
+    "toyMotionLab": "the single-cat toy lab handles a burst and a pointer throw",
+    "mouseTreeFall": "the tree toy lab lets a mouse walk from the upper perch to a lower support",
+    "toyWear": "a cat chews a stationary fish into its torn gallery state",
+    "yarnWear": "chewing yarn keeps its identity and lengthens the visible strand",
     "backRoll": "a seated cat can choose the authored back-roll on an open home floor",
     "sections": "four cats with the reported settings survive the Sections lifecycle",
     "masonry": "four cats with the reported settings survive the Masonry lifecycle",
@@ -50,8 +55,8 @@
     {
       "id": "props-beds-and-carrying",
       "feature": "Toys, claims, mouth/paw contact, carrying, beds, box and tree furniture",
-      "suitePattern": "^test-(dashboard-props|ball-interactions|mouth-affordances|prop-(reference|pickup-metadata|colour-themes)|home-.*|hidden-home|cat-(box-bed|bed-visits|primary-home)|scratch-invitations|idle-mouse-bat|contact-effects|casual-scratch-reactions|igloo-mask|bat-variety)\\.mjs$",
-      "browser": ["bundle"],
+      "suitePattern": "^test-(dashboard-props|household-interactions|shared-toy-motion|ball-interactions|mouth-affordances|prop-(reference|pickup-metadata|colour-themes)|home-.*|hidden-home|cat-(box-bed|bed-visits|primary-home)|scratch-invitations|idle-mouse-bat|contact-effects|casual-scratch-reactions|igloo-mask|bat-variety)\\.mjs$",
+      "browser": ["bundle", "temporaryToy", "toyMotionLab", "mouseTreeFall", "toyWear", "yarnWear"],
       "openChecks": ["Automate existing carrying lab journey through turns/reflow/drop", "Browser box-occupancy and interrupted-entry journey"]
     },
     {

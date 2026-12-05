@@ -29,6 +29,43 @@ for(const scale of [1,2,3,4,5,6])for(const facing of [-1,1]){
 }
 assert.equal(dropped,12);
 {
+ const placement=box.window.pixelCatPlacementV1;
+ const a=actor();
+ const floor=a.support;
+ const closeDrop={top:floor.top-24*a.scale};
+ const t=1200;
+ placement.land(a,floor,a.x,closeDrop,t);
+ assert.equal(a.placementInterest,null,'A plain drop leaves ordinary choices alone');
+ for(const [surface,pose,kind] of [[{...floor,bed:true},'loaf','bed'],[{...floor,tree:2},'lookdown','tree']]){
+  placement.land(a,surface,a.x,closeDrop,t);
+  assert.equal(a.placementInterest.kind,kind);
+  assert.equal(placement.weight(a,pose,t+100),4);
+  assert.equal(placement.weight(a,'stand',t+100),1);
+  assert.equal(placement.weight(a,pose,t+5000),1);
+ }
+ const peer={ownerKey:'peer',x:a.x+12,scale:a.scale,support:floor};
+ a.social.peers=()=>[peer];
+ placement.land(a,floor,a.x,closeDrop,t);
+ assert.equal(a.placementInterest.kind,'peer');
+ assert.equal(placement.peerWeight(a,peer,t),3);
+ assert.equal(placement.peerWeight(a,{ownerKey:'other'},t),1);
+ const toy={id:'toy',asset:{affordance:'carry'}};
+ a.propScene={props:[toy]};
+ Object.assign(box.window.pixelCatMouthV1,{surface:()=>floor,point:()=>({x:a.x+26,y:floor.top})});
+ placement.land(a,floor,a.x,closeDrop,t);
+ assert.equal(a.placementInterest.kind,'toy');
+ a.observedToyPoint=()=>null;
+ assert.equal(placement.hunt(a,t+500,()=>floor),false,'Contact does not fake visual awareness');
+ a.observedToyPoint=()=>({x:a.x+26});
+ a.ensureMood=()=>({values:{playfulness:.5,sleepiness:.2},random:()=>0});
+ a.beginToyHunt=(_time,forced,subject)=>{assert.equal(forced,false);return subject===toy;};
+ assert.equal(placement.hunt(a,t+600,()=>floor),true);
+ assert.equal(placement.hunt(a,t+700,()=>floor),false,'The cue offers at most one extra hunt');
+ placement.land(a,floor,a.x,{top:floor.top-80*a.scale},t);
+ assert.equal(a.placementInterest,null,'A high release does not assume the player targeted the cat or toy');
+ drag.uninstall(a);
+}
+{
  const a=actor();a.config.draggable=false;const e=event('pointerdown',150,120);a.svg.handlers.pointerdown(e);assert.equal(a.userHeld,undefined);assert.equal(e.prevented,undefined,'Disabled dragging leaves normal input alone');drag.uninstall(a);
 }
 {
