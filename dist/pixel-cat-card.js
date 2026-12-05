@@ -21,9 +21,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-// Pixel Cat Card 1.2.0 | MIT | https://github.com/Future-Surfer/Pixel-Cat-Card
+// Pixel Cat Card 1.2.1 | MIT | https://github.com/Future-Surfer/Pixel-Cat-Card
 (()=>{'use strict';
-if(window.pixelCatCardRelease){if(window.pixelCatCardRelease.version!=="1.2.0")console.warn('Pixel Cat Card: multiple versions loaded; remove duplicate resources and reload.');return;}
+if(window.pixelCatCardRelease){if(window.pixelCatCardRelease.version!=="1.2.1")console.warn('Pixel Cat Card: multiple versions loaded; remove duplicate resources and reload.');return;}
 if(customElements.get('pixel-cat-home')){console.warn('Pixel Cat Card: a separate roaming runtime is already loaded; migrate its resources before loading this bundle.');return;}
 
 // Module: pixel-cat-roaming-art.js
@@ -229,7 +229,7 @@ const catEditorGroups=[
 ]}
 ];
 const catEditorFields=new Map(catEditorGroups.flatMap(g=>g.fields.map(f=>[f[0],f])));
-const catEditorOptions={spawn_toy_style:[['icon','Icon only'],['text','Icon and text']],attention_rule:[['auto','Automatic'],['on','Turns on'],['off','Turns off'],['any','Any state change']],spawn_toy_kind:[['ball','Ball'],['toy_mouse','Mouse'],['toy_fish','Fish'],['toy_yarn','Yarn ball'],['toy_feather','Feather'],['mixed','Surprise me']],mood_preset:[['natural','Natural'],['playful','Playful'],['relaxed','Relaxed'],['alert','Alert']],post_type:[['post','Post'],['tree','Tree']],tree_levels:[['1','One level'],['2','Two levels']],scratch_debris:[['small','Small bits'],['pixel','Pixel-sized bits'],['none','No bits']],outline:[['auto','Automatic'],['none','None'],['black','Black'],['white','White']],life_stage:[['kitten','Kitten'],['adult','Adult'],['senior','Senior']],bed_style:[['igloo','Igloo'],['simple','Simple bed'],['box','Cardboard box']],settling_mode:[['active','Always active'],['default','Default settle periods (5–10 min)'],['extended','Extended settle periods (15–30 min)'],['custom','Custom']]};
+const catEditorOptions={spawn_toy_style:[['icon','Icon only'],['text','Icon and text']],attention_rule:[['auto','Automatic'],['on','Turns on'],['off','Turns off'],['any','Any state change']],spawn_toy_kind:[['ball','Ball'],['toy_mouse','Mouse'],['toy_fish','Fish'],['toy_yarn','Yarn ball'],['toy_feather','Feather'],['toy_blue_ball','Blue ball'],['toy_crinkle_ball','Crinkle ball'],['mixed','Surprise me']],mood_preset:[['natural','Natural'],['playful','Playful'],['relaxed','Relaxed'],['alert','Alert']],post_type:[['post','Post'],['tree','Tree']],tree_levels:[['1','One level'],['2','Two levels']],scratch_debris:[['small','Small bits'],['pixel','Pixel-sized bits'],['none','No bits']],outline:[['auto','Automatic'],['none','None'],['black','Black'],['white','White']],life_stage:[['kitten','Kitten'],['adult','Adult'],['senior','Senior']],bed_style:[['igloo','Igloo'],['simple','Simple bed'],['box','Cardboard box']],settling_mode:[['active','Always active'],['default','Default settle periods (5–10 min)'],['extended','Extended settle periods (15–30 min)'],['custom','Custom']]};
 const catEditorValue=(config,key)=>{
 if(key==='spawn_toy_style')return config[key]==='icon'?'icon':'text';
 if(key==='settling_mode')return catEditorOptions.settling_mode.some(([v])=>v===config[key])?config[key]:'default';
@@ -1707,7 +1707,7 @@ if(ep.prop?(!a.propScene?.props.includes(b)||b.claimedBy!==a.ownerKey):(!b.activ
 if(a.motion)return;
 if(ep.stage==='land'){
 if(ep.prop){const f=layer.frame;if(!f?.placement){layer.finish('small-drop contact unknown');return;}const c=art.leapAnchors[ep.jumpKind].at(-1).point,point={x:f.placement.x+((a.facing>0?c[0]:23-c[0])+.5)*a.scale,y:f.placement.top+(c[1]+.5)*a.scale};
-const hit=b.asset.id==='ball'?a.propScene.strikeBall(b.id,a.ownerKey,point,a.facing,.2):a.propScene.touchMouse(b.id,a.ownerKey,point,a.scale);layer.log(hit?'small-drop toy contact':'small-drop toy miss',{target:b.id});if(hit&&a.ensureMood().random()<.45)window.pixelCatMouthV1?.attach(a,b,t,art,true);
+const hit=(b.asset.rolls||b.asset.id==='ball')?a.propScene.strikeBall(b.id,a.ownerKey,point,a.facing,.2):a.propScene.touchMouse(b.id,a.ownerKey,point,a.scale);layer.log(hit?'small-drop toy contact':'small-drop toy miss',{target:b.id});if(hit&&a.ensureMood().random()<.45)window.pixelCatMouthV1?.attach(a,b,t,art,true);
 }else if(a.support.el===b.support?.el&&Math.abs(a.y-b.y)<2&&Math.abs(a.x-b.x)<=34*Math.max(a.scale,b.scale)){layer.socialCue(ep,b,{x:a.x+12*a.scale,y:a.y},t,'Nearby play landing');return;}
 layer.finish('small-drop landed');a.deadline=t+2000;return;
 }
@@ -2742,15 +2742,10 @@ const DASHBOARD_PROP_SCENES=new WeakMap();
 const propSurfaceSuffix=s=>s.id.slice(s.id.indexOf(':'));
 const propSurfaceMaps=new WeakMap();
 const propSurfaceFor=(cat,p)=>{const surfaces=cat.surfaces;if(!surfaces)return;let map=propSurfaceMaps.get(surfaces);if(!map){map=new Map();for(const s of surfaces)if(!s.home){let by=map.get(s.el);if(!by)map.set(s.el,by=new Map());by.set(propSurfaceSuffix(s),s);if(s.tree)by.set('tree:'+s.tree,s);}propSurfaceMaps.set(surfaces,map);}const by=map.get(p.surfaceEl);return by?.get(p.surfaceSuffix)??by?.get('tree:'+p.surfaceTree);};
+const rollingToy=a=>a?.id==='ball'||a?.rolls===true;
 const mouseLikeToy=asset=>asset?.id==='toy_mouse'||asset?.mouseLike===true;
-const propBoundsOn=(p,s)=>{const padding=p.asset.id==='ball'?p.asset.width*p.scale/2:Math.max(4*p.scale,p.asset.width*p.scale/2);return {left:s.left+padding,right:s.right-padding};};
+const propBoundsOn=(p,s)=>{const padding=rollingToy(p.asset)?p.asset.width*p.scale/2:Math.max(4*p.scale,p.asset.width*p.scale/2);return {left:s.left+padding,right:s.right-padding};};
 const propPosition=(p,s)=>{const b=propBoundsOn(p,s),air=p.held||p.flight;return {x:air?.x??b.left+(b.right-b.left)*p.u,y:air?.y??s.top,span:b.right-b.left};};
-const paintDashboardProp=p=>{
-const feather=p.flight&&p.asset.flutter;
-const lift=p.flight&&p.asset.lifted&&(feather?Math.abs(p.flight.vx)>18*p.scale:Math.sin(p.flight.age*12+.6)>0),pixels=lift?p.asset.lifted.pixels:p.asset.pixels;
-const mirror=feather?p.flight.vx<0:(p.asset.id==='toy_mouse'||p.asset.wanders)&&p.direction!==(p.asset.facing??-1),turn=p.asset.id==='ball'?((Math.round((p.spin||0)/(Math.PI/2))%4)+4)%4:0,key=mirror+':'+turn+':'+!!lift;if(p.paintKey===key)return;p.paintKey=key;
-const c=p.node.getContext('2d');c.clearRect(0,0,p.asset.width,p.asset.height);pixels.forEach((r,y)=>r.forEach((v,x)=>{if(!v)return;let px=mirror?p.asset.width-1-x:x,py=y;for(let i=0;i<turn;i++)[px,py]=[p.asset.width-1-py,px];c.fillStyle=v;c.fillRect(px,py,1,1);}));p.node.dataset.facing=String(p.asset.id==='toy_mouse'?p.direction:1);if(mouseLikeToy(p.asset)||p.asset.id==='ball')window.pixelCatToyInvitationV1?.clip(p,mirror,turn,pixels);
-};
 const ballBatApproach=(surface,toyX,catX,scale,tapX)=>!surface||surface.home||surface.narrow?null:[1,-1].map(direction=>({direction,approach:cellSnap(toyX-((direction>0?tapX:23-tapX)+.5)*scale,scale)})).filter(p=>p.approach>=surface.min&&p.approach<=surface.max).map(p=>({...p,cost:Math.abs(p.approach-catX)})).sort((a,b)=>a.cost-b.cost)[0]||null;
 const mouseRandom=p=>{p.mouseSeed=((p.mouseSeed??123456789)*1664525+1013904223)>>>0;return p.mouseSeed/4294967296;};
 const mouseIsPaused=p=>!p.moving||p.mouseMotion?.phase==='pause';
@@ -2795,7 +2790,7 @@ if(!stable||!moved||previous.has(cat.ownerKey)||p.claimedBy===cat.ownerKey||p.no
 cat.receiveDisturbance({id:p.id+'/brush/'+(++this.serial),kind:'Moving prop brush',source:p.id,x:to.x,y:to.y,intensity:.5},t);
 }p.bodyContacts=next;
 }
-strikeBall(id,owner,contact,direction,strength=1,allowRolling=false){const p=this.props.find(p=>p.id===id&&p.asset.id==='ball'&&!p.held&&!p.flight&&!p.carrier&&p.claimedBy===owner&&(!p.ballMotion||allowRolling)),cat=[...this.members].find(m=>m.ownerKey===owner),s=p&&cat&&propSurfaceFor(cat,p);if(!s)return false;const point=propPosition(p,s),rx=p.asset.width*p.scale/2,ry=p.asset.height*p.scale;
+strikeBall(id,owner,contact,direction,strength=1,allowRolling=false){const p=this.props.find(p=>p.id===id&&rollingToy(p.asset)&&!p.held&&!p.flight&&!p.carrier&&p.claimedBy===owner&&(!p.ballMotion||allowRolling)),cat=[...this.members].find(m=>m.ownerKey===owner),s=p&&cat&&propSurfaceFor(cat,p);if(!s)return false;const point=propPosition(p,s),rx=p.asset.width*p.scale/2,ry=p.asset.height*p.scale;
 if(Math.abs(contact.x-point.x)>rx||contact.y<point.y-ry||contact.y>point.y)return false;p.ballMotion={vx:direction*60*p.scale*Math.max(.1,Math.min(1,strength)),vy:0,fall:null};p.node.dataset.lastStrike=owner;p.node.dataset.strength=String(strength);p.node.dataset.contactFrame=String(CAT_ART.interactionContacts.bat.frame);return true;}
 touchMouse(id,owner,contact,pawScale){const p=this.props.find(p=>p.id===id&&mouseLikeToy(p.asset)&&!p.held&&!p.flight&&!p.carrier&&p.claimedBy===owner),cat=[...this.members].find(m=>m.ownerKey===owner),s=p&&cat&&propSurfaceFor(cat,p);if(!s)return false;
 const point=propPosition(p,s),left=Math.round((point.x-p.asset.width*p.scale/2)/p.scale)*p.scale,top=Math.round((point.y-p.asset.height*p.scale)/p.scale)*p.scale,half=pawScale/2,mirror=p.direction!==(p.asset.facing??-1);
@@ -2814,7 +2809,7 @@ const u=placement?.u??(.12+Math.random()*.76),p={id:'prop-'+(++this.serial),asse
 if(this.entryAt!==this.time){this.entryAt=this.time;this.entryCount=0;}
 p.entryDelay=Math.min(.34,this.entryCount++*.022);
 window.pixelCatPropWorldV1?.entry(cat,p,surface,entry);
-}if(asset.affordance==='scratch')window.pixelCatVerticalScratchV1?.bind(p,()=>this.members,this.root);else if(mouseLikeToy(asset)||assetId==='ball')window.pixelCatToyInvitationV1?.bind(p,this,(a,toy)=>a.observedToyPoint(toy,propSurfaceFor(a,toy)));this.enabled=true;if(!temporary||![...this.members].some(m=>m.config.dashboard_props))this.seeded=true;if(asset.affordance==='scratch')for(const m of this.members)m.invalidate?.();return p;
+}if(asset.affordance==='scratch')window.pixelCatVerticalScratchV1?.bind(p,()=>this.members,this.root);else if(mouseLikeToy(asset)||rollingToy(asset))window.pixelCatToyInvitationV1?.bind(p,this,(a,toy)=>a.observedToyPoint(toy,propSurfaceFor(a,toy)));this.enabled=true;if(!temporary||![...this.members].some(m=>m.config.dashboard_props))this.seeded=true;if(asset.affordance==='scratch')for(const m of this.members)m.invalidate?.();return p;
 }
 remove(prop){const i=this.props.indexOf(prop);if(i<0)return;prop.cancelHold?.();window.pixelCatInteractionsV1?.forgetProp?.(this.root,prop.id);window.pixelCatDepthV1?.removeProp(prop);(prop.visual??prop.node).remove();this.props.splice(i,1);}
 controls(t){
@@ -2862,7 +2857,7 @@ if(!p.flight&&!p.held&&!p.ballMotion){if(s.tree&&p.moving){p.low=0;p.high=1;}adv
 if(!p.held){
 const pile=p.flight?.reason==='spawn'?this.props.filter(q=>q!==p&&q.surfaceEl===s.el&&q.surfaceSuffix===p.surfaceSuffix&&!q.flight&&!q.held&&!q.carrier&&!q.ballMotion&&q.householdFadeAt===undefined).map(q=>({prop:q,x:propPosition(q,s).x,half:q.asset.width*q.scale/2})):[];
 s=window.pixelCatPropWorldV1?.step(source,p,s,step,b,pile,t)||s;
-}if(p.expired){this.remove(p);continue;}window.pixelCatDepthV1?.prop(this,p,s,true,source);window.pixelCatEffectsV1?.paintPost(p);paintDashboardProp(p);const point=propPosition(p,s),px=s.left+Math.round((point.x-s.left-p.asset.width*p.scale/2)/p.scale)*p.scale,py=s.top+Math.round((point.y-s.top-p.asset.height*p.scale)/p.scale)*p.scale;visual.style.transform=`translate(${px}px,${py}px)`;p.node.dataset.claimedBy=p.claimedBy||'';p.node.dataset.motion=p.held?'held':p.flight?'falling':p.ballMotion?'rolling':p.moving?(p.mouseMotion?.phase==='pause'?'paused':'moving'):'resting';p.node.dataset.phaseRemaining=String(Math.round(p.mouseMotion?.remaining||0));
+}if(p.expired){this.remove(p);continue;}window.pixelCatDepthV1?.prop(this,p,s,true,source);window.pixelCatEffectsV1?.paintPost(p);window.pixelCatToyInvitationV1?.paint(p);const point=propPosition(p,s),px=s.left+Math.round((point.x-s.left-p.asset.width*p.scale/2)/p.scale)*p.scale,py=s.top+Math.round((point.y-s.top-p.asset.height*p.scale)/p.scale)*p.scale;visual.style.transform=`translate(${px}px,${py}px)`;p.node.dataset.claimedBy=p.claimedBy||'';p.node.dataset.motion=p.held?'held':p.flight?'falling':p.ballMotion?'rolling':p.moving?(p.mouseMotion?.phase==='pause'?'paused':'moving'):'resting';p.node.dataset.phaseRemaining=String(Math.round(p.mouseMotion?.remaining||0));
 if(p.householdUntil!==undefined)p.lastPoint=point;
 if(p.visual)window.pixelCatYarnTailV1.paint(p,step,{placement:{surface:s,left:px,top:py}});
 window.pixelCatInteractionsV1?.propTick(this,p,s,b,point,active.length?dt:0,t,active);
@@ -3229,7 +3224,7 @@ spawnDashboardProp(id){const result=this.ensurePropScene().spawn(this,id,null,fa
 cancelToyHunt(t=performance.now()){if(this.toyHunt){this.propScene?.release(this.ownerKey,this.toyHunt.completed?45000:8000);this.toyHunt=null;this.nextToyAt=t+20000;this.removeAttribute?.('data-toy-target');this.removeAttribute?.('data-toy-hunt-wait');}}
 observedToyPoint(toy,surface,forced=false){const point=surface&&propPosition(toy,surface);return this.social?.toyPoint?this.social.toyPoint(toy,surface,point,forced):point;}
 toyPaw(direction){const clip=CAT_ART.across,last=clip.length-1;return frameContact(clip[last],direction,CAT_ART.leapAnchors.across[last].point)[0];}
-toyApproachFor(toy,surface,x){const contact=CAT_ART.interactionContacts?.bat,anchor=CAT_ART.idleSequences?.bat?.anchors[contact?.frame];if(toy.asset.id==='ball'&&(!anchor||(anchor[1]+.5-contact.point[1])*this.scale>toy.asset.height*toy.scale))return null;return toy.asset.id==='ball'?CAT_ART.idleSequences?.bat&&ballBatApproach(surface,x,this.x,this.scale,CAT_ART.interactionContacts.bat.point[0]):toyApproach(surface,x,this.x,this.scale,d=>this.toyPaw(d));}
+toyApproachFor(toy,surface,x){const contact=CAT_ART.interactionContacts?.bat,anchor=CAT_ART.idleSequences?.bat?.anchors[contact?.frame];if(rollingToy(toy.asset)&&(!anchor||(anchor[1]+.5-contact.point[1])*this.scale>toy.asset.height*toy.scale))return null;return rollingToy(toy.asset)?CAT_ART.idleSequences?.bat&&ballBatApproach(surface,x,this.x,this.scale,CAT_ART.interactionContacts.bat.point[0]):toyApproach(surface,x,this.x,this.scale,d=>this.toyPaw(d));}
 startToyBat(t,toy,plan){if(!CAT_ART.idleSequences?.bat||this.motion||this.route?.length)return false;this.facing=plan.direction;if(plan.reactive){this.idle.poseUntil=t;}else this.idle=null;this.play={toyId:toy.id,stage:'bat',pose:'bat',direction:plan.direction,forced:true,supportId:this.support.id,waitUntil:Infinity,struck:false,reactive:!!plan.reactive,strokes:this.config.toy_bat_variation===false?['bat']:batRecipe(),strokeIndex:0};this.setAttribute('data-bat-recipe',this.play.strokes.join(','));this.playHistory=['bat'];this.setAttribute('data-play-stage','bat');this.setAttribute('data-last-play-stages','bat');this.deadline=t+10000;return true;}
 tryIdleMouseBat(t){
 const scene=this.propScene,clip=CAT_ART.idleSequences?.bat,c=CAT_ART.interactionContacts?.bat;
@@ -3257,9 +3252,9 @@ if(!this.propScene?.enabled){if(this.toyHunt)this.cancelPlay(t);return;}
 const hunt=this.toyHunt;
 if(hunt){const toy=this.propScene.props.find(p=>p.id===hunt.id),surface=toy&&propSurfaceFor(this,toy);if(!toy||!surface||toy.claimedBy!==this.ownerKey&&!this.play?.released||t-hunt.started>45000){this.cancelPlay(t);return;}if(hunt.stage==='approach'&&!this.motion&&!this.route?.length){const floor=surface.toyHomeOwner===this?this.home:surface;if(this.support.id!==floor.id){this.cancelPlay(t);return;}
 let plan=hunt;
-if(toy.asset.id==='ball'){const point=this.observedToyPoint(toy,surface,hunt.forced);plan=point&&this.toyApproachFor(toy,surface,point.x);if(!plan){this.cancelPlay(t);return;}}
-if(toy.asset.id==='ball'&&Math.abs(this.x-plan.approach)>.5*this.scale){this.moveTo(plan.approach,floor.top,0,'walk',floor,t);return;}
-hunt.stage='play';if(!(toy.asset.id==='ball'?this.startToyBat(t,toy,plan):this.startPlay(t,hunt.forced,{id:toy.id,direction:plan.direction})))this.cancelPlay(t);}return;}
+if(rollingToy(toy.asset)){const point=this.observedToyPoint(toy,surface,hunt.forced);plan=point&&this.toyApproachFor(toy,surface,point.x);if(!plan){this.cancelPlay(t);return;}}
+if(rollingToy(toy.asset)&&Math.abs(this.x-plan.approach)>.5*this.scale){this.moveTo(plan.approach,floor.top,0,'walk',floor,t);return;}
+hunt.stage='play';if(!(rollingToy(toy.asset)?this.startToyBat(t,toy,plan):this.startPlay(t,hunt.forced,{id:toy.id,direction:plan.direction})))this.cancelPlay(t);}return;}
 if(this.social?.episode||this.previewPose||this.play||this.motion||this.route?.length||this.goal||this.command||this.config.toy_hunting===false&&!this.toyHuntRequested)return;
 if(window.pixelCatPlacementV1?.hunt(this,t,propSurfaceFor))return;
 this.nextToyAt??=t+12000;if(!this.toyHuntRequested&&t<this.nextToyAt)return;this.nextToyAt=t+12000;
@@ -4882,7 +4877,7 @@ window.pixelCatTreeV1={
 })();
 // A prop's x is its centre and y is the bottom of its painted footprint.
 window.pixelCatPropMotionV1 = {
-  flightLimit(prop) { return prop.asset.flutter ? 60 : 2.4; },
+  flightLimit: 60,
   gravity(prop) { return (prop.asset.flutter ? 44 : 400) * prop.scale; },
   fits(prop, surface, x) {
     const radius = prop.asset.width * prop.scale / 2;
@@ -4895,7 +4890,7 @@ window.pixelCatPropMotionV1 = {
     prop.surfaceTree = surface.tree;
   },
   place(prop, surface, x) {
-    const pad = Math.max(prop.asset.width * prop.scale / 2, prop.asset.id === 'ball' ? 0 : 4 * prop.scale);
+    const pad = Math.max(prop.asset.width * prop.scale / 2, prop.asset.rolls || prop.asset.id === 'ball' ? 0 : 4 * prop.scale);
     const span = Math.max(1, surface.right - surface.left - 2 * pad);
     this.bind(prop, surface);
     prop.u = Math.max(0, Math.min(1, (x - surface.left - pad) / span));
@@ -4909,7 +4904,7 @@ window.pixelCatPropMotionV1 = {
     prop.flight = {x: point.x, y: point.y, vx, vy, age: 0, left: surface.left, top: surface.top, reason, serial};
     if (reason === 'throw') prop.throwId = prop.id + ':' + ((prop.throws = (prop.throws || 0) + 1));
     prop.node.dataset.launch = reason;
-    if(prop.asset.id==='ball')prop.node.dataset.bounces='0';
+    if (prop.asset.bounce || prop.asset.id === 'ball') prop.node.dataset.bounces = '0';
   },
   crossing(prop, motion, top, step) {
     const g = this.gravity(prop);
@@ -4934,7 +4929,7 @@ window.pixelCatPropMotionV1 = {
     // A pop starts just above a checked placement. Crossing another card’s
     // geometry must not redirect that placement to an unrelated support.
     const landingSurfaces = f.reason === 'spawn' || f.reason === 'return' ? [anchor] : surfaces;
-    const limit = this.flightLimit(prop);
+    const limit = this.flightLimit;
     while (remaining > 0 && f.age < limit) {
       const dt = Math.min(remaining, 1 / 60);
       remaining -= dt;
@@ -4973,7 +4968,7 @@ window.pixelCatPropMotionV1 = {
         this.place(prop, landing.surface, landing.x);
         const impact = f.vy + this.gravity(prop) * landing.seconds;
         f.impact ??= {x:landing.x, y:landing.surface.top, surface:landing.surface, speed:impact};
-        const rebound = prop.asset.id === 'ball' ? impact * .39 : 0;
+        const rebound = impact * (prop.asset.bounce ?? (prop.asset.id === 'ball' ? .39 : 0));
         if (rebound > 18 * prop.scale) {
           const surface = landing.surface;
           Object.assign(f, {x:landing.x,y:surface.top,vx:f.vx*.75,vy:-rebound,left:surface.left,top:surface.top,rebounds:(f.rebounds||0)+1});
@@ -5019,7 +5014,7 @@ window.pixelCatPropMotionV1 = {
   roll(prop, surface, dt, surfaces) {
     const motion = prop.ballMotion, step = Math.max(0, Math.min(100, dt)) / 1000;
     const radius = prop.asset.width * prop.scale / 2;
-    const pad = Math.max(radius, prop.asset.id === 'ball' ? 0 : 4 * prop.scale);
+    const pad = Math.max(radius, prop.asset.rolls || prop.asset.id === 'ball' ? 0 : 4 * prop.scale);
     const left = surface.left + pad, right = surface.right - pad;
     const oldX = left + (right - left) * prop.u;
     const sign = Math.sign(motion.vx), friction = 60 * prop.scale;
@@ -5247,9 +5242,9 @@ window.pixelCatPropWorldV1 = {
     const flight = prop.flight;
     if (!flight) return next;
     const belowLaunchArea = flight.y > next.top + 160 * prop.scale;
-    const belowAllLandings = belowLaunchArea && (!prop.asset.flutter ||
-      !surfaces.some(s => s.top >= flight.y && s.el?.isConnected !== false));
-    if (flight.age >= motion.flightLimit(prop) || belowAllLandings) {
+    const belowAllLandings = belowLaunchArea &&
+      !surfaces.some(s => s.top >= flight.y && s.el?.isConnected !== false);
+    if (flight.age >= motion.flightLimit || belowAllLandings) {
       const recovered = this.recover(cat, prop);
       if (recovered) return recovered;
       prop.expired = true;
@@ -5396,7 +5391,9 @@ window.pixelCatPopV1 = function(owner, {point, surface, scale = owner.scale, see
   });
 };
 
-const yarnCanvasSize = 22;
+const yarnWoundLength = 13;
+const yarnUnwoundLength = 18;
+const yarnCanvasSize = 2 * (yarnUnwoundLength + 2);
 const yarnCentre = yarnCanvasSize / 2;
 window.pixelCatYarnTailV1 = {
   direction(tail, vx, vy, dt, scale) {
@@ -5433,7 +5430,7 @@ window.pixelCatYarnTailV1 = {
     }
     if (prop.held && performance.now() - prop.held.at > 85) velocity = null;
     const centreX = mirror ? prop.asset.width - 4 : 3;
-    const length = prop.asset.stateKey === 'unwound' ? 7 : 5;
+    const length = prop.asset.stateKey === 'unwound' ? yarnUnwoundLength : yarnWoundLength;
     // The anchor surface remains assigned during a flight. Only a supported prop
     // should use it to constrain the strand.
     const grounded = placement && !prop.held && !prop.flight && !prop.carrier;
@@ -5527,7 +5524,7 @@ window.pixelCatToyWearV1 = {
 };
 
 const householdToyLimit = 24;
-const householdToyKinds = ['ball', 'toy_mouse', 'toy_fish', 'toy_yarn', 'toy_feather'];
+const householdToyKinds = ['ball', 'toy_mouse', 'toy_fish', 'toy_yarn', 'toy_feather', 'toy_blue_ball', 'toy_crinkle_ball'];
 window.pixelCatHouseholdV1 = {
   hasButton(config) {
     return config.show_spawn_toy ?? config.show_controls ?? config.show_home !== false;
@@ -5782,8 +5779,9 @@ window.pixelCatPlacementV1 = {
     const landing = cat.toyLanding(toy.id, direction), steps = (landing - cat.x) * direction / scale;
     const pounce = steps >= 6 && steps <= 29 && landing >= floor.min && landing <= floor.max &&
       cat.social?.clear?.(floor, landing) !== false && cat.social?.corridor?.(floor, landing) !== false;
-    const bat = toy.asset.id === 'ball' && cat.toyApproachFor(toy, surfaceFor(cat, toy), point.x);
-    if (roll < chance && (bat ? Math.abs(bat.approach - cat.x) <= scale : toy.asset.id !== 'ball' && pounce)) {
+    const rolls = toy.asset.rolls || toy.asset.id === 'ball';
+    const bat = rolls && cat.toyApproachFor(toy, surfaceFor(cat, toy), point.x);
+    if (roll < chance && (bat ? Math.abs(bat.approach - cat.x) <= scale : !rolls && pounce)) {
       const started = bat ? cat.startToyBat(t, toy, bat) : cat.startPlay(t, false, {id:toy.id, direction});
       if (!started) return false;
       toy.claimedBy = cat.ownerKey;
@@ -5815,6 +5813,31 @@ window.pixelCatPlacementV1 = {
 
 // Taps offer an existing hunt to one nearby cat. They never force a route or wake a sleeper.
 window.pixelCatToyInvitationV1={
+ paint(toy){
+  const {asset, node}=toy;
+  const round=asset.id==='ball'||asset.rolls;
+  const turn=round?((Math.round((toy.spin||0)/(Math.PI/2))%4)+4)%4:0;
+  const feather=toy.flight&&asset.flutter;
+  const lift=toy.flight&&asset.lifted&&(feather?Math.abs(toy.flight.vx)>18*toy.scale:Math.sin(toy.flight.age*12+.6)>0);
+  const frames=asset.rollFrames;
+  const pixels=frames?frames[turn]:lift?asset.lifted.pixels:asset.pixels;
+  const mirror=feather?toy.flight.vx<0:(asset.id==='toy_mouse'||asset.wanders)&&toy.direction!==(asset.facing??-1);
+  const key=mirror+':'+turn+':'+!!lift;
+  if(toy.paintKey===key)return;
+  toy.paintKey=key;
+  const rotation=frames?0:turn;
+  const ctx=node.getContext('2d');
+  ctx.clearRect(0,0,asset.width,asset.height);
+  pixels.forEach((row,y)=>row.forEach((colour,x)=>{
+   if(!colour)return;
+   let px=mirror?asset.width-1-x:x,py=y;
+   for(let i=0;i<rotation;i++)[px,py]=[asset.width-1-py,px];
+   ctx.fillStyle=colour;
+   ctx.fillRect(px,py,1,1);
+  }));
+  node.dataset.facing=String(asset.id==='toy_mouse'?toy.direction:1);
+  if(round||asset.mouseLike||asset.id==='toy_mouse')this.clip(toy,mirror,rotation,pixels);
+ },
  bind(toy,scene,pointFor){
   const node=toy.node,label=toy.asset.id==='ball'?'ball':toy.asset.name||'toy';
   node.setAttribute('role','button');node.setAttribute('tabindex','0');
@@ -6036,7 +6059,7 @@ window.pixelCatFloorShadowV1={
 };
 })();
 
-window.pixelCatRoamingExtensionsV1?.dashboardProps.push(...[{"id":"toy_fish","name":"Toy fish","pixels":[[null,null,null,"#19222b","#19222b","#19222b","#19222b",null,null,null,null,"#19222b"],[null,null,"#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#438dd9","#19222b",null,"#19222b","#19222b"],[null,"#19222b","#438dd9","#a4dbff","#438dd9","#438dd9","#19222b","#438dd9","#438dd9","#438dd9","#19222b","#19222b"],[null,null,"#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#438dd9","#19222b",null,"#19222b","#19222b"],[null,null,null,"#19222b","#19222b","#19222b","#19222b",null,null,null,null,"#19222b"]],"origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-toy-fish-intact","galleryRevision":1,"width":12,"height":5,"stateKey":"intact","biteColour":"#438dd9","worn":{"pixels":[[null,null,null,"#19222b","#19222b","#19222b","#19222b",null,null,null,null,"#19222b"],[null,null,"#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#438dd9","#19222b",null,"#19222b","#19222b"],[null,"#19222b","#438dd9","#a4dbff","#438dd9",null,"#19222b","#438dd9",null,"#438dd9","#19222b","#19222b"],[null,null,"#19222b","#438dd9",null,"#e4b65d","#438dd9","#438dd9","#19222b",null,"#19222b","#19222b"],[null,null,null,"#19222b",null,"#e4b65d","#19222b",null,null,null,null,"#19222b"]],"origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-toy-fish-torn","galleryRevision":1,"width":12,"height":5,"stateKey":"torn"},"mouseLike":true,"mouthCarryable":true},{"id":"toy_yarn","name":"Yarn ball","origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-yarn-wound","galleryRevision":1,"width":11,"height":6,"stateKey":"wound","pixels":[[null,null,"#19222b","#19222b","#19222b","#19222b",null,null,null,null,null],[null,"#19222b","#db6a68","#db6a68","#db6a68","#db6a68","#19222b",null,null,null,null],["#19222b","#db6a68","#db6a68","#19222b","#db6a68","#db6a68","#19222b",null,null,null,null],["#19222b","#db6a68","#db6a68","#19222b","#db6a68","#db6a68","#19222b",null,null,null,null],[null,"#19222b","#db6a68","#db6a68","#db6a68","#19222b",null,null,null,null,null],[null,null,"#19222b","#19222b","#19222b",null,null,null,null,null,null]],"tailInk":"#e4b65d","biteColour":"#db6a68","worn":{"origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-yarn-unwound","galleryRevision":1,"width":11,"height":6,"stateKey":"unwound","pixels":[[null,null,null,null,null,null,null,null,null,null,null],[null,null,"#19222b","#19222b","#19222b",null,null,null,null,null,null],[null,"#19222b","#db6a68","#db6a68","#db6a68","#db6a68","#19222b",null,null,null,null],[null,"#19222b","#db6a68","#db6a68","#19222b","#db6a68","#19222b",null,null,null,null],[null,null,"#19222b","#db6a68","#db6a68","#19222b",null,null,null,null,null],[null,null,null,"#19222b","#19222b",null,null,null,null,null,null]]},"mouseLike":true,"mouthCarryable":true},{"id":"toy_feather","name":"Loose feather","pixels":[[null,null,null,null,null,null,"#438dd9",null,null],[null,null,null,null,"#438dd9","#438dd9","#438dd9","#19222b",null],[null,null,null,"#438dd9","#438dd9","#438dd9","#19222b",null,null],[null,null,"#72a65a","#72a65a","#438dd9","#19222b",null,null,null],[null,"#72a65a","#72a65a","#438dd9","#19222b",null,null,null,null],[null,null,"#19222b",null,null,null,null,null,null],[null,"#19222b",null,null,null,null,null,null,null]],"origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-feather-rest","galleryRevision":1,"width":9,"height":7,"stateKey":"rest","lifted":{"pixels":[[null,null,"#438dd9","#438dd9",null,null,null,null,null],[null,"#438dd9","#438dd9","#438dd9","#19222b",null,null,null,null],[null,"#72a65a","#438dd9","#438dd9","#19222b",null,null,null,null],[null,null,"#72a65a","#438dd9","#19222b",null,null,null,null],[null,null,"#72a65a","#19222b",null,null,null,null,null],[null,null,"#19222b",null,null,null,null,null,null],[null,"#19222b",null,null,null,null,null,null,null]],"origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-feather-lifted","galleryRevision":1,"width":9,"height":7,"stateKey":"lifted"},"flutter":true,"mouseLike":true,"mouthCarryable":true}]);
+window.pixelCatRoamingExtensionsV1?.dashboardProps.push(...[{"id":"toy_fish","name":"Toy fish","pixels":[[null,null,null,"#19222b","#19222b","#19222b","#19222b",null,null,null,null,"#19222b"],[null,null,"#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#438dd9","#19222b",null,"#19222b","#19222b"],[null,"#19222b","#438dd9","#a4dbff","#438dd9","#438dd9","#19222b","#438dd9","#438dd9","#438dd9","#19222b","#19222b"],[null,null,"#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#438dd9","#19222b",null,"#19222b","#19222b"],[null,null,null,"#19222b","#19222b","#19222b","#19222b",null,null,null,null,"#19222b"]],"origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-toy-fish-intact","galleryRevision":1,"width":12,"height":5,"stateKey":"intact","biteColour":"#438dd9","worn":{"pixels":[[null,null,null,"#19222b","#19222b","#19222b","#19222b",null,null,null,null,"#19222b"],[null,null,"#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#438dd9","#19222b",null,"#19222b","#19222b"],[null,"#19222b","#438dd9","#a4dbff","#438dd9",null,"#19222b","#438dd9",null,"#438dd9","#19222b","#19222b"],[null,null,"#19222b","#438dd9",null,"#e4b65d","#438dd9","#438dd9","#19222b",null,"#19222b","#19222b"],[null,null,null,"#19222b",null,"#e4b65d","#19222b",null,null,null,null,"#19222b"]],"origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-toy-fish-torn","galleryRevision":1,"width":12,"height":5,"stateKey":"torn"},"mouseLike":true,"mouthCarryable":true},{"id":"toy_yarn","name":"Yarn ball","origin":"mixed","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-yarn-wound","galleryRevision":3,"width":11,"height":6,"stateKey":"wound","pixels":[[null,null,"#4f2f11","#4f2f11","#4f2f11",null,null,null,null,null,null],[null,"#4f2f11","#f3a65e","#f3a65e","#f3a65e","#4f2f11",null,null,null,null,null],["#4f2f11","#f3a65e","#f3a65e","#4f2f11","#aa6627","#aa6627","#4f2f11",null,null,null,null],["#4f2f11","#f3a65e","#f3a65e","#4f2f11","#aa6627","#aa6627","#4f2f11",null,null,null,null],[null,"#4f2f11","#f3a65e","#aa6627","#aa6627","#4f2f11",null,null,null,null,null],[null,null,"#4f2f11","#4f2f11","#4f2f11",null,null,null,null,null,null]],"tailInk":"#e4b65d","biteColour":"#f3a65e","worn":{"origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-yarn-unwound","galleryRevision":1,"width":11,"height":6,"stateKey":"unwound","pixels":[[null,null,null,null,null,null,null,null,null,null,null],[null,null,"#4f2f11","#4f2f11","#4f2f11",null,null,null,null,null,null],[null,"#4f2f11","#f3a65e","#f3a65e","#f3a65e","#f3a65e","#4f2f11",null,null,null,null],[null,"#4f2f11","#f3a65e","#f3a65e","#4f2f11","#f3a65e","#4f2f11",null,null,null,null],[null,null,"#4f2f11","#f3a65e","#f3a65e","#4f2f11",null,null,null,null,null],[null,null,null,"#4f2f11","#4f2f11",null,null,null,null,null,null]]},"mouseLike":true,"mouthCarryable":true},{"id":"toy_feather","name":"Loose feather","pixels":[[null,null,null,null,null,null,"#438dd9",null,null],[null,null,null,null,"#438dd9","#438dd9","#438dd9","#19222b",null],[null,null,null,"#438dd9","#438dd9","#438dd9","#19222b",null,null],[null,null,"#72a65a","#72a65a","#438dd9","#19222b",null,null,null],[null,"#72a65a","#72a65a","#438dd9","#19222b",null,null,null,null],[null,null,"#19222b",null,null,null,null,null,null],[null,"#19222b",null,null,null,null,null,null,null]],"origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-feather-rest","galleryRevision":1,"width":9,"height":7,"stateKey":"rest","lifted":{"pixels":[[null,null,"#438dd9","#438dd9",null,null,null,null,null],[null,"#438dd9","#438dd9","#438dd9","#19222b",null,null,null,null],[null,"#72a65a","#438dd9","#438dd9","#19222b",null,null,null,null],[null,null,"#72a65a","#438dd9","#19222b",null,null,null,null],[null,null,"#72a65a","#19222b",null,null,null,null,null],[null,null,"#19222b",null,null,null,null,null,null],[null,"#19222b",null,null,null,null,null,null,null]],"origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-feather-lifted","galleryRevision":1,"width":9,"height":7,"stateKey":"lifted"},"flutter":true,"mouseLike":true,"mouthCarryable":true},{"pixels":[[null,null,null,null,null,null,null],[null,null,"#19222b","#19222b","#19222b",null,null],[null,"#19222b","#a4dbff","#438dd9","#438dd9","#19222b",null],["#19222b","#a4dbff","#438dd9","#438dd9","#438dd9","#438dd9","#19222b"],["#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#438dd9","#19222b"],[null,"#19222b","#438dd9","#438dd9","#438dd9","#19222b",null],[null,null,"#19222b","#19222b","#19222b",null,null]],"origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-blue-ball-new","galleryRevision":1,"width":7,"height":7,"stateKey":"new","id":"toy_blue_ball","name":"Blue ball","bounce":0.72,"rolls":true,"mouthCarryable":true,"rollFrames":[[[null,null,null,null,null,null,null],[null,null,"#19222b","#19222b","#19222b",null,null],[null,"#19222b","#a4dbff","#438dd9","#438dd9","#19222b",null],["#19222b","#a4dbff","#438dd9","#438dd9","#438dd9","#438dd9","#19222b"],["#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#438dd9","#19222b"],[null,"#19222b","#438dd9","#438dd9","#438dd9","#19222b",null],[null,null,"#19222b","#19222b","#19222b",null,null]],[[null,null,"#19222b","#19222b",null,null,null],[null,"#19222b","#438dd9","#a4dbff","#19222b",null,null],["#19222b","#438dd9","#438dd9","#438dd9","#a4dbff","#19222b",null],["#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#19222b",null],["#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#19222b",null],[null,"#19222b","#438dd9","#438dd9","#19222b",null,null],[null,null,"#19222b","#19222b",null,null,null]],[[null,null,null,null,null,null,null],[null,null,"#19222b","#19222b","#19222b",null,null],[null,"#19222b","#438dd9","#438dd9","#438dd9","#19222b",null],["#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#438dd9","#19222b"],["#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#a4dbff","#19222b"],[null,"#19222b","#438dd9","#438dd9","#a4dbff","#19222b",null],[null,null,"#19222b","#19222b","#19222b",null,null]],[[null,null,"#19222b","#19222b",null,null,null],[null,"#19222b","#438dd9","#438dd9","#19222b",null,null],["#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#19222b",null],["#19222b","#438dd9","#438dd9","#438dd9","#438dd9","#19222b",null],["#19222b","#a4dbff","#438dd9","#438dd9","#438dd9","#19222b",null],[null,"#19222b","#a4dbff","#438dd9","#19222b",null,null],[null,null,"#19222b","#19222b",null,null,null]]]},{"pixels":[[null,null,null,null,null,null,null],[null,null,null,null,null,null,null],[null,null,"#19222b","#e4b65d","#19222b",null,null],[null,"#19222b","#e4b65d","#db6a68","#e4b65d","#19222b",null],["#19222b","#e4b65d","#a4dbff","#db6a68","#e4b65d","#db6a68","#19222b"],[null,"#19222b","#db6a68","#e4b65d","#e4b65d","#19222b",null],[null,null,"#19222b","#e4b65d","#19222b",null,null]],"origin":"ai","source":{"proposal":"small-props-2026-10-15"},"galleryId":"draft-prop-crinkle-ball-round","galleryRevision":1,"width":7,"height":7,"stateKey":"round","id":"toy_crinkle_ball","name":"Crinkle ball","bounce":0,"rolls":true,"mouthCarryable":true,"rollFrames":[[[null,null,null,null,null,null,null],[null,null,null,null,null,null,null],[null,null,"#19222b","#e4b65d","#19222b",null,null],[null,"#19222b","#e4b65d","#db6a68","#e4b65d","#19222b",null],["#19222b","#e4b65d","#a4dbff","#db6a68","#e4b65d","#db6a68","#19222b"],[null,"#19222b","#db6a68","#e4b65d","#e4b65d","#19222b",null],[null,null,"#19222b","#e4b65d","#19222b",null,null]],[[null,null,null,"#19222b",null,null,null],[null,null,"#19222b","#e4b65d","#19222b",null,null],[null,"#19222b","#db6a68","#a4dbff","#e4b65d","#19222b",null],[null,"#e4b65d","#e4b65d","#db6a68","#db6a68","#e4b65d",null],[null,"#19222b","#e4b65d","#e4b65d","#e4b65d","#19222b",null],[null,null,"#19222b","#db6a68","#19222b",null,null],[null,null,null,"#19222b",null,null,null]],[[null,null,null,null,null,null,null],[null,null,null,null,null,null,null],[null,null,"#19222b","#e4b65d","#19222b",null,null],[null,"#19222b","#e4b65d","#e4b65d","#db6a68","#19222b",null],["#19222b","#db6a68","#e4b65d","#db6a68","#a4dbff","#e4b65d","#19222b"],[null,"#19222b","#e4b65d","#db6a68","#e4b65d","#19222b",null],[null,null,"#19222b","#e4b65d","#19222b",null,null]],[[null,null,null,"#19222b",null,null,null],[null,null,"#19222b","#db6a68","#19222b",null,null],[null,"#19222b","#e4b65d","#e4b65d","#e4b65d","#19222b",null],[null,"#e4b65d","#db6a68","#db6a68","#e4b65d","#e4b65d",null],[null,"#19222b","#e4b65d","#a4dbff","#db6a68","#19222b",null],[null,null,"#19222b","#e4b65d","#19222b",null,null],[null,null,null,"#19222b",null,null,null]]]}]);
 
 })();
 
@@ -6239,7 +6262,7 @@ window.pixelCatDashboardChaseV1={
 
 })();
 
-window.pixelCatCardRelease=Object.freeze({version:"1.2.0",sourceHash:"72335618256d1d802eec424c9148e653167d9dbfd42d09bdea31c20631396b6a"});
+window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"5d52df3eb9ffdcf6e68414e0e51e50b3ff3b0f91bf31173c6133f868b7b6c079"});
 const card=window.customCards?.find(c=>c.type==='pixel-cat-home');if(card){card.name='Pixel Cat Card';card.documentationURL='https://github.com/Future-Surfer/Pixel-Cat-Card#readme';}
-console.info('Pixel Cat Card',"1.2.0");
+console.info('Pixel Cat Card',"1.2.1");
 })();

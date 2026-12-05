@@ -1,0 +1,282 @@
+{
+  "savedAt": "2026-12-05T16:51:12.054Z",
+  "assets": [
+    {
+      "id": "draft-prop-blue-ball-new",
+      "name": "Blue ball · new",
+      "description": "AI-authored small-prop proposal. Refine against the reference cat before integration. Related states share a family; state changes are not yet runtime behaviours.",
+      "tags": [
+        "ai-draft",
+        "small-prop",
+        "blue-ball"
+      ],
+      "familyId": "blue-ball",
+      "stateKey": "new",
+      "stateKind": "condition",
+      "width": 7,
+      "height": 6,
+      "pixels": [
+        [
+          null,
+          null,
+          "#19222b",
+          "#19222b",
+          "#19222b",
+          null,
+          null
+        ],
+        [
+          null,
+          "#19222b",
+          "#a4dbff",
+          "#438dd9",
+          "#438dd9",
+          "#19222b",
+          null
+        ],
+        [
+          "#19222b",
+          "#a4dbff",
+          "#438dd9",
+          "#438dd9",
+          "#438dd9",
+          "#438dd9",
+          "#19222b"
+        ],
+        [
+          "#19222b",
+          "#438dd9",
+          "#438dd9",
+          "#438dd9",
+          "#438dd9",
+          "#438dd9",
+          "#19222b"
+        ],
+        [
+          null,
+          "#19222b",
+          "#438dd9",
+          "#438dd9",
+          "#438dd9",
+          "#19222b",
+          null
+        ],
+        [
+          null,
+          null,
+          "#19222b",
+          "#19222b",
+          "#19222b",
+          null,
+          null
+        ]
+      ],
+      "origin": "ai",
+      "review": "candidate",
+      "revision": 1,
+      "source": {
+        "proposal": "small-props-2026-10-15"
+      },
+      "operations": [
+        {
+          "actor": "ai",
+          "kind": "candidate",
+          "at": "2026-10-15T12:00:00.000Z"
+        }
+      ],
+      "mouthCarryable": true
+    },
+    {
+      "id": "draft-prop-yarn-wound",
+      "name": "Yarn ball · wound",
+      "description": "AI-authored small-prop proposal. Refine against the reference cat before integration. Related states share a family; state changes are not yet runtime behaviours.",
+      "tags": [
+        "ai-draft",
+        "small-prop",
+        "yarn"
+      ],
+      "familyId": "yarn",
+      "stateKey": "wound",
+      "stateKind": "condition",
+      "width": 11,
+      "height": 6,
+      "pixels": [
+        [
+          null,
+          null,
+          "#19222b",
+          "#19222b",
+          "#19222b",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          "#19222b",
+          "#db6a68",
+          "#db6a68",
+          "#db6a68",
+          "#19222b",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "#19222b",
+          "#db6a68",
+          "#db6a68",
+          "#19222b",
+          "#a03a31",
+          "#a03a31",
+          "#19222b",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "#19222b",
+          "#db6a68",
+          "#db6a68",
+          "#19222b",
+          "#a03a31",
+          "#a03a31",
+          "#19222b",
+          "#e4b65d",
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          "#19222b",
+          "#db6a68",
+          "#a03a31",
+          "#a03a31",
+          "#19222b",
+          null,
+          null,
+          "#e4b65d",
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          "#19222b",
+          "#19222b",
+          "#19222b",
+          null,
+          null,
+          null,
+          null,
+          "#e4b65d",
+          "#e4b65d"
+        ]
+      ],
+      "origin": "mixed",
+      "review": "candidate",
+      "revision": 2,
+      "source": {
+        "proposal": "small-props-2026-10-15"
+      },
+      "operations": [
+        {
+          "actor": "ai",
+          "kind": "candidate",
+          "at": "2026-10-15T12:00:00.000Z"
+        },
+        {
+          "actor": "human",
+          "kind": "edit",
+          "at": "2026-12-05T16:49:32.219Z"
+        }
+      ],
+      "mouthCarryable": true,
+      "behaviourNotes": "",
+      "updatedAt": "2026-12-05T16:49:32.219Z"
+    },
+    {
+      "id": "draft-prop-crinkle-ball-round",
+      "name": "Crinkle ball · round",
+      "description": "AI-authored small-prop proposal. Refine against the reference cat before integration. Related states share a family; state changes are not yet runtime behaviours.",
+      "tags": [
+        "ai-draft",
+        "small-prop",
+        "crinkle-ball"
+      ],
+      "familyId": "crinkle-ball",
+      "stateKey": "round",
+      "stateKind": "condition",
+      "width": 7,
+      "height": 5,
+      "pixels": [
+        [
+          null,
+          null,
+          "#19222b",
+          "#e4b65d",
+          "#19222b",
+          null,
+          null
+        ],
+        [
+          null,
+          "#19222b",
+          "#e4b65d",
+          "#db6a68",
+          "#e4b65d",
+          "#19222b",
+          null
+        ],
+        [
+          "#19222b",
+          "#e4b65d",
+          "#a4dbff",
+          "#db6a68",
+          "#e4b65d",
+          "#db6a68",
+          "#19222b"
+        ],
+        [
+          null,
+          "#19222b",
+          "#db6a68",
+          "#e4b65d",
+          "#e4b65d",
+          "#19222b",
+          null
+        ],
+        [
+          null,
+          null,
+          "#19222b",
+          "#e4b65d",
+          "#19222b",
+          null,
+          null
+        ]
+      ],
+      "origin": "ai",
+      "review": "candidate",
+      "revision": 1,
+      "source": {
+        "proposal": "small-props-2026-10-15"
+      },
+      "operations": [
+        {
+          "actor": "ai",
+          "kind": "candidate",
+          "at": "2026-10-15T12:00:00.000Z"
+        }
+      ],
+      "mouthCarryable": true
+    }
+  ]
+}

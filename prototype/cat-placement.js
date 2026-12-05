@@ -111,8 +111,9 @@ window.pixelCatPlacementV1 = {
     const landing = cat.toyLanding(toy.id, direction), steps = (landing - cat.x) * direction / scale;
     const pounce = steps >= 6 && steps <= 29 && landing >= floor.min && landing <= floor.max &&
       cat.social?.clear?.(floor, landing) !== false && cat.social?.corridor?.(floor, landing) !== false;
-    const bat = toy.asset.id === 'ball' && cat.toyApproachFor(toy, surfaceFor(cat, toy), point.x);
-    if (roll < chance && (bat ? Math.abs(bat.approach - cat.x) <= scale : toy.asset.id !== 'ball' && pounce)) {
+    const rolls = toy.asset.rolls || toy.asset.id === 'ball';
+    const bat = rolls && cat.toyApproachFor(toy, surfaceFor(cat, toy), point.x);
+    if (roll < chance && (bat ? Math.abs(bat.approach - cat.x) <= scale : !rolls && pounce)) {
       const started = bat ? cat.startToyBat(t, toy, bat) : cat.startPlay(t, false, {id:toy.id, direction});
       if (!started) return false;
       toy.claimedBy = cat.ownerKey;

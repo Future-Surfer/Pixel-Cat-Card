@@ -185,7 +185,22 @@ assert.ok(pastOldLimit,'The feather can descend below the old height cutoff');
 assert.equal(featherSupport,deepLanding,'A slow throw reaches a lower support');
 assert.equal(feather.node.dataset.launch,'throw','The same throw reaches the floor without popping back');
 assert.equal(feather.flight,null);
-assert.equal(motion.flightLimit(rubber),2.4,'Fast toys keep their existing watchdog');
+// Exercise both the former distance cutoff and the former short timeout.
+const longLanding = {...deepLanding, top:tallLedge.top + 1450 * scale};
+const longWorld = {...owner, surfaces:[tallLedge,longLanding]};
+const longDrop = toy('long-drop');
+longDrop.spawnAnchor = {el:tallLedge.el,level:motion.key(tallLedge),fraction:.5};
+motion.launch(longDrop,tallLedge,{x:125,y:tallLedge.top-16*scale},0,0,'throw');
+let longSupport=tallLedge, pastShortTimeout=false;
+for(let frame=0;frame<300&&longDrop.flight;frame++){
+  longSupport=world.step(longWorld,longDrop,longSupport,16);
+  pastShortTimeout ||= longDrop.flight?.age > 2.4;
+}
+assert.ok(pastShortTimeout,'A regular toy can stay airborne past the old timeout');
+assert.equal(longSupport,longLanding);
+assert.equal(longDrop.node.dataset.launch,'throw','A long fall lands without a return pop');
+assert.equal(longDrop.flight,null);
+assert.equal(motion.flightLimit,60);
 
 const tail={x:0,y:1}, yarn=box.window.pixelCatYarnTailV1;
 assert.ok(Math.cos(yarn.direction(tail,40,0,80,scale))<-.7,'String trails behind rightward travel');
@@ -197,7 +212,10 @@ const strandPixels = [];
 const strandNode = {style:{},dataset:{}};
 const strandContext = {
   clearRect(){strandPixels.length=0;},
-  fillRect(x,y){strandPixels.push([x-11,y-11]);},
+  fillRect(x,y){
+    assert.ok(x>=0&&y>=0&&x<40&&y<40,'The long strand stays inside its canvas');
+    strandPixels.push([x-20,y-20]);
+  },
 };
 const yarnBall = {...toy('yarn'),asset:{width:11,height:6,tailInk:'#e4b65d',stateKey:'unwound'},
   visual:{},yarnTail:{node:strandNode,context:strandContext,x:0,y:1}};
@@ -205,7 +223,13 @@ const yarnPlacement = {surface:{left:0,right:100,top:50},left:0,top:38};
 yarn.paint(yarnBall,16,{velocity:{vx:60},placement:yarnPlacement});
 assert.equal(yarnBall.node.dataset.tailSupport,'surface');
 assert.ok(strandPixels.every(([x,y])=>x>=0&&y<=2),'The strand turns inward and stays above the upper face at an edge');
-assert.ok(strandPixels.filter(([,y])=>y===2).length>=4,'The end lies along the surface');
+assert.equal(Math.max(...strandPixels.map(([x])=>x)),18,'The full unraveled strand fits inward from the edge');
+assert.ok(strandPixels.filter(([,y])=>y===2).length>=16,'The longer strand lies along the surface');
+yarnBall.asset.stateKey='wound';
+yarn.paint(yarnBall,16,{placement:yarnPlacement});
+assert.equal(Math.max(...strandPixels.map(([x])=>x)),13,'The wound strand is longer too');
+assert.deepEqual(strandPixels[0],[0,0],'The long strand stays connected at its root');
+yarnBall.asset.stateKey='unwound';
 yarnPlacement.left=30;
 yarnBall.ballMotion={vx:-60};
 yarn.paint(yarnBall,16,{placement:yarnPlacement});

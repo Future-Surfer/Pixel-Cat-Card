@@ -1,6 +1,6 @@
 // A prop's x is its centre and y is the bottom of its painted footprint.
 window.pixelCatPropMotionV1 = {
-  flightLimit(prop) { return prop.asset.flutter ? 60 : 2.4; },
+  flightLimit: 60,
   gravity(prop) { return (prop.asset.flutter ? 44 : 400) * prop.scale; },
   fits(prop, surface, x) {
     const radius = prop.asset.width * prop.scale / 2;
@@ -13,7 +13,7 @@ window.pixelCatPropMotionV1 = {
     prop.surfaceTree = surface.tree;
   },
   place(prop, surface, x) {
-    const pad = Math.max(prop.asset.width * prop.scale / 2, prop.asset.id === 'ball' ? 0 : 4 * prop.scale);
+    const pad = Math.max(prop.asset.width * prop.scale / 2, prop.asset.rolls || prop.asset.id === 'ball' ? 0 : 4 * prop.scale);
     const span = Math.max(1, surface.right - surface.left - 2 * pad);
     this.bind(prop, surface);
     prop.u = Math.max(0, Math.min(1, (x - surface.left - pad) / span));
@@ -27,7 +27,7 @@ window.pixelCatPropMotionV1 = {
     prop.flight = {x: point.x, y: point.y, vx, vy, age: 0, left: surface.left, top: surface.top, reason, serial};
     if (reason === 'throw') prop.throwId = prop.id + ':' + ((prop.throws = (prop.throws || 0) + 1));
     prop.node.dataset.launch = reason;
-    if(prop.asset.id==='ball')prop.node.dataset.bounces='0';
+    if (prop.asset.bounce || prop.asset.id === 'ball') prop.node.dataset.bounces = '0';
   },
   crossing(prop, motion, top, step) {
     const g = this.gravity(prop);
@@ -52,7 +52,7 @@ window.pixelCatPropMotionV1 = {
     // A pop starts just above a checked placement. Crossing another card’s
     // geometry must not redirect that placement to an unrelated support.
     const landingSurfaces = f.reason === 'spawn' || f.reason === 'return' ? [anchor] : surfaces;
-    const limit = this.flightLimit(prop);
+    const limit = this.flightLimit;
     while (remaining > 0 && f.age < limit) {
       const dt = Math.min(remaining, 1 / 60);
       remaining -= dt;
@@ -91,7 +91,7 @@ window.pixelCatPropMotionV1 = {
         this.place(prop, landing.surface, landing.x);
         const impact = f.vy + this.gravity(prop) * landing.seconds;
         f.impact ??= {x:landing.x, y:landing.surface.top, surface:landing.surface, speed:impact};
-        const rebound = prop.asset.id === 'ball' ? impact * .39 : 0;
+        const rebound = impact * (prop.asset.bounce ?? (prop.asset.id === 'ball' ? .39 : 0));
         if (rebound > 18 * prop.scale) {
           const surface = landing.surface;
           Object.assign(f, {x:landing.x,y:surface.top,vx:f.vx*.75,vy:-rebound,left:surface.left,top:surface.top,rebounds:(f.rebounds||0)+1});
@@ -137,7 +137,7 @@ window.pixelCatPropMotionV1 = {
   roll(prop, surface, dt, surfaces) {
     const motion = prop.ballMotion, step = Math.max(0, Math.min(100, dt)) / 1000;
     const radius = prop.asset.width * prop.scale / 2;
-    const pad = Math.max(radius, prop.asset.id === 'ball' ? 0 : 4 * prop.scale);
+    const pad = Math.max(radius, prop.asset.rolls || prop.asset.id === 'ball' ? 0 : 4 * prop.scale);
     const left = surface.left + pad, right = surface.right - pad;
     const oldX = left + (right - left) * prop.u;
     const sign = Math.sign(motion.vx), friction = 60 * prop.scale;
