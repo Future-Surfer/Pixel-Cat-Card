@@ -1,5 +1,5 @@
 const householdToyLimit = 24;
-const householdToyKinds = ['ball', 'toy_mouse', 'toy_fish', 'toy_yarn', 'toy_feather'];
+const householdToyKinds = ['ball', 'toy_mouse', 'toy_fish', 'toy_yarn', 'toy_feather', 'toy_blue_ball', 'toy_crinkle_ball'];
 window.pixelCatHouseholdV1 = {
   hasButton(config) {
     return config.show_spawn_toy ?? config.show_controls ?? config.show_home !== false;

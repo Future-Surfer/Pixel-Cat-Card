@@ -23,7 +23,7 @@ window.pixelCatShelfAmbushV1={
   if(a.motion)return;
   if(ep.stage==='land'){
    if(ep.prop){const f=layer.frame;if(!f?.placement){layer.finish('small-drop contact unknown');return;}const c=art.leapAnchors[ep.jumpKind].at(-1).point,point={x:f.placement.x+((a.facing>0?c[0]:23-c[0])+.5)*a.scale,y:f.placement.top+(c[1]+.5)*a.scale};
-    const hit=b.asset.id==='ball'?a.propScene.strikeBall(b.id,a.ownerKey,point,a.facing,.2):a.propScene.touchMouse(b.id,a.ownerKey,point,a.scale);layer.log(hit?'small-drop toy contact':'small-drop toy miss',{target:b.id});if(hit&&a.ensureMood().random()<.45)window.pixelCatMouthV1?.attach(a,b,t,art,true);
+    const hit=(b.asset.rolls||b.asset.id==='ball')?a.propScene.strikeBall(b.id,a.ownerKey,point,a.facing,.2):a.propScene.touchMouse(b.id,a.ownerKey,point,a.scale);layer.log(hit?'small-drop toy contact':'small-drop toy miss',{target:b.id});if(hit&&a.ensureMood().random()<.45)window.pixelCatMouthV1?.attach(a,b,t,art,true);
    }else if(a.support.el===b.support?.el&&Math.abs(a.y-b.y)<2&&Math.abs(a.x-b.x)<=34*Math.max(a.scale,b.scale)){layer.socialCue(ep,b,{x:a.x+12*a.scale,y:a.y},t,'Nearby play landing');return;}
    layer.finish('small-drop landed');a.deadline=t+2000;return;
   }

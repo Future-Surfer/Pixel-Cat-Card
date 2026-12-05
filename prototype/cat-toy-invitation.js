@@ -1,5 +1,30 @@
 // Taps offer an existing hunt to one nearby cat. They never force a route or wake a sleeper.
 window.pixelCatToyInvitationV1={
+ paint(toy){
+  const {asset, node}=toy;
+  const round=asset.id==='ball'||asset.rolls;
+  const turn=round?((Math.round((toy.spin||0)/(Math.PI/2))%4)+4)%4:0;
+  const feather=toy.flight&&asset.flutter;
+  const lift=toy.flight&&asset.lifted&&(feather?Math.abs(toy.flight.vx)>18*toy.scale:Math.sin(toy.flight.age*12+.6)>0);
+  const frames=asset.rollFrames;
+  const pixels=frames?frames[turn]:lift?asset.lifted.pixels:asset.pixels;
+  const mirror=feather?toy.flight.vx<0:(asset.id==='toy_mouse'||asset.wanders)&&toy.direction!==(asset.facing??-1);
+  const key=mirror+':'+turn+':'+!!lift;
+  if(toy.paintKey===key)return;
+  toy.paintKey=key;
+  const rotation=frames?0:turn;
+  const ctx=node.getContext('2d');
+  ctx.clearRect(0,0,asset.width,asset.height);
+  pixels.forEach((row,y)=>row.forEach((colour,x)=>{
+   if(!colour)return;
+   let px=mirror?asset.width-1-x:x,py=y;
+   for(let i=0;i<rotation;i++)[px,py]=[asset.width-1-py,px];
+   ctx.fillStyle=colour;
+   ctx.fillRect(px,py,1,1);
+  }));
+  node.dataset.facing=String(asset.id==='toy_mouse'?toy.direction:1);
+  if(round||asset.mouseLike||asset.id==='toy_mouse')this.clip(toy,mirror,rotation,pixels);
+ },
  bind(toy,scene,pointFor){
   const node=toy.node,label=toy.asset.id==='ball'?'ball':toy.asset.name||'toy';
   node.setAttribute('role','button');node.setAttribute('tabindex','0');

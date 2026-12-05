@@ -204,9 +204,9 @@ window.pixelCatPropWorldV1 = {
     const flight = prop.flight;
     if (!flight) return next;
     const belowLaunchArea = flight.y > next.top + 160 * prop.scale;
-    const belowAllLandings = belowLaunchArea && (!prop.asset.flutter ||
-      !surfaces.some(s => s.top >= flight.y && s.el?.isConnected !== false));
-    if (flight.age >= motion.flightLimit(prop) || belowAllLandings) {
+    const belowAllLandings = belowLaunchArea &&
+      !surfaces.some(s => s.top >= flight.y && s.el?.isConnected !== false);
+    if (flight.age >= motion.flightLimit || belowAllLandings) {
       const recovered = this.recover(cat, prop);
       if (recovered) return recovered;
       prop.expired = true;

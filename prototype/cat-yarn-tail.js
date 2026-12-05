@@ -1,4 +1,6 @@
-const yarnCanvasSize = 22;
+const yarnWoundLength = 13;
+const yarnUnwoundLength = 18;
+const yarnCanvasSize = 2 * (yarnUnwoundLength + 2);
 const yarnCentre = yarnCanvasSize / 2;
 window.pixelCatYarnTailV1 = {
   direction(tail, vx, vy, dt, scale) {
@@ -35,7 +37,7 @@ window.pixelCatYarnTailV1 = {
     }
     if (prop.held && performance.now() - prop.held.at > 85) velocity = null;
     const centreX = mirror ? prop.asset.width - 4 : 3;
-    const length = prop.asset.stateKey === 'unwound' ? 7 : 5;
+    const length = prop.asset.stateKey === 'unwound' ? yarnUnwoundLength : yarnWoundLength;
     // The anchor surface remains assigned during a flight. Only a supported prop
     // should use it to constrain the strand.
     const grounded = placement && !prop.held && !prop.flight && !prop.carrier;

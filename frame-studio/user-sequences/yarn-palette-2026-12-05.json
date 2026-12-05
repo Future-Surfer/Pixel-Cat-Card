@@ -1,0 +1,126 @@
+{
+  "savedAt": "2026-12-05T17:39:02.476Z",
+  "assets": [
+    {
+      "id": "draft-prop-yarn-wound",
+      "name": "Yarn ball · wound",
+      "description": "AI-authored small-prop proposal. Refine against the reference cat before integration. Related states share a family; state changes are not yet runtime behaviours.",
+      "tags": [
+        "ai-draft",
+        "small-prop",
+        "yarn"
+      ],
+      "familyId": "yarn",
+      "stateKey": "wound",
+      "stateKind": "condition",
+      "width": 11,
+      "height": 6,
+      "pixels": [
+        [
+          null,
+          null,
+          "#4f2f11",
+          "#4f2f11",
+          "#4f2f11",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          "#4f2f11",
+          "#f3a65e",
+          "#f3a65e",
+          "#f3a65e",
+          "#4f2f11",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "#4f2f11",
+          "#f3a65e",
+          "#f3a65e",
+          "#4f2f11",
+          "#aa6627",
+          "#aa6627",
+          "#4f2f11",
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "#4f2f11",
+          "#f3a65e",
+          "#f3a65e",
+          "#4f2f11",
+          "#aa6627",
+          "#aa6627",
+          "#4f2f11",
+          "#e4b65d",
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          "#4f2f11",
+          "#f3a65e",
+          "#aa6627",
+          "#aa6627",
+          "#4f2f11",
+          null,
+          null,
+          "#e4b65d",
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          "#4f2f11",
+          "#4f2f11",
+          "#4f2f11",
+          null,
+          null,
+          null,
+          null,
+          "#e4b65d",
+          "#e4b65d"
+        ]
+      ],
+      "origin": "mixed",
+      "review": "candidate",
+      "revision": 3,
+      "source": {
+        "proposal": "small-props-2026-10-15"
+      },
+      "operations": [
+        {
+          "actor": "ai",
+          "kind": "candidate",
+          "at": "2026-10-15T12:00:00.000Z"
+        },
+        {
+          "actor": "human",
+          "kind": "edit",
+          "at": "2026-12-05T16:49:32.219Z"
+        },
+        {
+          "actor": "human",
+          "kind": "edit",
+          "at": "2026-12-05T17:39:02.220Z"
+        }
+      ],
+      "mouthCarryable": true,
+      "behaviourNotes": "",
+      "updatedAt": "2026-12-05T17:39:02.220Z"
+    }
+  ]
+}

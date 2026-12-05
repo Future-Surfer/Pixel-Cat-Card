@@ -61,10 +61,56 @@ test('an entity press spawns one selected gallery toy and expires it',async({pag
  await expect(fish).toHaveCount(1);
  expect(await cat.evaluate(a=>a.propScene.props.find(p=>p.asset.id==='toy_fish').householdUntil)).toBeGreaterThan(0);
  await cat.evaluate(a=>{delete a.config.spawn_toy_kind; a.propScene.clear();});
- for(let i=0;i<5;i++)await spawn.click();
+ for(let i=0;i<7;i++)await spawn.click();
  const gallery=await cat.evaluate(a=>a.propScene.props.filter(p=>p.householdUntil!==undefined).map(p=>p.asset.id));
- expect(new Set(gallery)).toEqual(new Set(['ball','toy_mouse','toy_fish','toy_yarn','toy_feather']));
+ expect(new Set(gallery)).toEqual(new Set(['ball','toy_mouse','toy_fish','toy_yarn','toy_feather','toy_blue_ball','toy_crinkle_ball']));
 
+});
+
+test('gallery balls rotate on the floor and use the saved yarn revision',async({page})=>{
+ await page.goto('/prototype/toy-motion-lab.html');
+ const cat=page.locator('#world pixel-cat-home');
+ await expect.poll(()=>cat.evaluate(a=>Boolean(a.support&&!a.layoutPaused))).toBe(true);
+ const rebound=await cat.evaluate(()=>{
+  const motion=window.pixelCatPropMotionV1;
+  const scale=2,surface={id:'floor:top',left:0,right:300,top:200,el:document.body};
+  const assets=[...window.pixelCatRoamingExtrasV1.dashboardProps,...window.pixelCatRoamingExtensionsV1.dashboardProps];
+  const measure=id=>{
+   const asset=assets.find(toy=>toy.id===id);
+   const prop={asset,scale,node:{dataset:{}}};
+   motion.launch(prop,surface,{x:100,y:surface.top-12*scale},0,0,'drop');
+   let rise=0,firstRebound=false;
+   for(let i=0;prop.flight&&i<180;i++){
+    motion.step(prop,surface,1000/60,[surface]);
+    if(prop.flight?.rebounds===1){
+     firstRebound=true;
+     rise=Math.max(rise,surface.top-prop.flight.y);
+    }
+   }
+   return {rise,settled:firstRebound&&!prop.flight,bounces:Number(prop.node.dataset.bounces)};
+  };
+  return {orange:measure('ball'),blue:measure('toy_blue_ball')};
+ });
+ expect(rebound.orange).toMatchObject({settled:true,bounces:1});
+ expect(rebound.blue.settled).toBe(true);
+ expect(rebound.blue.bounces).toBeGreaterThanOrEqual(3);
+ expect(rebound.blue.rise).toBeGreaterThan(3*rebound.orange.rise);
+ for(const kind of ['toy_blue_ball','toy_crinkle_ball']){
+  await page.getByRole('combobox',{name:'Toy',exact:true}).selectOption(kind);
+  await page.getByRole('button',{name:'Drop one'}).click();
+  const toy=page.locator('canvas[data-asset-id="'+kind+'"]');
+  await expect.poll(()=>cat.evaluate(a=>a.propScene?.props[0]?.node.dataset.lastLanding)).toBeTruthy();
+  const initial=await toy.evaluate(node=>node.toDataURL());
+  await cat.evaluate(a=>{a.propScene.props[0].ballMotion={vx:26*a.scale};});
+  await expect.poll(()=>toy.evaluate(node=>node.toDataURL())).not.toBe(initial);
+  await expect.poll(()=>cat.evaluate(a=>a.propScene.props[0]?.ballMotion===null)).toBe(true);
+  await expect.poll(()=>cat.evaluate(a=>a.propScene.props[0]?.flight)).toBeNull();
+  await page.getByRole('button',{name:'Clear toys'}).click();
+ }
+ await page.getByRole('combobox',{name:'Toy',exact:true}).selectOption('toy_yarn');
+ await page.getByRole('button',{name:'Drop one'}).click();
+ await expect.poll(()=>cat.evaluate(a=>a.propScene?.props[0]?.asset.galleryRevision)).toBe(3);
+ await expect(page.locator('canvas[data-asset-id="toy_yarn"]')).toHaveAttribute('data-origin','mixed');
 });
 
 test('the single-cat toy lab handles a burst and a pointer throw',async({page})=>{
@@ -160,13 +206,14 @@ test('chewing yarn keeps its identity and lengthens the visible strand',async({p
   visual.style.translate='13.25px -24.5px';
   const shifted=offset();
   visual.style.translate=oldTranslate;
-  return {rootAlpha:root.context.getImageData(11,11,1,1).data[3],
-    shared:prop.node.parentElement===visual&&root.node.parentElement===visual, original, shifted};
+  const centre=root.node.width/2;
+  return {rootAlpha:root.context.getImageData(centre,centre,1,1).data[3],
+    shared:prop.node.parentElement===visual&&root.node.parentElement===visual, centre, original, shifted};
  });
  expect(attachment.rootAlpha).toBe(255);
  expect(attachment.shared).toBe(true);
  for(const [i,distance] of attachment.original.entries()){
-  expect(distance).toBeCloseTo(8,2);
+  expect(distance).toBeCloseTo(attachment.centre-3,2);
   expect(attachment.shifted[i]).toBeCloseTo(distance,2);
  }
  await expect(yarn).toHaveAttribute('data-motion','resting');
@@ -184,8 +231,10 @@ test('chewing yarn keeps its identity and lengthens the visible strand',async({p
  await page.getByRole('button',{name:'Offer toy to chew'}).click();
  await expect(yarn).toHaveAttribute('data-toy-variant','unwound',{timeout:9000});
  await expect(yarn).toHaveAttribute('data-prop-id',id);
- expect(lengthBefore).toBe('5');
- await expect.poll(()=>cat.evaluate(a=>a.propScene.props.find(p=>p.asset.id==='toy_yarn').yarnTail.key.split(':').at(-1))).toBe('7');
+ const damagedColours=await cat.evaluate(a=>[...new Set(a.propScene.props.find(p=>p.asset.id==='toy_yarn').asset.pixels.flat().filter(Boolean))].sort());
+ expect(damagedColours).toEqual(['#4f2f11','#f3a65e']);
+ expect(lengthBefore).toBe('13');
+ await expect.poll(()=>cat.evaluate(a=>a.propScene.props.find(p=>p.asset.id==='toy_yarn').yarnTail.key.split(':').at(-1))).toBe('18');
  await page.getByRole('button',{name:'Clear toys'}).click();
  await expect(strand).toHaveCount(0);
 });

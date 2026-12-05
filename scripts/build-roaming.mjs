@@ -72,20 +72,45 @@ extension.dashboardProps=[{...post,versionHash:postChange.versionHash,sourceAsse
 
 const propLibrary=JSON.parse(fs.readFileSync('frame-studio/dist/library.json','utf8'));
 additions.dashboardProps=propLibrary.props.filter(p=>['toy_mouse','ball'].includes(p.id)).map(p=>({id:p.id,name:p.name,width:p.width,height:p.height,pixels:p.rows.map(r=>[...r].map(v=>v==='.'?null:p.palette[v])),origin:p.origin,source:p.source,mouthCarryable:p.id==='toy_mouse'||p.id==='ball',...(p.id==='toy_mouse'?{facing:-1}:{})}));
-// Use exact gallery draft pixels and preserve their provenance in the dev trial.
-const gallerySnapshot=id=>{
- const asset=propLibrary.savedPropAssets.find(prop=>prop.id===id&&prop.revision===1);
+// Use explicit gallery revisions and retain the exact hosted artwork snapshot.
+const toyRefinements=['toy-refinements-2026-12-05','yarn-palette-2026-12-05'].flatMap(name=>
+ JSON.parse(fs.readFileSync('frame-studio/user-sequences/'+name+'.json','utf8')).assets);
+const gallerySnapshot=(id,revision=1)=>{
+ const asset=toyRefinements.find(prop=>prop.id===id&&prop.revision===revision)||
+   propLibrary.savedPropAssets.find(prop=>prop.id===id&&prop.revision===revision);
  if(!asset)throw Error('Missing gallery toy revision: '+id);
  return {pixels:asset.pixels,origin:asset.origin,source:asset.source,galleryId:asset.id,galleryRevision:asset.revision,
   width:asset.width,height:asset.height,stateKey:asset.stateKey};
 };
+function rollingGalleryToy(id,name,galleryId,bounce){
+ const artwork=gallerySnapshot(galleryId);
+ const size=Math.max(artwork.width,artwork.height);
+ const rollFrames=Array.from({length:4},(_,turn)=>{
+  const points=[];
+  artwork.pixels.forEach((row,y)=>row.forEach((colour,x)=>{
+   if(!colour)return;
+   let px=x,py=y;
+   for(let step=0;step<turn;step++)[px,py]=[-py,px];
+   points.push({x:px,y:py,colour});
+  }));
+  const left=Math.min(...points.map(point=>point.x)),right=Math.max(...points.map(point=>point.x));
+  const bottom=Math.max(...points.map(point=>point.y));
+  const offset=Math.floor((size-1-(right-left))/2)-left;
+  const grid=Array.from({length:size},()=>Array(size).fill(null));
+  for(const {x,y,colour} of points)grid[y+size-1-bottom][x+offset]=colour;
+  return grid;
+ });
+ return {...artwork,id,name,bounce,rolls:true,mouthCarryable:true,width:size,height:size,pixels:rollFrames[0],rollFrames};
+}
 const yarnInk='#e4b65d';
-const yarnBody=({pixels,...asset})=>({...asset,pixels:pixels.map(row=>row.map(colour=>colour===yarnInk?null:colour))});
+const yarnUnwoundPalette={'#19222b':'#4f2f11','#db6a68':'#f3a65e'};
+const yarnBody=({pixels,...asset},palette={})=>({...asset,pixels:pixels.map(row=>
+ row.map(colour=>colour===yarnInk?null:(palette[colour]??colour)))});
 const galleryToys=[
  {id:'toy_fish',name:'Toy fish',...gallerySnapshot('draft-prop-toy-fish-intact'),biteColour:'#438dd9',
   worn:gallerySnapshot('draft-prop-toy-fish-torn')},
- {id:'toy_yarn',name:'Yarn ball',...yarnBody(gallerySnapshot('draft-prop-yarn-wound')),tailInk:yarnInk,biteColour:'#db6a68',
-  worn:yarnBody(gallerySnapshot('draft-prop-yarn-unwound'))},
+ {id:'toy_yarn',name:'Yarn ball',...yarnBody(gallerySnapshot('draft-prop-yarn-wound',3)),tailInk:yarnInk,biteColour:yarnUnwoundPalette['#db6a68'],
+  worn:yarnBody(gallerySnapshot('draft-prop-yarn-unwound'),yarnUnwoundPalette)},
  {id:'toy_feather',name:'Loose feather',...gallerySnapshot('draft-prop-feather-rest'),lifted:gallerySnapshot('draft-prop-feather-lifted'),flutter:true},
 ].map(toy=>{
  for(const variant of [toy.worn,toy.lifted])if(variant&&(variant.width!==toy.width||variant.height!==toy.height)){
@@ -93,6 +118,10 @@ const galleryToys=[
  }
  return {...toy,mouseLike:true,mouthCarryable:true};
 });
+galleryToys.push(
+ rollingGalleryToy('toy_blue_ball','Blue ball','draft-prop-blue-ball-new',.72),
+ rollingGalleryToy('toy_crinkle_ball','Crinkle ball','draft-prop-crinkle-ball-round',0),
+);
 const bowl=propLibrary.props.find(p=>p.id==='food_bowl');if(!bowl)throw Error('Missing original food bowl');additions.homeProps={bowl:{id:bowl.id,name:bowl.name,width:bowl.width,height:bowl.height,pixels:bowl.rows.map(r=>[...r].map(v=>v==='.'?null:bowl.palette[v])),origin:bowl.origin,source:bowl.source}};
 // Compact lookup of exact authored gaze; conflicts stay unknown rather than
 // borrowing vision from a different pose. Hash collisions fail the build.

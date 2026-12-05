@@ -3,15 +3,10 @@ const DASHBOARD_PROP_SCENES=new WeakMap();
 const propSurfaceSuffix=s=>s.id.slice(s.id.indexOf(':'));
 const propSurfaceMaps=new WeakMap();
 const propSurfaceFor=(cat,p)=>{const surfaces=cat.surfaces;if(!surfaces)return;let map=propSurfaceMaps.get(surfaces);if(!map){map=new Map();for(const s of surfaces)if(!s.home){let by=map.get(s.el);if(!by)map.set(s.el,by=new Map());by.set(propSurfaceSuffix(s),s);if(s.tree)by.set('tree:'+s.tree,s);}propSurfaceMaps.set(surfaces,map);}const by=map.get(p.surfaceEl);return by?.get(p.surfaceSuffix)??by?.get('tree:'+p.surfaceTree);};
+const rollingToy=a=>a?.id==='ball'||a?.rolls===true;
 const mouseLikeToy=asset=>asset?.id==='toy_mouse'||asset?.mouseLike===true;
-const propBoundsOn=(p,s)=>{const padding=p.asset.id==='ball'?p.asset.width*p.scale/2:Math.max(4*p.scale,p.asset.width*p.scale/2);return {left:s.left+padding,right:s.right-padding};};
+const propBoundsOn=(p,s)=>{const padding=rollingToy(p.asset)?p.asset.width*p.scale/2:Math.max(4*p.scale,p.asset.width*p.scale/2);return {left:s.left+padding,right:s.right-padding};};
 const propPosition=(p,s)=>{const b=propBoundsOn(p,s),air=p.held||p.flight;return {x:air?.x??b.left+(b.right-b.left)*p.u,y:air?.y??s.top,span:b.right-b.left};};
-const paintDashboardProp=p=>{
- const feather=p.flight&&p.asset.flutter;
- const lift=p.flight&&p.asset.lifted&&(feather?Math.abs(p.flight.vx)>18*p.scale:Math.sin(p.flight.age*12+.6)>0),pixels=lift?p.asset.lifted.pixels:p.asset.pixels;
- const mirror=feather?p.flight.vx<0:(p.asset.id==='toy_mouse'||p.asset.wanders)&&p.direction!==(p.asset.facing??-1),turn=p.asset.id==='ball'?((Math.round((p.spin||0)/(Math.PI/2))%4)+4)%4:0,key=mirror+':'+turn+':'+!!lift;if(p.paintKey===key)return;p.paintKey=key;
- const c=p.node.getContext('2d');c.clearRect(0,0,p.asset.width,p.asset.height);pixels.forEach((r,y)=>r.forEach((v,x)=>{if(!v)return;let px=mirror?p.asset.width-1-x:x,py=y;for(let i=0;i<turn;i++)[px,py]=[p.asset.width-1-py,px];c.fillStyle=v;c.fillRect(px,py,1,1);}));p.node.dataset.facing=String(p.asset.id==='toy_mouse'?p.direction:1);if(mouseLikeToy(p.asset)||p.asset.id==='ball')window.pixelCatToyInvitationV1?.clip(p,mirror,turn,pixels);
-};
 const ballBatApproach=(surface,toyX,catX,scale,tapX)=>!surface||surface.home||surface.narrow?null:[1,-1].map(direction=>({direction,approach:cellSnap(toyX-((direction>0?tapX:23-tapX)+.5)*scale,scale)})).filter(p=>p.approach>=surface.min&&p.approach<=surface.max).map(p=>({...p,cost:Math.abs(p.approach-catX)})).sort((a,b)=>a.cost-b.cost)[0]||null;
 // A private random stream keeps the toy schedule independent of cat decisions.
 const mouseRandom=p=>{p.mouseSeed=((p.mouseSeed??123456789)*1664525+1013904223)>>>0;return p.mouseSeed/4294967296;};
@@ -59,7 +54,7 @@ class DashboardPropScene{
    cat.receiveDisturbance({id:p.id+'/brush/'+(++this.serial),kind:'Moving prop brush',source:p.id,x:to.x,y:to.y,intensity:.5},t);
   }p.bodyContacts=next;
  }
- strikeBall(id,owner,contact,direction,strength=1,allowRolling=false){const p=this.props.find(p=>p.id===id&&p.asset.id==='ball'&&!p.held&&!p.flight&&!p.carrier&&p.claimedBy===owner&&(!p.ballMotion||allowRolling)),cat=[...this.members].find(m=>m.ownerKey===owner),s=p&&cat&&propSurfaceFor(cat,p);if(!s)return false;const point=propPosition(p,s),rx=p.asset.width*p.scale/2,ry=p.asset.height*p.scale;
+ strikeBall(id,owner,contact,direction,strength=1,allowRolling=false){const p=this.props.find(p=>p.id===id&&rollingToy(p.asset)&&!p.held&&!p.flight&&!p.carrier&&p.claimedBy===owner&&(!p.ballMotion||allowRolling)),cat=[...this.members].find(m=>m.ownerKey===owner),s=p&&cat&&propSurfaceFor(cat,p);if(!s)return false;const point=propPosition(p,s),rx=p.asset.width*p.scale/2,ry=p.asset.height*p.scale;
   if(Math.abs(contact.x-point.x)>rx||contact.y<point.y-ry||contact.y>point.y)return false;p.ballMotion={vx:direction*60*p.scale*Math.max(.1,Math.min(1,strength)),vy:0,fall:null};p.node.dataset.lastStrike=owner;p.node.dataset.strength=String(strength);p.node.dataset.contactFrame=String(CAT_ART.interactionContacts.bat.frame);return true;}
  touchMouse(id,owner,contact,pawScale){const p=this.props.find(p=>p.id===id&&mouseLikeToy(p.asset)&&!p.held&&!p.flight&&!p.carrier&&p.claimedBy===owner),cat=[...this.members].find(m=>m.ownerKey===owner),s=p&&cat&&propSurfaceFor(cat,p);if(!s)return false;
   const point=propPosition(p,s),left=Math.round((point.x-p.asset.width*p.scale/2)/p.scale)*p.scale,top=Math.round((point.y-p.asset.height*p.scale)/p.scale)*p.scale,half=pawScale/2,mirror=p.direction!==(p.asset.facing??-1);
@@ -79,7 +74,7 @@ class DashboardPropScene{
    if(this.entryAt!==this.time){this.entryAt=this.time;this.entryCount=0;}
    p.entryDelay=Math.min(.34,this.entryCount++*.022);
    window.pixelCatPropWorldV1?.entry(cat,p,surface,entry);
-  }if(asset.affordance==='scratch')window.pixelCatVerticalScratchV1?.bind(p,()=>this.members,this.root);else if(mouseLikeToy(asset)||assetId==='ball')window.pixelCatToyInvitationV1?.bind(p,this,(a,toy)=>a.observedToyPoint(toy,propSurfaceFor(a,toy)));this.enabled=true;if(!temporary||![...this.members].some(m=>m.config.dashboard_props))this.seeded=true;if(asset.affordance==='scratch')for(const m of this.members)m.invalidate?.();return p;
+  }if(asset.affordance==='scratch')window.pixelCatVerticalScratchV1?.bind(p,()=>this.members,this.root);else if(mouseLikeToy(asset)||rollingToy(asset))window.pixelCatToyInvitationV1?.bind(p,this,(a,toy)=>a.observedToyPoint(toy,propSurfaceFor(a,toy)));this.enabled=true;if(!temporary||![...this.members].some(m=>m.config.dashboard_props))this.seeded=true;if(asset.affordance==='scratch')for(const m of this.members)m.invalidate?.();return p;
  }
  remove(prop){const i=this.props.indexOf(prop);if(i<0)return;prop.cancelHold?.();window.pixelCatInteractionsV1?.forgetProp?.(this.root,prop.id);window.pixelCatDepthV1?.removeProp(prop);(prop.visual??prop.node).remove();this.props.splice(i,1);}
  controls(t){
@@ -128,7 +123,7 @@ class DashboardPropScene{
    if(!p.held){
     const pile=p.flight?.reason==='spawn'?this.props.filter(q=>q!==p&&q.surfaceEl===s.el&&q.surfaceSuffix===p.surfaceSuffix&&!q.flight&&!q.held&&!q.carrier&&!q.ballMotion&&q.householdFadeAt===undefined).map(q=>({prop:q,x:propPosition(q,s).x,half:q.asset.width*q.scale/2})):[];
     s=window.pixelCatPropWorldV1?.step(source,p,s,step,b,pile,t)||s;
-   }if(p.expired){this.remove(p);continue;}window.pixelCatDepthV1?.prop(this,p,s,true,source);window.pixelCatEffectsV1?.paintPost(p);paintDashboardProp(p);const point=propPosition(p,s),px=s.left+Math.round((point.x-s.left-p.asset.width*p.scale/2)/p.scale)*p.scale,py=s.top+Math.round((point.y-s.top-p.asset.height*p.scale)/p.scale)*p.scale;visual.style.transform=`translate(${px}px,${py}px)`;p.node.dataset.claimedBy=p.claimedBy||'';p.node.dataset.motion=p.held?'held':p.flight?'falling':p.ballMotion?'rolling':p.moving?(p.mouseMotion?.phase==='pause'?'paused':'moving'):'resting';p.node.dataset.phaseRemaining=String(Math.round(p.mouseMotion?.remaining||0));
+   }if(p.expired){this.remove(p);continue;}window.pixelCatDepthV1?.prop(this,p,s,true,source);window.pixelCatEffectsV1?.paintPost(p);window.pixelCatToyInvitationV1?.paint(p);const point=propPosition(p,s),px=s.left+Math.round((point.x-s.left-p.asset.width*p.scale/2)/p.scale)*p.scale,py=s.top+Math.round((point.y-s.top-p.asset.height*p.scale)/p.scale)*p.scale;visual.style.transform=`translate(${px}px,${py}px)`;p.node.dataset.claimedBy=p.claimedBy||'';p.node.dataset.motion=p.held?'held':p.flight?'falling':p.ballMotion?'rolling':p.moving?(p.mouseMotion?.phase==='pause'?'paused':'moving'):'resting';p.node.dataset.phaseRemaining=String(Math.round(p.mouseMotion?.remaining||0));
    if(p.householdUntil!==undefined)p.lastPoint=point;
    if(p.visual)window.pixelCatYarnTailV1.paint(p,step,{placement:{surface:s,left:px,top:py}});
    window.pixelCatInteractionsV1?.propTick(this,p,s,b,point,active.length?dt:0,t,active);

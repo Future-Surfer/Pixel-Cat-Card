@@ -354,7 +354,7 @@ class PixelCatHome extends HTMLElement {
   cancelToyHunt(t=performance.now()){if(this.toyHunt){this.propScene?.release(this.ownerKey,this.toyHunt.completed?45000:8000);this.toyHunt=null;this.nextToyAt=t+20000;this.removeAttribute?.('data-toy-target');this.removeAttribute?.('data-toy-hunt-wait');}}
   observedToyPoint(toy,surface,forced=false){const point=surface&&propPosition(toy,surface);return this.social?.toyPoint?this.social.toyPoint(toy,surface,point,forced):point;}
   toyPaw(direction){const clip=CAT_ART.across,last=clip.length-1;return frameContact(clip[last],direction,CAT_ART.leapAnchors.across[last].point)[0];}
-  toyApproachFor(toy,surface,x){const contact=CAT_ART.interactionContacts?.bat,anchor=CAT_ART.idleSequences?.bat?.anchors[contact?.frame];if(toy.asset.id==='ball'&&(!anchor||(anchor[1]+.5-contact.point[1])*this.scale>toy.asset.height*toy.scale))return null;return toy.asset.id==='ball'?CAT_ART.idleSequences?.bat&&ballBatApproach(surface,x,this.x,this.scale,CAT_ART.interactionContacts.bat.point[0]):toyApproach(surface,x,this.x,this.scale,d=>this.toyPaw(d));}
+  toyApproachFor(toy,surface,x){const contact=CAT_ART.interactionContacts?.bat,anchor=CAT_ART.idleSequences?.bat?.anchors[contact?.frame];if(rollingToy(toy.asset)&&(!anchor||(anchor[1]+.5-contact.point[1])*this.scale>toy.asset.height*toy.scale))return null;return rollingToy(toy.asset)?CAT_ART.idleSequences?.bat&&ballBatApproach(surface,x,this.x,this.scale,CAT_ART.interactionContacts.bat.point[0]):toyApproach(surface,x,this.x,this.scale,d=>this.toyPaw(d));}
   startToyBat(t,toy,plan){if(!CAT_ART.idleSequences?.bat||this.motion||this.route?.length)return false;this.facing=plan.direction;if(plan.reactive){this.idle.poseUntil=t;}else this.idle=null;this.play={toyId:toy.id,stage:'bat',pose:'bat',direction:plan.direction,forced:true,supportId:this.support.id,waitUntil:Infinity,struck:false,reactive:!!plan.reactive,strokes:this.config.toy_bat_variation===false?['bat']:batRecipe(),strokeIndex:0};this.setAttribute('data-bat-recipe',this.play.strokes.join(','));this.playHistory=['bat'];this.setAttribute('data-play-stage','bat');this.setAttribute('data-last-play-stages','bat');this.deadline=t+10000;return true;}
   tryIdleMouseBat(t){
     const scene=this.propScene,clip=CAT_ART.idleSequences?.bat,c=CAT_ART.interactionContacts?.bat;
@@ -383,11 +383,11 @@ class PixelCatHome extends HTMLElement {
     const hunt=this.toyHunt;
     if(hunt){const toy=this.propScene.props.find(p=>p.id===hunt.id),surface=toy&&propSurfaceFor(this,toy);if(!toy||!surface||toy.claimedBy!==this.ownerKey&&!this.play?.released||t-hunt.started>45000){this.cancelPlay(t);return;}if(hunt.stage==='approach'&&!this.motion&&!this.route?.length){const floor=surface.toyHomeOwner===this?this.home:surface;if(this.support.id!==floor.id){this.cancelPlay(t);return;}
       let plan=hunt;
-      if(toy.asset.id==='ball'){const point=this.observedToyPoint(toy,surface,hunt.forced);plan=point&&this.toyApproachFor(toy,surface,point.x);if(!plan){this.cancelPlay(t);return;}}
+      if(rollingToy(toy.asset)){const point=this.observedToyPoint(toy,surface,hunt.forced);plan=point&&this.toyApproachFor(toy,surface,point.x);if(!plan){this.cancelPlay(t);return;}}
       // The mouse keeps its own schedule. Arrive at the chosen lookout instead
       // of chasing its changing position back and forth before every attempt.
-      if(toy.asset.id==='ball'&&Math.abs(this.x-plan.approach)>.5*this.scale){this.moveTo(plan.approach,floor.top,0,'walk',floor,t);return;}
-      hunt.stage='play';if(!(toy.asset.id==='ball'?this.startToyBat(t,toy,plan):this.startPlay(t,hunt.forced,{id:toy.id,direction:plan.direction})))this.cancelPlay(t);}return;}
+      if(rollingToy(toy.asset)&&Math.abs(this.x-plan.approach)>.5*this.scale){this.moveTo(plan.approach,floor.top,0,'walk',floor,t);return;}
+      hunt.stage='play';if(!(rollingToy(toy.asset)?this.startToyBat(t,toy,plan):this.startPlay(t,hunt.forced,{id:toy.id,direction:plan.direction})))this.cancelPlay(t);}return;}
     if(this.social?.episode||this.previewPose||this.play||this.motion||this.route?.length||this.goal||this.command||this.config.toy_hunting===false&&!this.toyHuntRequested)return;
     if(window.pixelCatPlacementV1?.hunt(this,t,propSurfaceFor))return;
     this.nextToyAt??=t+12000;if(!this.toyHuntRequested&&t<this.nextToyAt)return;this.nextToyAt=t+12000;
