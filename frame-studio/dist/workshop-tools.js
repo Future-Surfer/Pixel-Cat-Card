@@ -12,6 +12,7 @@ const entries=[
  ['editor-workbench','create','Editor Workbench','Rearrange the live card editor, edit descriptions and leave contextual notes for review.','lab','prototype/editor-workbench.html','ui editor settings copy layout design notes'],
  ['climb','create','Climb workshop','Edit upright poses, grip contacts and per-frame height gain.','lab','prototype/climb-lab.html','wall jump motion climbing ai draft'],
  ['trees','create','Cat-tree workshop','Generate seeded trees and edit component pixels, sockets, standing spans and depth guides.','lab','prototype/tree-lab.html','cat tree generator furniture components props editor platforms houses beds'],
+ ['toy-motion','simulate','Toy motion','Stress-test toy drops, tree falls and pointer throws across several cat layouts.','lab','prototype/toy-motion-lab.html','toy pop props physics throw burst pile'],
  ['test-cat-tree','simulate','Cat tree testing','Try the fixed tree in the real card and replay climbs, leaps and hanging-ball motion.','lab','prototype/test-cat-tree-lab.html','tree rope ball pendulum adult'],
  ['commands','diagnose','On-card commands','Wake settled cats and check nearest-wall invitations with safe landings.','lab','prototype/command-controls-lab.html','startle all wall jump buttons settled pause'],
  ['climb-runtime','simulate','Live climbing','Real post fit, kitten fallback routes, interruptions and landings.','lab','prototype/climb-runtime-lab.html','wall climb background kitten runtime grips landing'],

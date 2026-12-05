@@ -63,11 +63,26 @@ assert.deepEqual(Array.from(box.window.customCards,c=>c.type),['pixel-cat-home']
 console.log('PASS: purpose switching retains pending text/unknown YAML and companion settings, monitor title, colour presets and quiet igloo arrival stub.');
 
 const stub=box.Home.getStubConfig();for(const key of ['mood_behaviour','social_behaviour','interaction_behaviour','dashboard_props','prop_reactions','landing_reactions','startle_followups'])assert.equal(stub[key],true);
-editor.setConfig(stub);for(const key of ['quiet_company','chasing','dashboard_props'])assert.equal(input(key).checked,true);assert.equal(input('show_controls').checked,false,'New cards hide controls');const advancedSettings=editor.shadowRoot.querySelectorAll('details').find(n=>n.dataset.group==='Advanced settings');assert.ok(advancedSettings.querySelectorAll('input').includes(input('show_controls')));assert.equal(advancedSettings.open,false,'Advanced settings starts collapsed');change('show_controls',true);assert.equal(editor.config.show_controls,true);change('show_controls',false);assert.equal(editor.config.show_home,undefined,'Controls do not hide the igloo');change('include_bed',false);assert.equal(editor.config.show_controls,false);editor.setConfig({type:stub.type,show_home:false});assert.equal(input('show_controls').checked,false,'Legacy hidden home remains fully hidden');
+editor.setConfig(stub);for(const key of ['quiet_company','chasing','dashboard_props'])assert.equal(input(key).checked,true);assert.equal(input('show_controls').checked,false,'New cards hide controls');assert.equal(input('show_spawn_toy').checked,false);assert.equal(input('spawn_toy_minutes'),undefined);change('show_spawn_toy',true);assert.equal(input('show_controls').checked,false);assert.ok(input('spawn_toy_minutes'));change('show_spawn_toy',false);assert.equal(input('spawn_toy_minutes'),undefined);const advancedSettings=editor.shadowRoot.querySelectorAll('details').find(n=>n.dataset.group==='Advanced settings');assert.ok(advancedSettings.querySelectorAll('input').includes(input('show_controls')));assert.equal(advancedSettings.open,false,'Advanced settings starts collapsed');change('show_controls',true);assert.equal(editor.config.show_controls,true);change('show_controls',false);assert.equal(editor.config.show_home,undefined,'Controls do not hide the igloo');change('include_bed',false);assert.equal(editor.config.show_controls,false);editor.setConfig({type:stub.type,show_home:false});assert.equal(input('show_controls').checked,false,'Legacy hidden home remains fully hidden');
 console.log('PASS: new companion behaviour defaults enabled; home and controls toggle independently, with legacy hidden-home compatibility.');
 
 const defaultCat=box.Home.getStubConfig();editor.setConfig(defaultCat);change('cell_size','6');assert.equal(editor.config.cell_size,6);assert.equal(input('bed_primary_color').value,'#aa6627');editor.shadowRoot.querySelectorAll('button').find(n=>n.attrs['aria-label']==='Blue bed primary colour').listeners.click();assert.equal(editor.config.bed_primary_color,'#4e86ae');assert.equal(editor.config.color,defaultCat.color,'Igloo tint is independent from cat ink');const homeGroup=editor.shadowRoot.querySelectorAll('details').find(n=>n.dataset.group==='Make them at home');assert.ok(homeGroup.querySelectorAll('input').some(n=>n.dataset.key==='include_bed'));
 
+{
+ const select=key=>editor.shadowRoot.querySelectorAll('select').find(n=>n.dataset.key===key);
+ const home=()=>editor.shadowRoot.querySelectorAll('details').find(n=>n.dataset.group==='Make them at home');
+ editor.setConfig({...stub,show_spawn_toy:true});
+ assert.ok(home().querySelectorAll('input').includes(input('show_spawn_toy')));
+ assert.ok(home().querySelectorAll('select').includes(select('spawn_toy_style')));
+ assert.equal(select('spawn_toy_style').value,'text');
+ select('spawn_toy_style').value='icon';select('spawn_toy_style').listeners.change();
+ assert.equal(editor.config.spawn_toy_style,'icon');
+ editor.setConfig({...editor.config,show_spawn_toy:false,spawn_toy_button:'input_button.toy'});
+ assert.equal(select('spawn_toy_style'),undefined);
+ assert.ok(home().querySelectorAll('select').includes(select('spawn_toy_kind')));
+ editor.setConfig({...editor.config,show_spawn_toy:true});
+ assert.equal(select('spawn_toy_style').value,'icon');
+}
 const bedStyle=editor.shadowRoot.querySelectorAll('select').find(n=>n.dataset.key==='bed_style');assert.ok(['igloo','simple'].includes(bedStyle.value));bedStyle.value='simple';bedStyle.listeners.change();assert.equal(editor.config.bed_style,'simple');change('bed_secondary_color','#964252');assert.equal(editor.config.bed_secondary_color,'#964252');editor.setConfig({type:stub.type,igloo_color:'#123456'});assert.equal(input('bed_primary_color').value,'#123456','Legacy igloo colour remains editable');
 
 assert.equal(input('primary_home'),undefined);

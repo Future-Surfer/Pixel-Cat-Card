@@ -10,6 +10,7 @@ window.pixelCatSurfaceWorldV1={
   select.replaceChildren();for(const surface of a.surfaces)for(const point of [null,...surface.roamPoints||[],...surface.propPoints||[],...surface.inspectionPoints||[]]){const option=document.createElement('option');option.value=surface.id+(point?'::'+point.id:'');option.textContent=surface.label+(point?' · '+(point.label||point.id):'');select.append(option);}if([...select.options].some(o=>o.value===selected))select.value=selected;
  },
  invalidate(a){const g=catRouteGraphs.get(a);if(g)g.checked=false;},
+ knownRoute(a,from,to){const g=catRouteGraphs.get(a);return !a.needsMeasure&&g&&g.surfaces===a.surfaces&&g.trees.get(from.id+';'+!!to.home)?.costs.has(to.id);},
  links(a){if(a.support)this.route(a,a.support,a.support);const g=catRouteGraphs.get(a);return g?[...g.edges].flatMap(([id,edges])=>edges.map(e=>({a:g.byId.get(id),b:g.byId.get(e.id)}))):[];},
  route(a,target,origin){
   if(!target||!origin)return null;const surfaces=a.surfaces||[];let g=catRouteGraphs.get(a);const key=g?.checked&&g.surfaces===surfaces?g.key:surfaces.map(s=>[s.id,s.min,s.max,s.top].join(',')).join('|')+';'+a.scale+';'+(a.worldRect?.top||0)+';'+JSON.stringify(a.config||{});

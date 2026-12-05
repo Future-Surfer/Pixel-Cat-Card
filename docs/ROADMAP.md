@@ -1,10 +1,11 @@
 # Pixel Cat roadmap
 
-Updated 19 November 2026. **Sole forward plan.** [Current state](CURRENT_STATE.md) records delivered facts; [feature contracts](FEATURE_DETAILS.md) describe current behaviour.
+Updated 3 December 2026. **Sole forward plan.** [Current state](CURRENT_STATE.md) records delivered facts; [feature contracts](FEATURE_DETAILS.md) describe current behaviour.
 
 ## Vision and principles
 
 - Quiet companionship with substantial rest and varied, optional social and play outcomes.
+- Design for the people who live with the dashboard, including partners and children who were never involved in setting it up. Ordinary behaviour should be enjoyable to watch and simple interactions should make sense without reading the editor or knowing Home Assistant.
 - Give each cat its own clock, perception, mood and choices. Shared behaviour should emerge from what cats independently notice and do. Avoid scripted pairs, fixed roles and required replies.
 - Stable contacts, support geometry, safe return routes and crisp pixels before more behaviours.
 - Horizontal/vertical affordances stay pass-through; future solid obstacles require explicit metadata/policy.
@@ -14,7 +15,28 @@ Updated 19 November 2026. **Sole forward plan.** [Current state](CURRENT_STATE.m
 
 ## Recommended next sequence
 
-Isolated installation/removal/reinstall/restore acceptance is deferred by owner decision on 20 November 2026; no second HA instance will be created for now and no revisit date is scheduled. Keep the checks explicitly untested. **Scratch card edges** is the current Behaviour Lab implementation; local validation precedes any HA deployment.
+1. **Verify the stable upgrade.** Check v1.1.0 → v1.1.2 on a real HA dashboard on desktop and a physical phone. Check startup and view return, native entity dialogs, and pickup and drops onto shared trees. Keep [missing cats issue #43](https://github.com/Future-Surfer/Pixel-Cat-Card/issues/43) open while the original setup remains unconfirmed. Seek the result on v1.1.2, device/browser, whether the Reduce Motion notice appears, and whether the issue persists on a view containing only the cat cards. The original causes of the missing cats and blinking reports remain unknown.
+2. **Improve the YAML guide.** Review the fork's [expanded examples](https://github.com/LEM-HUB/Pixel-Cat-Card-Fork/pull/7) against the current upstream options and defaults. Keep this review independent of runtime changes.
+3. **Explore household interactions on the dev card.** Try the passive pointer cue and the two [household entity triggers](design/HOUSEHOLD_ENTITY_TRIGGERS.md) as separate pilots. Observe ordinary sessions and try them on a desktop and a shared touch dashboard with someone who did not configure it.
+4. **Evaluate multiple cats per card separately.** The [fork](https://github.com/LEM-HUB/Pixel-Cat-Card-Fork) is a prototype for the roster work under HOME-01/HOME-02. Consider an opt-in pilot after checking identity across reorder/removal, per-cat controls, dock visibility, and editor save/reopen. The existing single-cat configuration remains supported. Review the fork's [click reactions](https://github.com/LEM-HUB/Pixel-Cat-Card-Fork/pull/8) separately, with upstream event guards and real touch testing. Procedural trees continue with artwork and real-cat traversal checks in the lab.
+
+## Household companionship
+
+- Use recognisable, self-contained moments such as a sleepy stretch, curious glance, or a cat proudly carrying its mouse past. Someone should be able to leave the dashboard alone and still occasionally see something worth noticing. Keep long quiet stretches and each cat's own choices.
+- Let people discover an optional interaction by doing something familiar. A cat may notice a pointer, or settle after being gently placed on a tree. For touch dashboards, explore a deliberate tap on the cat separately from tap-to-pick-up and scrolling. Check that someone unfamiliar with HA can tell what happened and go back to using the dashboard.
+- Keep everyday wellbeing independent of attention from people. Rest, ignoring an invitation and walking away are normal outcomes. Prefer small moments people might want to share over chores, streaks or pressure to check in.
+
+### Passive pointer awareness
+
+**COMP-02 pilot.** On a desktop mouse, try a short look using the existing head or body poses from at most one eligible nearby cat per cue, with a cooldown and no route search. Use viewport-local pointer movement, sample at a bounded rate and distinguish passing near the cat from crossing its painted pixels. Resting cats may ignore it. Keep separate from click attention and preserve native controls, scrolling and pointer capture. Suppress cues during pickup/drop, committed activity, Pause, editing, blocking dialogs, hidden views and reduced motion. Touch scroll should never generate a cue.
+
+Watch for accidental responses during ordinary dashboard use and check that a busy view does no new route work. If the small response reads clearly, try optional investigation of a lingering pointer as a separate experiment. Choose one safe reachable stop with a way back and avoid retargeting on every movement.
+
+### Household entity triggers
+
+**COMP-02 and shared toys.** Let the household configure an optional motion sensor that gives resting cats a chance to acknowledge someone's arrival, and a separate button helper that puts a temporary toy on the dashboard. Start with existing poses and toy behaviour. Both features use read-only Home Assistant state, with no cue replay on reload. [Editor, behaviour, toy cleanup and acceptance plan](design/HOUSEHOLD_ENTITY_TRIGGERS.md).
+
+## Behaviour Lab
 
 **LAB-01 — Behaviour Lab.** The first version is on the HA dev Testing view. One dropdown applies a temporary focus to every eligible cat on the current dashboard view, including cats that join after selection. **Natural behaviour** is the default. **Climb and leap** resets on reload or when the last lab card is removed. Saved cat settings and everyday behaviour weights are independent of the lab.
 
@@ -109,7 +131,7 @@ Delivered refinements: [feature index](FEATURES.md); dated evidence (development
 | PROP-02 | Semantic contacts/state axes/placements/timelines; one prop/claim, explicit missing combinations. Names/notes do not execute behaviour. |
 | PROP-03 | Mouth markers and pickup/drop alignment, then optional fetch/hide/bed/present use. Possessive cats may occasionally carry a toy toward their bed or an observed toy cluster; vary choices, retain ownership/route safety, bounded attempts and explicit Clear behaviour. Collecting every toy may emerge but must never be guaranteed or mandatory. Preserve independent physical misses and cleanup. |
 | PROP-08 | Mouse and ball taps offer the existing hunt to one nearby eligible cat using visible pixels, normal notice/claim rules and a cooldown. Follow-up: physical touch and scroll checks, then separately consider increased pickup interest after confirmed mouth contact. |
-| PROP-10 | Later: throw a toy from a pointer gesture. Prototype bounded trajectories, landing and collision on checked surfaces, and recovery when a surface moves or disappears. Keep tap invitations, scrolling and cat pickup separate. A thrown toy may draw attention; each cat can ignore it. |
+| PROP-10 | **Shared toy motion.** Start with repeated placement on the same home floor, short spawn drops and a reusable pop. Unify bops, lower-level mouse falls and mouth release with that motion before adding player throws or airborne interception. [Physics, effects and lab plan](design/SHARED_TOY_MOTION.md). |
 | PROP-04 | Climbing now leaves temporary material-colour marks, with stronger slip scrapes, shared effects timing and bounded layers/count/lifetime. No source material or dashboard config changes. Next: broader surface/background confidence and other contact emitters; controls/unreliable materials skip marks. |
 | PROP-05 | Meal frequency, visited bowls, posture/queues and later fill states; actual mouth contact and no care penalties. |
 | PROP-06 | Six draft palette styles exist; runtime variants/theme mapping remain planned. Extend this same material-role system to procedural trees: coordinated wood, sisal, fabric, trim and scratch pads, with natural/neutral and optional woodland-style families informed by the owner references. Geometry and behaviour stay independent of palette; light/dark contrast and debris/decal colours follow resolved materials. Stable asset/family IDs and material roles, authored fallback, one-time seeded/cache resolution; no per-frame palette reads or source overwrite. Needs WORLD-01 authority decision. |
@@ -120,7 +142,7 @@ Delivered refinements: [feature index](FEATURES.md); dated evidence (development
 | SCENE-02 | Later moving-platform/robot handoffs and optional brief contact-driven mouse flight; an active vacuum may offer a decorative ride only after explicit entity mapping and relative-support/boarding/exit safety. Retain return routes, independent toys and read-only entity reactions. |
 | SCENE-03 | Later rooms/doorways: define view/room identity, visible traversal and lifecycle/persistence rules after WORLD-01/HOME-01. No invisible teleporting residents or solid-wall assumptions; doors remain explicit affordances. |
 | SCENE-04 | **Dashboard awareness and selective depth.** Keep cats in front of cards/elements by default, while letting the world understand cards and individual elements present in the current dashboard as potential cover. Cats may independently choose suitable whole cards or parts of cards to pass behind, hide behind, sneak out from or pounce from behind. Build on cached surface discovery (SCENE-01 / VERT-01), with explicit cover regions/confidence and coherent entry, partial occlusion and emergence; visual cover does not make pass-through surfaces solid. Retain checked supports and exit/return routes, optional participation and quiet alternatives. Account for scroll/reflow, removed cover, CSS stacking/clipping and dashboard controls; use the foreground fallback when cover cannot be established reliably. Validate in a depth/cover lab before dashboard rollout, including bounded discovery/rendering cost and perception that respects occlusion without hidden tracking (INT-05). |
-| FX-01 | Shared foreground pool/rope/fur delivered. New emitters declare event, material/actor/recipe colour, origin/ground, motion/lifetime/despawn and caps. Toy nibbling may reuse the eat clip only after mouth/ownership review; sparse toy-material crumbs require actual contact. Shake particles follow ART-09. Crumbs/shake/wet emitters remain unwired; ground/behind effects need explicit depth policy. Runtime climb catches/slips now emit material-coloured debris and contrast-aware marks on cards/backgrounds; deeper post scrapes are clipped to rope. Existing effects clock/particle caps are reused, with bounded mark layers/count/lifetime. Broader material confidence and additional emitters remain (see climbing contract). |
+| FX-01 | Shared foreground pool/rope/fur delivered. [Reusable pop](design/SHARED_TOY_MOTION.md#reusable-pop) is the next toy emitter. New emitters declare event, colour, origin, motion, lifetime and caps. Toy nibbling needs mouth/ownership review and contact-based crumbs. Shake particles follow ART-09. Runtime climb catches/slips use material-coloured debris and bounded marks. Broader ground/behind depth and material confidence remain open. |
 
 ## Authoring and integration
 
@@ -165,7 +187,7 @@ As features develop, record useful new sequences and variants in the [visual var
 ## Longer-term possibilities
 
 - **COMP-01:** optional invitations/light needs/preferences only with value beyond moods; ignored/expired invitations, no care penalties/backlog.
-- **COMP-02:** bounded day/night bias, explicit entity display/interests or dwell-based hover; safe fallback, no guessed device meaning/control activation, yield to interaction/editing.
+- **COMP-02:** [Passive pointer awareness](#passive-pointer-awareness) and [household entity triggers](#household-entity-triggers) are scoped experiments. Bounded day/night bias and broader entity interests remain separate design work.
 - **COMP-03:** persistence/backend decision deferred; positions/playback stay client-local, shared needs cannot advance independently per client.
 - **COMP-04:** size-only V1 is delivered. Delivered bounded movement-only kitten cadence and semantic energetic-gallop/play/startle pilot, with Studio age/tag controls. Numeric kitten pace preference and rest-category duration/activity tuning delivered. Next review observation and adult/senior profiles. V2 uses bounded semantic-category choice/duration modifiers, not per-sequence age rules; lively kitten baseline, quieter adults/seniors with overlapping individuals. Delivered: after five active visible minutes, new sleep/loaf bouts hold 5–10 minutes with ordinary decision work paused, interruptible by startle or commands. Broader scheduling/render/geometry optimisations and entity-driven waking are parked pending profiling; source frame timing remains unchanged. [Design and acceptance](design/LIFE_STAGES_AND_SETTLING.md).
 - **SENSE-01:** cue adapters/general hearing need explicit range/salience/evidence and deduplication; impact cues are not general hearing. Audit cue → reaction → first visible hop latency, including active movement/rest, on the shared active clock. Consume an already observable cue at the earliest safe animation boundary; no future knowledge or pre-emptive hop before evidence. If the current delay is authored preparation, consider a reviewed in-place flinch/contact frame rather than more polling or unsafe airborne interruption.
@@ -174,9 +196,9 @@ As features develop, record useful new sequences and variants in the [visual var
 
 ## Release and maintenance
 
-**Deferred acceptance:** stable v1.1.0 is published and its live Marketplace upgrade is verified. Isolated clean install, removal/reinstall and native backup restore remain untested and deferred by owner decision; they do not block feature development. Retain the [execution checklist](guides/ISOLATED_RELEASE_ACCEPTANCE.md) for a future revisit. The [release plan](design/PIXEL_CAT_RELEASE.md) owns publication checks and reassessment of these gaps before the next release.
+Isolated clean install, removal/reinstall and native backup restore remain untested and deferred by owner decision. Keep the [execution checklist](guides/ISOLATED_RELEASE_ACCEPTANCE.md) and use the [release plan](design/PIXEL_CAT_RELEASE.md) to reassess those gaps before the next publication.
 
-- **SHIP-01, SHIP-02:** single-file packaging, manifest/checksums, deterministic builds, 130 Node suites, 12 browser checks, public plugin validation, stable v1.1.0 publication and README GIFs are delivered. Isolated Marketplace installation/reinstall/restore acceptance is deferred and remains untested.
+- **SHIP-01, SHIP-02:** single-file packaging, manifest/checksums, deterministic builds, Marketplace validation, HACS default catalog inclusion and stable v1.1.2 are delivered. See [current state](CURRENT_STATE.md) for release evidence and open checks.
 - **SHIP-03:** independent clean public repository, protected main, CI/support/release workflows and reviewed presentation PR are delivered. Manual HA single-bundle migration has exact backups/readback, unchanged unrelated resources and browser checks. Preserve the private original history and scoped rollback evidence.
 - **SHIP-04:** **Pixel Cat Card** lives at `Future-Surfer/Pixel-Cat-Card`; the original `Stick-Pet-Card` stays private and unrenamed. Public `custom:pixel-cat-home` and existing options remain. Legacy sources are internal compatibility inputs; no separate legacy resources are needed beside the bundle.
 - **SHIP-05:** choose simple launcher vs standalone Studio; common lab menu, loopback defaults, separate stores and optional read-only MCP remain. Card Lab stays mock-only.

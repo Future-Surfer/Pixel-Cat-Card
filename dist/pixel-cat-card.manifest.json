@@ -1,33 +1,33 @@
 {
   "schema": 1,
   "name": "Pixel Cat Card",
-  "version": "1.1.2",
-  "sourceHash": "ea3cfd8cc0ac3263f8f4405f03fd12e7cc73320b876a2a7cf52e358bcba4c52a",
+  "version": "1.2.0",
+  "sourceHash": "72335618256d1d802eec424c9148e653167d9dbfd42d09bdea31c20631396b6a",
   "artifact": {
     "file": "pixel-cat-card.js",
-    "bytes": 800772,
-    "sha256": "da71ef82f73c36104b32f8fb1f1e567fa897a089b25453749e58dafb89569b10"
+    "bytes": 861401,
+    "sha256": "045706b92abc0ade3fa6e12640d2d7364a800dd769e2e8bd3412511796e08839"
   },
   "modules": [
     {
       "file": "pixel-cat-roaming-art.js",
-      "sha256": "6f3d4638ce8bb9ba0dac0f83565a04524c3fa4dd9d0bdd2ae6dfa3eebcc2619a"
+      "sha256": "bf990e94c10e7d67f7a7863cb6f44f4047da6aa1c26a251450cfef52e1bf576f"
     },
     {
       "file": "pixel-cat-roaming-extras.js",
-      "sha256": "f33308e9f4660823ebc9013848da5de5e521b181d31e03b8d442891ab3455b08"
+      "sha256": "69f978ff27ca7e210d79e02e4118a8aff6a716a4e85ecb11470eede28c6d7eb4"
     },
     {
       "file": "pixel-cat-affordances.js",
-      "sha256": "ad38bb064a863b6cee10dc8ab55b6ca1b66fb73bfc821ec07c3ccc6563fdb74c"
+      "sha256": "9baae6342ce3302a057a9e80cef6106be1653d1cf63f6610541abc14874d2580"
     },
     {
       "file": "pixel-cat-behaviours.js",
-      "sha256": "f19a1484dc02bc3e7e048152af5a61fe1e1f09e6d42109416479f83077e0351e"
+      "sha256": "0f28d56bbaa6e805c1390d157b637f2a2a4d348dee3511e37837bf95702fdeb8"
     },
     {
       "file": "pixel-cat-roaming.js",
-      "sha256": "c868e7f014d56476974b86b0fe255fc716bd901ad18682bbf4b2a39224079126"
+      "sha256": "da9295f6231003d15cbf333c64dab19f2605962590eb3368b8a42151a4b3e54d"
     },
     {
       "file": "pixel-cat-climbing.js",
@@ -35,7 +35,7 @@
     },
     {
       "file": "pixel-cat-box.js",
-      "sha256": "eac8ac21a36a53f16ea879b728e69bba21e3202fd342629dffb499b0c917685f"
+      "sha256": "7ae3665a4ba0d3cc85245a1c33f220e347f2f28da71d9c668b50288edca06a78"
     },
     {
       "file": "pixel-cat-dashboard-chase.js",

@@ -2,6 +2,8 @@ import http from 'node:http';import fs from 'node:fs';import path from 'node:pat
 const root=path.resolve(import.meta.dirname,'../..');
 export function browserServer(port){
  const files=new Map([['/','tests/browser/fixture.html'],['/away','tests/browser/fixture.html'],['/fixture.mjs','tests/browser/fixture.mjs'],['/dist/pixel-cat-card.js','dist/pixel-cat-card.js']]);
+ for(const file of ['prototype/toy-motion-lab.html','prototype/toy-motion-lab.mjs','frame-studio/dist/lab-nav.js','frame-studio/dist/workshop-tools.js'])files.set('/'+file,file);
+ for(const file of ['prototype/toy-grab-lab.html','prototype/toy-grab-lab.mjs'])files.set('/'+file,file);
  const server=http.createServer((req,res)=>{
   const activePort=port||server.address()?.port;
   if(!['127.0.0.1:'+activePort,'localhost:'+activePort].includes(req.headers.host)){res.writeHead(403);res.end();return;}

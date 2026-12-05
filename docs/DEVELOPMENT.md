@@ -117,9 +117,10 @@ Studio and lab HTTP adapters accept only their configured loopback hostname/port
 
 1. Discover MCP capabilities and read required matching skill/references.
 2. Retrieve fresh affected resources/config; save exact targeted backups, including line endings.
-3. Compare again before writing; preserve newer changes. Update scoped resources or JSON Patch paths with fresh config hash.
-4. Read back exact deployed bodies/config; inspect the real browser and relevant labs.
-5. Roll back only affected resources/paths using fresh state. Never write internal `.storage` or replace unrelated dashboard configuration.
+3. For a `custom:pixel-cat-dev-*` resource, run `node scripts/build-dev-card.mjs` after building the runtime. Use the returned `.release/dev/<hash>/pixel-cat-card-dev.js` and its checksum. The standard `dist/pixel-cat-card.js` registers the stable card types.
+4. Compare again before writing; preserve newer changes. Update scoped resources or JSON Patch paths with fresh config hash.
+5. Read back exact deployed bodies/config. Reload an actual Home Assistant dashboard with dev cards and verify they render before treating an isolated lab as a deployment pass.
+6. Roll back only affected resources/paths using fresh state. Never write internal `.storage` or replace unrelated dashboard configuration.
 
 ## Documentation maintenance
 

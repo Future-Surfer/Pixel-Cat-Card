@@ -1,7 +1,7 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
 const node=()=>({style:{},dataset:{},children:[],isConnected:true,attrs:{},setAttribute(k,v){this.attrs[k]=v;},append(n){this.children.push(n);},remove(){this.isConnected=false;},addEventListener(){},getContext(){return {clearRect(){},fillRect(){},set fillStyle(v){}};}});
 const box={window:{},document:{hidden:false,createElement:node,body:node()},location:{pathname:'/test'},HTMLElement:class{},customElements:{get:()=>true},performance:{now:()=>0},Math};
-for(const f of ['pixel-cat-roaming-art.js','pixel-cat-roaming-extras.js','pixel-cat-affordances.js','pixel-cat-behaviours.js','pixel-cat-roaming.js'])vm.runInNewContext(fs.readFileSync(f,'utf8'),box);
+for(const f of ['pixel-cat-roaming-art.js','pixel-cat-roaming-extras.js','pixel-cat-affordances.js','pixel-cat-behaviours.js','pixel-cat-roaming.js','prototype/cat-prop-motion.js','prototype/cat-prop-world.js','prototype/cat-toy-wear.js'])vm.runInNewContext(fs.readFileSync(f,'utf8'),box);
 vm.runInNewContext('globalThis.api={Home:PixelCatHome,Scene:DashboardPropScene,art:CAT_ART,idleSample,frameContact,idleContact};',box);
 const {Home,Scene,art,idleSample}=box.api,M=box.window.pixelCatMouthV1;
 const record=JSON.parse(fs.readFileSync('frame-studio/user-sequences/mouth-actions-2026-10-16/eating.json','utf8'));
@@ -16,14 +16,38 @@ for(const scale of [1,2,3,4,5,6])for(const facing of [-1,1]){
  const place={x:30*scale,top:s.top-24*scale},m=M.mouth(a,rows,place,art);assert.equal(m.x,place.x+(facing>0?19.5:4.5)*scale);assert.equal(m.y,place.top+22.5*scale,'Blind gaze still provides mouth position');
  const point=M.point(p,s);a.mouthPoint={x:point.x,y:point.y-scale};assert.equal(M.attach(a,p,0,art),false,'Unclaimed toys cannot be silently stolen');p.claimedBy='other';assert.equal(M.attach(a,p,0,art),false);p.claimedBy=a.ownerKey;assert.equal(M.attach(a,p,0,art),true);assert.equal(p.carrier,a.ownerKey);assert.equal(a.carriedToy,p.id);scene.release(a.ownerKey);assert.equal(p.claimedBy,a.ownerKey,'Ordinary play cleanup retains carrying ownership');assert.equal(M.attach(a,p,0,art),false,'One mouth holds one toy');
  M.frame(a,rows,[null,String(place.x),String(place.top)],10,art);const before=p.node.style.transform;a.facing=-facing;M.frame(a,rows,[null,String(place.x+10*scale),String(place.top-15*scale)],20,art);assert.notEqual(p.node.style.transform,before,'Facing, jump and frame placement move the attached toy');assert.equal(p.node.dataset.motion,'carried');
- a.mouthPoint={x:point.x,y:s.top-8*scale};a.mouthTransform=null;assert.equal(M.release(a,p,scene,100),true);assert.equal(p.carrier,null);assert.equal(p.claimedBy,null);assert.equal(p.lastInteractor,a.ownerKey);assert.ok(p.releaseFall);assert.ok(p.availableToOthersAt<p.cooldownUntil);assert.equal(a.carriedToy,null);
- for(let t=100;t<500;t+=50)M.carried(scene,p,t,[a]);assert.equal(p.releaseFall,null);assert.ok(p.u>=0&&p.u<=1);
+ a.mouthPoint={x:point.x,y:s.top-8*scale};a.mouthTransform=null;assert.equal(M.release(a,p,scene,100),true);assert.equal(p.carrier,null);assert.equal(p.claimedBy,null);assert.equal(p.lastInteractor,a.ownerKey);assert.ok(p.flight);assert.ok(p.availableToOthersAt<p.cooldownUntil);assert.equal(a.carriedToy,null);
+ for(let t=100;t<500&&p.flight;t+=50)box.window.pixelCatPropMotionV1.step(p,s,50,[s]);assert.equal(p.flight,null);assert.ok(p.u>=0&&p.u<=1);
 }
 {
  const {a,p,s,scene}=fixture();a.mouthPoint={...M.point(p,s),y:s.top-2};p.claimedBy=a.ownerKey;M.attach(a,p,0,art,true);a.isConnected=false;M.carried(scene,p,100,[]);assert.equal(p.carrier,null);assert.equal(p.claimedBy,null);assert.equal(a.carriedToy,null,'Removed cats release their toys');
  a.isConnected=true;p.claimedBy=a.ownerKey;M.attach(a,p,200,art,true);s.el.isConnected=false;M.disconnect(a);assert.equal(scene.props.includes(p),false,'No surface means safe removal rather than an orphaned prop');
 }
 function tickAction(a,until,frame=true){for(let t=0;t<=until;t+=50){if(a.route.length){a.support=a.route.at(-1).surface;a.x=a.route.at(-1).x;a.y=a.support.top;a.route=[];}M.step(a,t,art);if(frame&&a.previewPose){const f=idleSample(art,a.previewPose,t,a.config),anchor=f.anchor||[12,23],place={x:a.x,top:a.support.top-(anchor[1]+1)*a.scale};a.idle={pose:a.previewPose};a.attrs['data-frame']='idle-'+a.previewPose+'-'+(f.frame+1);M.frame(a,f.rows,[null,String(place.x),String(place.top)],t,art);}}}
+for(const kind of ['toy_fish','toy_yarn']){
+ const {a,p,s}=fixture();
+ const original=p.id;
+ p.asset={...p.asset,id:kind,worn:{stateKey:kind==='toy_fish'?'torn':'unwound'}};
+ p.moving=false;p.claimedBy=a.ownerKey;
+ const point=M.point(p,s);
+ a.x=point.x-a.toyPaw(1)*a.scale;
+ a.play={stage:'pounce',landingX:a.x,direction:1,toyId:p.id};
+ a.toyHunt={id:p.id};
+ M.step(a,0,art);
+ assert.equal(a.attrs['data-last-pounce-followup'],'chew');
+ assert.equal(a.mouthAction?.kind,'chew');
+ assert.equal(p.claimedBy,a.ownerKey,'The pounce claim hands off to the chew');
+ tickAction(a,2800);
+ assert.equal(p.id,original);
+ assert.equal(p.node.dataset.toyCondition,'damaged');
+ assert.equal(a.mouthState.lastMeal,undefined);
+ const miss=fixture();
+ miss.p.asset={...miss.p.asset,worn:{stateKey:'torn'}};
+ miss.p.claimedBy=miss.a.ownerKey;
+ miss.a.play={stage:'pounce',landingX:0,direction:1,toyId:miss.p.id};
+ M.step(miss.a,0,art);
+ assert.equal(miss.a.mouthAction,undefined,'A missed pounce cannot start a chew');
+}
 {
  const {a,p,home,scene}=fixture();
  const toyFloor={...home,id:'home-toys:cat',home:false,internal:true,toyHomeOwner:a};
@@ -100,8 +124,8 @@ function tickAction(a,until,frame=true){for(let t=0;t<=until;t+=50){if(a.route.l
 {
  const {a,p,s,scene}=fixture();p.asset=art.dashboardProps.find(p=>p.id==='ball');assert.equal(p.asset.mouthCarryable,true);assert.equal(M.begin(a,'pickup',{toy:p,s,...M.point(p,s)},0,art),true);tickAction(a,1800);assert.equal(a.carriedToy,p.id,'The ball uses the same real mouth-contact pickup as the mouse');
  let droppedBeforeCancel=false;const cancel=a.cancelPlay;a.cancelPlay=function(){droppedBeforeCancel=!p.carrier;cancel.call(this);};
- a.x=120;a.y=s.top;a.support=s;a.mouthPoint={x:140,y:s.top-5};assert.equal(Home.prototype.requestStartle.call(a,{x:200},2000),true);assert.equal(droppedBeforeCancel,true);assert.equal(a.motion.kind,'startle');assert.equal(p.carrier,null);assert.ok(p.releaseFall);assert.equal(a.mouthState.possessiveToy,p.id,'Startle does not erase short-lived toy interest');
- a.motion=null;p.releaseFall=null;p.cooldownUntil=0;scene.time=3000;assert.equal(M.reclaim(a,2200,art),true,'A noticed, free nearby former toy can be reclaimed');M.cancel(a);a.mouthState.clock=a.mouthState.possessiveUntil+1;assert.equal(M.reclaim(a,2300,art),false,'Possessiveness expires');
+ a.x=120;a.y=s.top;a.support=s;a.mouthPoint={x:140,y:s.top-5};assert.equal(Home.prototype.requestStartle.call(a,{x:200},2000),true);assert.equal(droppedBeforeCancel,true);assert.equal(a.motion.kind,'startle');assert.equal(p.carrier,null);assert.ok(p.flight);assert.equal(a.mouthState.possessiveToy,p.id,'Startle does not erase short-lived toy interest');
+ a.motion=null;p.flight=null;p.cooldownUntil=0;scene.time=3000;assert.equal(M.reclaim(a,2200,art),true,'A noticed, free nearby former toy can be reclaimed');M.cancel(a);a.mouthState.clock=a.mouthState.possessiveUntil+1;assert.equal(M.reclaim(a,2300,art),false,'Possessiveness expires');
 }
 {
  const {a,p,s}=fixture();p.asset={...p.asset,mouthCarryable:false};assert.equal(M.begin(a,'pickup',{toy:p,s,...M.point(p,s)},0,art),false);p.claimedBy=a.ownerKey;assert.equal(M.attach(a,p,0,art,true),false,'Even pounce contact cannot override a prop pickup opt-out');
@@ -110,12 +134,12 @@ function tickAction(a,until,frame=true){for(let t=0;t<=until;t+=50){if(a.route.l
  const {a,home}=fixture();a.support={...home,id:'home:bed',bed:true,left:60,right:102,min:57,max:57,top:home.top-6};a.x=57;a.y=a.support.top;a.surfaces.push(a.support);assert.equal(Home.prototype.requestStartle.call(a,{x:30},0),true,'Small bed can startle onto its wider home floor');assert.equal(a.motion.target,home);assert.equal(a.motion.y,home.top);assert.equal(a.motion.flight.end.y-a.motion.flight.start.y,6,'Bed hop retains the real downward landing height');
 }
 {
- const {a,p,s,scene}=fixture();p.claimedBy=a.ownerKey;a.mouthPoint={x:100,y:s.top-24};M.attach(a,p,0,art,true);M.release(a,p,scene,100);M.carried(scene,p,100,[a]);
- const position=()=>p.node.style.transform.match(/translate\(([-\d.]+)px,([-\d.]+)px\)/).slice(1).map(Number),before=position(),elapsed=p.releaseFall.elapsed;
- const shifted={...s,left:s.left+12.25,right:s.right+12.25,top:s.top-35.5};a.surfaces=[shifted];a.support=shifted;M.carried(scene,p,100,[a]);
- assert.deepEqual(position(),[before[0]+12.25,before[1]-35.5],'A released toy follows fractional support scrolling without resetting its fall');assert.equal(p.releaseFall.elapsed,elapsed);
- a.paused=true;shifted.top-=9.5;M.carried(scene,p,150,[a]);assert.equal(p.releaseFall.elapsed,elapsed,'Manual pause freezes drop progress');assert.equal(position()[1],before[1]-45,'Paused drops still follow scrolling, including in-place geometry updates');a.paused=false;
- shifted.el.isConnected=false;M.carried(scene,p,110,[a]);assert.equal(scene.props.includes(p),false,'Removing the landing support during a release fall cannot leave an orphan');
+ const {a,p,s,scene}=fixture();p.claimedBy=a.ownerKey;a.mouthPoint={x:100,y:s.top-24};M.attach(a,p,0,art,true);M.release(a,p,scene,100);scene.enabled=true;a.href='/test';scene.tick(100,a);
+ const position=()=>p.node.style.transform.match(/translate\(([-\d.]+)px,([-\d.]+)px\)/).slice(1).map(Number),before={...p.flight},elapsed=p.flight.age;
+ const shifted={...s,left:s.left+12.25,right:s.right+12.25,top:s.top-35.5};a.surfaces=[shifted];a.support=shifted;box.window.pixelCatPropMotionV1.step(p,shifted,0,[shifted]);
+ assert.deepEqual([p.flight.x,p.flight.y],[before.x+12.25,before.y-35.5],'A released toy follows fractional support scrolling without resetting its fall');assert.equal(p.flight.age,elapsed);
+ a.paused=true;shifted.top-=9.5;scene.tick(150,a);assert.equal(p.flight.age,elapsed,'Manual pause freezes drop progress');assert.equal(p.flight.y,before.y-45,'Paused drops still follow scrolling, including in-place geometry updates');a.paused=false;
+ shifted.el.isConnected=false;scene.tick(160,a);assert.equal(scene.props.includes(p),false,'Removing the landing support during a release fall cannot leave an orphan');
 }
 // A single real attachment must survive all authored pose frames and flips.
 // Check against saved gaze metadata, independently of the cached mouthPoint.

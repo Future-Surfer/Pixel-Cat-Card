@@ -1,7 +1,7 @@
 // Taps offer an existing hunt to one nearby cat. They never force a route or wake a sleeper.
 window.pixelCatToyInvitationV1={
  bind(toy,scene,pointFor){
-  const node=toy.node,label=toy.asset.id==='ball'?'ball':'mouse toy';
+  const node=toy.node,label=toy.asset.id==='ball'?'ball':toy.asset.name||'toy';
   node.setAttribute('role','button');node.setAttribute('tabindex','0');
   node.setAttribute('aria-label','Invite a nearby cat to investigate the '+label);
   node.style.pointerEvents='auto';node.style.cursor='pointer';node.style.touchAction='pan-x pan-y pinch-zoom';
@@ -17,9 +17,10 @@ window.pixelCatToyInvitationV1={
   node.addEventListener?.('keydown',event=>{
    if(!event.repeat&&(event.key==='Enter'||event.key===' ')){event.preventDefault();offer(event);}
   });
+  if(scene.root&&node.addEventListener)window.pixelCatPropGestureV1?.bind(toy,scene);
  },
- clip(toy,mirror,turn){
-  const {width,pixels}=toy.asset,scale=toy.scale,paths=[];
+ clip(toy,mirror,turn,pixels=toy.asset.pixels){
+  const {width}=toy.asset,scale=toy.scale,paths=[];
   for(let y=0;y<pixels.length;y++)for(let x=0;x<width;x++){
    if(!pixels[y][x])continue;
    let px=mirror?width-1-x:x,py=y;
@@ -29,7 +30,7 @@ window.pixelCatToyInvitationV1={
   toy.node.style.clipPath=`path("${paths.join('')}")`;
  },
  invite(toy,scene,pointFor,t){
-  if(!scene.enabled||!scene.props.includes(toy)||toy.claimedBy||toy.carrier||toy.ballMotion||toy.releaseFall||scene.time<Math.max(toy.cooldownUntil,toy.inviteAfter||0))return false;
+  if(!scene.enabled||!scene.props.includes(toy)||toy.householdFadeAt!=null||toy.claimedBy||toy.carrier||toy.held||toy.flight||toy.ballMotion||scene.time<Math.max(toy.cooldownUntil,toy.inviteAfter||0))return false;
   toy.inviteAfter=scene.time+4000;
   const choices=[];
   for(const cat of scene.members){
