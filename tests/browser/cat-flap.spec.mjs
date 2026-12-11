@@ -21,7 +21,7 @@ test('the hallway admits independent guests and keeps resident controls on the r
     button.click();
     button.click();
     button.click();
-    setTimeout(() => { Math.random = random; }, 750);
+    setTimeout(() => { Math.random = random; }, 1500);
   });
   await knock(juno).click();
   await expect(guests(miso)).toHaveCount(3);
@@ -136,9 +136,9 @@ test('an invited guest can bat the same ball placed by the resident', async ({pa
     const random = Math.random;
     Math.random = () => .5;
     button.click();
-    setTimeout(() => { Math.random = random; }, 750);
+    setTimeout(() => { Math.random = random; }, 1500);
   });
-  await page.clock.runFor(3000);
+  await page.clock.runFor(3800);
   await miso.getByRole('button', {name:'Add toy'}).click();
   await page.clock.runFor(2100);
 
@@ -177,7 +177,7 @@ test('the flap shares the primary floor and follows the card theme', async ({pag
   const layout = await button.evaluate(node => {
     const host = node.getRootNode().host;
     host.style.setProperty('--primary-text-color', '#252525');
-    const dock = host.shadowRoot.querySelector('.dock'), outline = node.firstElementChild;
+    const dock = host.shadowRoot.querySelector('.dock'), outline = node.querySelector('.flap-outline');
     const light = getComputedStyle(outline).backgroundColor;
     host.style.setProperty('--primary-text-color', '#e4e4e4');
     const dark = getComputedStyle(outline).backgroundColor;
@@ -206,7 +206,7 @@ test('the flap shares the primary floor and follows the card theme', async ({pag
   expect(clip.narrower).toBe(true);
   expect(clip.inset).toBeCloseTo(clip.expected, 2);
   await guest.evaluate(cat => { cat.layer.style.right = '0'; });
-  await page.clock.runFor(3000);
+  await page.clock.runFor(3800);
   expect(await guest.evaluate(cat => {
     const host = cat.flapGuest.host;
     return cat.home.rectNode === host.home.rectNode && cat.home.top === host.home.top &&
@@ -257,9 +257,9 @@ test('an arriving guest carries and leaves a normal temporary mouse', async ({pa
     const random = Math.random;
     Math.random = () => .05;
     button.click();
-    setTimeout(() => { Math.random = random; }, 750);
+    setTimeout(() => { Math.random = random; }, 1500);
   });
-  await page.clock.runFor(3000);
+  await page.clock.runFor(3800);
   const guest = guests(home).first();
   const id = await guest.evaluate(cat => cat.carriedToy);
   expect(id).toMatch(/^prop-/);
@@ -308,4 +308,35 @@ test('unprompted visits count visible time and wait while a guest is present', a
     return {hidden, early, later, busy};
   });
   expect(result).toEqual({hidden:0, early:0, later:1, busy:1});
+});
+
+test('the frosted panel shows the actual guest before opening and settles after the crossing', async ({page}) => {
+  await page.clock.install();
+  await page.goto('/prototype/cat-flap-lab.html');
+  await page.clock.runFor(800);
+  const home = page.locator('#miso'), flap = home.locator('[data-cat-flap]');
+  await knock(home).click();
+  const guest = guests(home).first();
+  await expect(flap).toHaveAttribute('data-cat-flap', 'ajar');
+  expect(await guest.evaluate(cat => {
+    const panel = cat.flapGuest.host.shadowRoot.querySelector('.flap-panel');
+    const figure = panel.querySelector('svg');
+    return {
+      sameSprite: figure?.firstElementChild.innerHTML === cat.svg.firstElementChild.innerHTML,
+      sameCoat: figure?.style.color === cat.svg.style.color,
+      hiddenActor: cat.layer.style.visibility === 'hidden',
+      blurred: !!figure && getComputedStyle(figure).filter.startsWith('blur('),
+      confined: getComputedStyle(panel).overflow === 'hidden',
+    };
+  })).toEqual({sameSprite:true, sameCoat:true, hiddenActor:true, blurred:true, confined:true});
+
+  await page.clock.runFor(600);
+  await expect(flap).toHaveAttribute('data-cat-flap', 'open');
+  await expect.poll(() => flap.locator('.flap-panel').evaluate(panel => getComputedStyle(panel).transform)).toContain('matrix3d');
+  expect(await guest.evaluate(cat => cat.motion?.kind === 'walk' &&
+    cat.layer.style.clipPath.startsWith('inset(') && cat.y === cat.home.top)).toBe(true);
+  await page.clock.runFor(3600);
+  await expect(flap).toHaveAttribute('data-cat-flap', 'closed');
+  await expect(flap.locator('.flap-frost svg')).toHaveCount(0);
+  expect(await guest.evaluate(cat => cat.flapGuest.phase === 'visiting' && !cat.layer.style.clipPath)).toBe(true);
 });

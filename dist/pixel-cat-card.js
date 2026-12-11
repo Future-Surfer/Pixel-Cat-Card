@@ -5944,12 +5944,15 @@ window.pixelCatSurfaceDebugV1={render({restingPoints,flightPoint,propSurfaceFor,
 (() => {
   const sessions = new WeakMap();
   let serial = 0;
+  const frostHold = 440;
+  const entrySpacing = 220;
+  const svgNS = 'http://www.w3.org/2000/svg';
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function paint(session) {
     const phases = [...session.guests].map(cat => cat.flapGuest.phase);
     const phase = phases.some(p => p === 'entering' || p === 'exiting') ? 'open'
-      : phases.includes('arriving') ? 'ajar' : 'closed';
+      : session.frostGuest ? 'ajar' : 'closed';
     if (session.row.dataset.catFlap === phase) return;
     session.row.dataset.catFlap = phase;
     const {canvas} = session;
@@ -5962,6 +5965,45 @@ window.pixelCatSurfaceDebugV1={render({restingPoints,flightPoint,propSurfaceFor,
       ctx.fillRect(x, y, 1, 1);
     }));
     session.outline.style.maskImage = 'url('+canvas.toDataURL()+')';
+  }
+
+  function showThroughPanel(session, cat, art, t) {
+    const rows = art.stand;
+    const {outside} = threshold(cat, session);
+    cat.x = outside;
+    cat.y = cat.home.top;
+    cat.facing = -1;
+    cat.draw(rows);
+    const points = rows.flatMap((row, y) => [...row].flatMap((pixel, x) =>
+      pixel === '.' ? [] : [[23 - x, y]]));
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    const left = Math.min(...xs), top = Math.min(...ys);
+    const view = document.createElementNS(svgNS, 'svg');
+    view.setAttribute('viewBox', [left, top, Math.max(...xs) - left + 1,
+      Math.max(...ys) - top + 1].join(' '));
+    view.style.color = cat.config.color;
+    view.append(cat.svg.firstElementChild.cloneNode(true));
+    session.frost.replaceChildren(view);
+    session.frostGuest = cat;
+    session.revealAt = t + frostHold;
+    paint(session);
+  }
+
+  function approach(cat, session, t, art) {
+    cat.layer.style.visibility = 'hidden';
+    cat.flapGuest.crossing = true;
+    if (session.frostGuest && session.frostGuest !== cat) return true;
+    const doorOpen = session.row.dataset.catFlap === 'open';
+    if (!doorOpen && !session.frostGuest) {
+      showThroughPanel(session, cat, art, t);
+      return true;
+    }
+    if (t < (session.frostGuest ? session.revealAt : session.nextEntry || 0)) return true;
+    session.frostGuest = null;
+    session.nextEntry = t + entrySpacing;
+    cross(cat, session, true, t, art);
+    return false;
   }
 
   function invite(host, session) {
@@ -6027,6 +6069,28 @@ window.pixelCatSurfaceDebugV1={render({restingPoints,flightPoint,propSurfaceFor,
       const button = document.createElement('button');
       const canvas = document.createElement('canvas');
       const outline = document.createElement('span');
+      const panel = document.createElement('span');
+      const frost = document.createElement('span');
+      const style = document.createElement('style');
+      style.textContent = `
+        .flap-art {position:relative;display:block;pointer-events:none;perspective:72px}
+        .flap-outline {position:absolute;inset:0;image-rendering:pixelated;background:currentColor;
+          opacity:.42;mask-size:100% 100%}
+        .flap-panel {position:absolute;left:21.43%;right:21.43%;top:20%;bottom:13.33%;
+          box-sizing:border-box;overflow:hidden;border:1px solid color-mix(in srgb,currentColor 30%,transparent);
+          border-top-color:color-mix(in srgb,currentColor 65%,transparent);border-radius:2px 2px 1px 1px;
+          background:linear-gradient(165deg,color-mix(in srgb,currentColor 7%,transparent),
+            color-mix(in srgb,currentColor 21%,transparent));transform-origin:center top;
+          transition:transform 260ms cubic-bezier(.22,.66,.32,1),background-color 160ms}
+        [data-cat-flap="open"] .flap-panel {transform:rotateX(76deg)}
+        .flap-frost {position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity 100ms}
+        [data-cat-flap="ajar"] .flap-frost {opacity:.78}
+        .flap-frost svg {position:absolute;inset:auto 0 0;width:100%;height:92%;
+          filter:blur(.85px) drop-shadow(0 0 1px color-mix(in srgb,var(--primary-text-color,#222) 75%,transparent))}
+        @media(prefers-reduced-motion:reduce) {
+          .flap-panel,.flap-frost {transition:none}
+        }
+      `;
       const scale = Math.max(1, Math.min(2, host.worldScale || host.scale || 2));
       row.style.cssText = 'position:absolute;inset:0;pointer-events:none';
       button.type = 'button';
@@ -6035,11 +6099,20 @@ window.pixelCatSurfaceDebugV1={render({restingPoints,flightPoint,propSurfaceFor,
       button.style.cssText = 'position:absolute;right:calc(var(--test-tree-width, 0px) + 3px);bottom:0;width:max(44px, '+24*scale+'px);max-width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;display:grid;place-items:end center;cursor:pointer;pointer-events:auto';
       canvas.width = frames.closed.width;
       canvas.height = frames.closed.height;
-      outline.style.cssText = 'display:block;image-rendering:pixelated;background:currentColor;opacity:.46;mask-size:100% 100%;pointer-events:none;max-width:100%;width:'+canvas.width*scale+'px;height:'+canvas.height*scale+'px';
-      button.append(outline);
+      const art = document.createElement('span');
+      art.className = 'flap-art';
+      art.style.cssText = 'max-width:100%;width:'+canvas.width*scale+'px;height:'+canvas.height*scale+'px';
+      outline.className = 'flap-outline';
+      panel.className = 'flap-panel';
+      frost.className = 'flap-frost';
+      panel.append(frost);
+      art.append(outline,panel);
+      art.setAttribute('aria-hidden','true');
+      button.append(art);
+      row.append(style);
       row.append(button);
       dock.prepend(row);
-      const session = {host, dock, row, button, canvas, outline, frames, guests: new Set(), visibleTime: 0};
+      const session = {host, dock, row, button, canvas, outline, frost, frames, guests: new Set(), visibleTime: 0};
       sessions.set(host, session);
       button.onclick = event => {
         event.stopPropagation();
@@ -6051,7 +6124,13 @@ window.pixelCatSurfaceDebugV1={render({restingPoints,flightPoint,propSurfaceFor,
     unmount(cat) {
       if (cat.flapGuest) {
         const session = sessions.get(cat.flapGuest.host);
-        if (session?.guests.delete(cat)) paint(session);
+        if (session?.guests.delete(cat)) {
+          if (session.frostGuest === cat) {
+            session.frostGuest = null;
+            session.frost.replaceChildren();
+          }
+          paint(session);
+        }
         return;
       }
       const session = sessions.get(cat);
@@ -6095,13 +6174,14 @@ window.pixelCatSurfaceDebugV1={render({restingPoints,flightPoint,propSurfaceFor,
       if (!guest) return;
       const session = sessions.get(guest.host);
       if (!session) { cat.remove(); return true; }
-      if (guest.phase === 'arriving') cross(cat, session, true, t, art);
+      if (guest.phase === 'arriving' && approach(cat, session, t, art)) return true;
       if (guest.phase === 'entering' && !cat.motion) {
         guest.phase = 'visiting';
         guest.crossing = false;
         guest.expires = t + 300000 + Math.random() * 300000;
         cat.layer.style.clipPath = '';
         paint(session);
+        if (session.row.dataset.catFlap === 'closed') session.frost.replaceChildren();
       }
       if (guest.phase === 'visiting' && t >= guest.expires && !cat.motion && !cat.userHeld && !cat.climb && !cat.mouthAction) {
         guest.phase = 'returning';
@@ -6477,7 +6557,7 @@ window.pixelCatDashboardChaseV1={
 
 })();
 
-window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"20fe0031782c91c7376616b7645261087f3e1a4e9f81d2176d046065ed5e1304"});
+window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"da5de9598fd2ea7f84a6f835c460570b0447000b129c468f1d5bbd598e7e1395"});
 const card=window.customCards?.find(c=>c.type==='pixel-cat-home');if(card){card.name='Pixel Cat Card';card.documentationURL='https://github.com/Future-Surfer/Pixel-Cat-Card#readme';}
 console.info('Pixel Cat Card',"1.2.1");
 })();

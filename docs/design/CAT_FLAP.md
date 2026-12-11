@@ -1,6 +1,6 @@
 # Cat flap
 
-Turn on **Cat flap** under **Make them at home**. Tap the flap to invite a guest onto the resident’s floor. An occasional guest can arrive on its own while the flap is visible and there are no other guests at that home. Each guest gets its own coat, personality, and randomly timed visit of about five to ten minutes. Guests can roam and use the dashboard’s shared toys. Occasionally a guest arrives carrying a temporary mouse and leaves it for the other cats. When a visit ends, the cat heads back to the flap and walks out.
+Turn on **Cat flap** under **Make them at home**. Tap the flap to invite a guest onto the resident’s floor. The guest appears through a frosted panel before it swings up from the top hinge. The panel settles when the crossing is clear. An occasional guest can arrive on its own while the flap is visible and there are no other guests at that home. Each guest gets its own coat, personality, and randomly timed visit of about five to ten minutes. Guests can roam and use the dashboard’s shared toys. Occasionally a guest arrives carrying a temporary mouse and leaves it for the other cats. When a visit ends, the cat heads back to the flap and walks out.
 
 The card controls still belong to its resident. Guests exist for the current dashboard session. With reduced motion enabled, the flap stays closed.
 
