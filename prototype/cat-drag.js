@@ -25,7 +25,7 @@ const catDrag={
   if(!a.svg?.addEventListener||a.dragBinding)return;
   const svg=a.svg;
   const down=e=>{
-   if(a.config.draggable===false||e.button!==0||e.isPrimary===false||a.userHeld||!a.active||a.suspended||a.stranded||!a.support||a.blocked?.())return;
+   if(a.config.draggable===false||a.flapGuest?.crossing||e.button!==0||e.isPrimary===false||a.userHeld||!a.active||a.suspended||a.stranded||!a.support||a.blocked?.())return;
    if(!art.lifted)return;
    e.preventDefault();e.stopPropagation();
    const t=performance.now(),s=a.support;

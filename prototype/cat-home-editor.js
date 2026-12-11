@@ -31,8 +31,7 @@ const catEditorGroups=[
   ['show_scratching_post','Include a scratching post','checkbox',true,'Give your cat somewhere to scratch.'],
   ['post_type','Post type','select','post','A tree gives your cat extra places to climb.'],
   ['tree_levels','Tree levels','select','2','Choose the height of the climbing tree.'],
-  ['cat_flap','Cat flap','checkbox',false,'Add a flap where one visiting cat can come and go.'],
-  ['cat_flap_walk_ins','Occasional walk-ins','checkbox',false,'Let a visitor sometimes arrive without a knock.'],
+  ['cat_flap','Cat flap','checkbox',false,'Knock on the flap to invite guest cats.'],
   ['show_spawn_toy','Show Add toy on the card','checkbox',false,'Add a button to put out a temporary toy.'],
   ['spawn_toy_style','Add toy button style','select','text','Choose how the button looks on this card.'],
   ['spawn_toy_kind','Toy','select','mixed','Choose which toy appears on a button press.'],
@@ -202,8 +201,7 @@ class PixelCatHomeEditor extends HTMLElement{
     if(key.startsWith('bed_')&&(this.config.include_bed===false||this.config.show_home===false)||key.startsWith('bowl_')&&this.config.include_bowl===false||key==='post_type'&&!catEditorValue(this.config,'show_scratching_post')||key==='tree_levels'&&(!catEditorValue(this.config,'show_scratching_post')||catEditorValue(this.config,'post_type')!=='tree')||key.startsWith('toy_')&&!this.config.dashboard_props)continue;
     if(['settle_after_minutes','settled_rest_min_minutes','settled_rest_max_minutes'].includes(key)&&catEditorValue(this.config,'settling_mode')!=='custom')continue;
     if(key==='attention_rule'&&!this.config.attention_entity&&!this.config.attention_sensor)continue;
-    if(key==='cat_flap'&&this.config.show_home===false||key==='cat_flap_walk_ins'&&
-      (this.config.show_home===false||this.config.cat_flap!==true))continue;
+    if(key==='cat_flap'&&this.config.show_home===false)continue;
     if(key==='spawn_toy_style'&&!catEditorValue(this.config,'show_spawn_toy'))continue;
     if((key==='spawn_toy_kind'||key==='spawn_toy_minutes')&&!this.config.spawn_toy_button&&!catEditorValue(this.config,'show_spawn_toy'))continue;
     if(kind==='entity'){this.addEntityField(fields,key,title,help);continue;}

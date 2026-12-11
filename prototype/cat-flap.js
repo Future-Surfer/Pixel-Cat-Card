@@ -1,190 +1,158 @@
 (() => {
   const sessions = new WeakMap();
-  const coats = ['#b76936', '#6b7285', '#8d6655', '#48454f', '#e5c596', '#a87584'];
-  const traits = [
-    {name:'bold', stride:0.94, enter:1050, leave:1150, stay:8900, frame:110},
-    {name:'shy', stride:0.43, enter:1900, leave:1550, stay:7500, frame:210},
-    {name:'playful', stride:0.75, enter:1320, leave:1180, stay:9600, frame:90},
-  ];
-  const choose = items => items[Math.floor(Math.random() * items.length)];
-  const phaseProgress = (time, duration) => Math.min(1, time / duration);
+  let serial = 0;
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function paintFlap(canvas, asset) {
+  function paint(session) {
+    const phases = [...session.guests].map(cat => cat.flapGuest.phase);
+    const phase = phases.some(p => p === 'entering' || p === 'exiting') ? 'open'
+      : phases.includes('arriving') ? 'ajar' : 'closed';
+    if (session.row.dataset.catFlap === phase) return;
+    session.row.dataset.catFlap = phase;
+    const {canvas} = session;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    asset.pixels.forEach((row, y) => row.forEach((colour, x) => {
+    session.frames[phase].pixels.forEach((row, y) => row.forEach((colour, x) => {
       if (!colour) return;
       ctx.fillStyle = colour;
       ctx.fillRect(x, y, 1, 1);
     }));
   }
 
-  function paintGuest(canvas, session, rows, facing) {
-    const {guest} = session;
-    if (guest.rows === rows && guest.facing === facing) return;
-    guest.rows = rows;
-    guest.facing = facing;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 24, 24);
-    ctx.fillStyle = guest.coat;
-    const bottom = rows.findLastIndex(row => /[^.]/.test(row));
-    rows.forEach((row, y) => {
-      for (let x=0; x<row.length; x++) {
-        if (row[x] !== '.') ctx.fillRect(facing < 0 ? 23-x : x, y+23-bottom, 1, 1);
-      }
+  function invite(host, session) {
+    if (reducedMotion() || !host.active) return;
+    const cat = document.createElement('pixel-cat-home');
+    const trait = () => Math.random();
+    cat.flapGuest = {host, serial: ++serial, phase: 'arriving'};
+    cat.setAttribute('data-flap-guest', '');
+    cat.setConfig({
+      type: 'custom:pixel-cat-home',
+      color: window.pixelCatPolishV1.colour(),
+      temperament: {boldness: trait(), curiosity: trait(), sociability: trait(), patience: trait()},
+      cell_size: host.worldScale,
+      show_home: true, show_controls: false, include_bed: false, include_bowl: false,
+      show_scratching_post: false, home_mouse: false, debug_labels: false,
+      mood_behaviour: true, social_behaviour: true, interaction_behaviour: true,
     });
+    session.guests.add(cat);
+    session.row.append(cat);
+    paint(session);
+  }
+
+  function doorEdge(session) {
+    const rect = session.canvas.getBoundingClientRect();
+    return rect.left + rect.width / 2;
+  }
+
+  function threshold(cat, session) {
+    const outside = Math.ceil(doorEdge(session) / cat.scale) * cat.scale;
+    return {outside, inside: Math.max(cat.home.min, Math.min(cat.home.max, outside - cat.size))};
+  }
+
+  function cross(cat, session, entering, t) {
+    const {inside, outside} = threshold(cat, session);
+    cat.flapGuest.phase = entering ? 'entering' : 'exiting';
+    cat.flapGuest.crossing = true;
+    cat.idle = null;
+    cat.route = [];
+    cat.command = cat.goal = null;
+    cat.finishing = false;
+    if (entering) {
+      cat.x = outside;
+      cat.y = cat.home.top;
+      cat.facing = -1;
+    }
+    cat.urgency = 'relaxed';
+    cat.deadline = t + 2500;
+    cat.moveTo(entering ? inside : outside, cat.home.top, 0, 'walk', cat.home, t);
+    paint(session);
   }
 
   window.pixelCatFlapV1 = {
-    mount(cat, art) {
-      if (cat.config.cat_flap !== true || cat.config.show_home === false || sessions.has(cat)) return;
+    mount(host) {
+      if (host.config.cat_flap !== true || host.config.show_home === false || sessions.has(host)) return;
       const frames = window.pixelCatFlapArtV1;
-      const dock = cat.shadowRoot.querySelector('.dock');
+      const dock = host.shadowRoot.querySelector('.dock');
       if (!frames || !dock) return;
       const row = document.createElement('div');
-      const lane = document.createElement('div');
-      const flap = document.createElement('button');
-      const flapSprite = document.createElement('canvas');
-      const visitor = document.createElement('canvas');
-      const status = document.createElement('span');
-      const scale = Math.max(1, Math.min(2, cat.worldScale || cat.scale || 2));
-      const visitorSize = 24 * scale;
-      row.setAttribute('data-cat-flap', 'idle');
-      row.style.cssText = 'margin-top:6px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:7px';
-      lane.style.cssText = 'position:relative;overflow:hidden;border-bottom:1px solid #bbb;min-height:'+(visitorSize+2)+'px';
-      flap.type = 'button';
-      flap.setAttribute('aria-label', 'Knock on the cat flap');
-      flap.title = 'Knock on the cat flap';
-      flap.style.cssText = 'position:absolute;right:3px;bottom:0;min-width:44px;min-height:44px;padding:0;border:0;background:none;display:grid;place-items:end center;cursor:pointer';
-      flapSprite.width = frames.closed.width;
-      flapSprite.height = frames.closed.height;
-      flapSprite.style.cssText = 'image-rendering:pixelated;width:'+frames.closed.width*scale+'px;height:'+frames.closed.height*scale+'px';
-      visitor.width = visitor.height = 24;
-      visitor.setAttribute('aria-hidden', 'true');
-      visitor.style.cssText = 'position:absolute;bottom:0;left:0;pointer-events:none;image-rendering:pixelated;width:'+visitorSize+'px;height:'+visitorSize+'px';
-      visitor.hidden = true;
-      status.setAttribute('role','status');
-      status.style.cssText = 'font-size:11px;min-width:64px;max-width:84px;text-align:right;line-height:1.15;padding-bottom:3px';
-      flap.append(flapSprite);
-      lane.append(flap,visitor);
-      row.append(lane,status);
+      const button = document.createElement('button');
+      const canvas = document.createElement('canvas');
+      const scale = Math.max(1, Math.min(2, host.worldScale || host.scale || 2));
+      row.style.cssText = 'position:relative;margin-top:6px;border-bottom:1px solid #bbb;min-height:'+(24*scale+2)+'px';
+      button.type = 'button';
+      button.setAttribute('aria-label', 'Knock on the cat flap');
+      button.title = 'Knock on the cat flap';
+      button.style.cssText = 'position:absolute;right:3px;bottom:0;min-width:44px;min-height:44px;padding:0;border:0;background:none;display:grid;place-items:end center;cursor:pointer';
+      canvas.width = frames.closed.width;
+      canvas.height = frames.closed.height;
+      canvas.style.cssText = 'image-rendering:pixelated;width:'+canvas.width*scale+'px;height:'+canvas.height*scale+'px';
+      button.append(canvas);
+      row.append(button);
       dock.after(row);
-      paintFlap(flapSprite,frames.closed);
-      const session = {row, phase:'idle', time:0};
-      sessions.set(cat,session);
-      session.resetClock = () => {session.last=performance.now();};
-      document.addEventListener('visibilitychange',session.resetClock);
-
-      const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const current = () => cat.active && cat.isConnected && cat.href === location.pathname && !document.hidden;
-      const usable = t => current() && !cat.paused && (
-        !cat.suspended || reduced() && !cat.root?.editMode && !cat.root?.lovelace?.editMode &&
-        !window.pixelCatScrollV1?.hasBlockingDialog(t));
-      const frame = key => {
-        if (session.flapFrame === key) return;
-        session.flapFrame = key;
-        paintFlap(flapSprite,frames[key]);
-      };
-      const setPhase = (phase, message) => {
-        session.phase = phase;
-        row.setAttribute('data-cat-flap',phase);
-        session.time = 0;
-        status.textContent = message;
-      };
-      const scheduleWalkIn = () => {
-        if (cat.config.cat_flap_walk_ins !== true) return;
-        session.timer = setTimeout(() => {
-          const rect=lane.getBoundingClientRect();
-          if (usable(performance.now()) && rect.bottom>0 && rect.top<window.innerHeight) invite(false);
-          if (session.phase==='idle') scheduleWalkIn();
-        }, 90000+Math.random()*90000);
-      };
-      const start = t => {session.last=t;session.raf=requestAnimationFrame(tick);};
-      function invite(knocked) {
-        if (!current() || session.phase !== 'idle') return;
-        clearTimeout(session.timer);
-        session.wait = 700 + Math.random() * 1300;
-        setPhase('waiting',knocked?'Knock knock…':'A rustle outside…');
-        frame(reduced() ? 'closed' : 'ajar');
-        start(performance.now());
-      }
-      function draw() {
-        const {time,phase,guest}=session,{trait}=guest;
-        const width=lane.clientWidth;
-        const opening=Math.min(width,Math.max(0,flap.offsetLeft+flap.offsetWidth/2));
-        const edge=opening+visitorSize*.37;
-        const out=Math.max(-visitorSize*.18,opening-visitorSize*(.95+trait.stride));
-        const entering=phase==='entering', leaving=phase==='leaving';
-        let position=out, pose=art.sit, facing=-1;
-        if (entering || leaving) {
-          const pausedPeek=entering&&trait.name==='shy' ? 380 : 0;
-          const progress=phaseProgress(Math.max(0,time-pausedPeek),(entering?trait.enter:trait.leave)-pausedPeek);
-          position=leaving?out+(edge-out)*progress:edge+(out-edge)*progress;
-          facing=leaving?1:-1;
-          pose=art.walk[Math.floor(time/trait.frame)%art.walk.length];
-          frame(time<130?'ajar':'open');
-        } else {
-          frame('closed');
-          if (trait.name==='playful'&&time>850&&time<2500) {
-            position=out-visitorSize*.22*Math.sin(phaseProgress(time-850,1650)*Math.PI);
-            pose=art.walk[Math.floor(time/trait.frame)%art.walk.length];
-            facing=time<1660?-1:1;
-          } else if (trait.name==='bold'&&time<1150) pose=art.stand;
-        }
-        const calm=reduced();
-        visitor.hidden = width < 60 || (calm && (entering || leaving));
-        visitor.style.transform='translateX('+Math.round(calm?out:position)+'px)';
-        visitor.style.clipPath=entering||leaving?'inset(0 '+Math.max(0,position+visitorSize-opening)+'px 0 0)':'';
-        paintGuest(visitor,session,calm?art.sit:pose,facing);
-      }
-      function tick(t) {
-        const delta=Math.max(0,t-session.last);
-        session.last=t;
-        if (usable(t)) {
-          session.time+=delta;
-          if (session.phase==='waiting'&&session.time>=session.wait) {
-            const trait=choose(traits);
-            const available=coats.filter(coat=>coat!==cat.config.color?.toLowerCase());
-            const coat=choose(available);
-            session.guest={trait,coat};
-            visitor.setAttribute('data-flap-visitor',trait.name);
-            visitor.setAttribute('data-coat',coat);
-            setPhase('entering','A '+trait.name+' visitor');
-          }
-          const guest=session.guest;
-          if (guest) {
-            const {trait}=guest;
-            const calm=reduced();
-            if (session.phase==='entering'&&session.time>=(calm?0:trait.enter)) {
-              setPhase('visiting','A '+trait.name+' visitor');
-            } else if (session.phase==='visiting'&&session.time>=trait.stay) {
-              setPhase('leaving','Visitor heading home');
-            } else if (session.phase==='leaving'&&session.time>=(calm?0:trait.leave)) {
-              visitor.hidden=true;
-              visitor.removeAttribute('data-flap-visitor');
-              visitor.removeAttribute('data-coat');
-              delete session.guest;
-              frame('closed');
-              setPhase('idle','');
-              scheduleWalkIn();
-              return;
-            }
-            draw();
-          }
-        }
-        session.raf=requestAnimationFrame(tick);
-      }
-      flap.addEventListener('click',event=>{event.stopPropagation();invite(true);});
-      scheduleWalkIn();
+      const session = {row, button, canvas, frames, guests: new Set()};
+      sessions.set(host, session);
+      button.onclick = () => invite(host, session);
+      paint(session);
     },
+
     unmount(cat) {
-      const session=sessions.get(cat);
+      if (cat.flapGuest) {
+        const session = sessions.get(cat.flapGuest.host);
+        if (session?.guests.delete(cat)) paint(session);
+        return;
+      }
+      const session = sessions.get(cat);
       if (!session) return;
-      clearTimeout(session.timer);
-      cancelAnimationFrame(session.raf);
-      document.removeEventListener('visibilitychange',session.resetClock);
-      session.row.remove();
       sessions.delete(cat);
+      session.button.onclick = null;
+      for (const guest of session.guests) guest.remove();
+      session.guests.clear();
+      session.row.remove();
+    },
+
+    dock(cat) {
+      return cat.flapGuest && sessions.get(cat.flapGuest.host)?.row;
+    },
+
+    surfaces(cat) {
+      const host = cat.flapGuest?.host;
+      if (!host?.home || host.config.shared_home_surfaces === false ||
+          cat.surfaces.some(surface => surface.toyHomeOwner === host)) return;
+      const {left, right, top, el, rectNode, rectSnapshot} = host.home;
+      const floor = {left, right, top, el, rectNode, rectSnapshot};
+      cat.surfaces.push({...floor, id:'flap-host:'+host.ownerKey, internal:true, label:'Host dock'});
+    },
+
+    tick(cat, t) {
+      const guest = cat.flapGuest;
+      if (!guest) return;
+      const session = sessions.get(guest.host);
+      if (!session) { cat.remove(); return true; }
+      if (guest.phase === 'arriving') cross(cat, session, true, t);
+      if (guest.phase === 'entering' && !cat.motion) {
+        guest.phase = 'visiting';
+        guest.crossing = false;
+        guest.expires = t + 300000 + Math.random() * 300000;
+        cat.layer.style.clipPath = '';
+        paint(session);
+      }
+      if (guest.phase === 'visiting' && t >= guest.expires && !cat.motion && !cat.userHeld && !cat.climb && !cat.mouthAction) {
+        guest.phase = 'returning';
+        guest.retryAt = 0;
+      }
+      if (guest.phase === 'returning' && !cat.motion && !cat.userHeld && !cat.climb) {
+        const {inside} = threshold(cat, session);
+        if (cat.support?.home && Math.abs(cat.x - inside) <= 2 * cat.scale) cross(cat, session, false, t);
+        else if (!cat.route.length && t >= guest.retryAt) {
+          cat.requestVisit('home::click', 'prompted', {id:'click', x:inside});
+          guest.retryAt = t + 5000;
+        }
+      }
+      if (guest.phase === 'exiting' && !cat.motion) { cat.remove(); return true; }
+      if (guest.phase === 'entering' || guest.phase === 'exiting') {
+        cat.layer.style.clipPath = 'inset(0 '+Math.max(0, window.innerWidth - doorEdge(session))+'px 0 0)';
+      }
+      return false;
     },
   };
 })();

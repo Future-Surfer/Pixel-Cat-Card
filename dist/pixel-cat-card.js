@@ -185,8 +185,7 @@ const catEditorGroups=[
 ['show_scratching_post','Include a scratching post','checkbox',true,'Give your cat somewhere to scratch.'],
 ['post_type','Post type','select','post','A tree gives your cat extra places to climb.'],
 ['tree_levels','Tree levels','select','2','Choose the height of the climbing tree.'],
-['cat_flap','Cat flap','checkbox',false,'Add a flap where one visiting cat can come and go.'],
-['cat_flap_walk_ins','Occasional walk-ins','checkbox',false,'Let a visitor sometimes arrive without a knock.'],
+['cat_flap','Cat flap','checkbox',false,'Knock on the flap to invite guest cats.'],
 ['show_spawn_toy','Show Add toy on the card','checkbox',false,'Add a button to put out a temporary toy.'],
 ['spawn_toy_style','Add toy button style','select','text','Choose how the button looks on this card.'],
 ['spawn_toy_kind','Toy','select','mixed','Choose which toy appears on a button press.'],
@@ -355,8 +354,7 @@ for(const [key,title,kind,,help,min,max]of group.fields){
 if(key.startsWith('bed_')&&(this.config.include_bed===false||this.config.show_home===false)||key.startsWith('bowl_')&&this.config.include_bowl===false||key==='post_type'&&!catEditorValue(this.config,'show_scratching_post')||key==='tree_levels'&&(!catEditorValue(this.config,'show_scratching_post')||catEditorValue(this.config,'post_type')!=='tree')||key.startsWith('toy_')&&!this.config.dashboard_props)continue;
 if(['settle_after_minutes','settled_rest_min_minutes','settled_rest_max_minutes'].includes(key)&&catEditorValue(this.config,'settling_mode')!=='custom')continue;
 if(key==='attention_rule'&&!this.config.attention_entity&&!this.config.attention_sensor)continue;
-if(key==='cat_flap'&&this.config.show_home===false||key==='cat_flap_walk_ins'&&
-(this.config.show_home===false||this.config.cat_flap!==true))continue;
+if(key==='cat_flap'&&this.config.show_home===false)continue;
 if(key==='spawn_toy_style'&&!catEditorValue(this.config,'show_spawn_toy'))continue;
 if((key==='spawn_toy_kind'||key==='spawn_toy_minutes')&&!this.config.spawn_toy_button&&!catEditorValue(this.config,'show_spawn_toy'))continue;
 if(kind==='entity'){this.addEntityField(fields,key,title,help);continue;}
@@ -1385,7 +1383,7 @@ install(a,art){
 if(!a.svg?.addEventListener||a.dragBinding)return;
 const svg=a.svg;
 const down=e=>{
-if(a.config.draggable===false||e.button!==0||e.isPrimary===false||a.userHeld||!a.active||a.suspended||a.stranded||!a.support||a.blocked?.())return;
+if(a.config.draggable===false||a.flapGuest?.crossing||e.button!==0||e.isPrimary===false||a.userHeld||!a.active||a.suspended||a.stranded||!a.support||a.blocked?.())return;
 if(!art.lifted)return;
 e.preventDefault();e.stopPropagation();
 const t=performance.now(),s=a.support;
@@ -2227,7 +2225,7 @@ state.actors.add(a);a.scrollTranslation=state;
 shift(a){
 const state=a.scrollTranslation;a.scrollTranslation=null;
 if(!state||!a.support||!a.home?.rectSnapshot||!a.surfaces?.length)return false;
-const dock=a.config?.show_home===false?a.home.el:a.shadowRoot.querySelector('.dock');if(!dock)return false;
+const dock=a.config?.show_home===false?a.home.el:a.home.rectNode||a.shadowRoot.querySelector('.dock');if(!dock)return false;
 const r=catScrollRect(state,dock),old=a.home.rectSnapshot,dx=r.left-old.left,dy=r.top-old.top,root=catScrollRect(state,a.root);
 if(![dx,dy].every(Number.isFinite)||!a.worldRect||Math.abs(root.width-a.worldRect.width)>.5||Math.abs(root.height-a.worldRect.height)>.5)return false;
 for(const s of a.surfaces){const node=s.rectNode||(s.home?dock:s.el),rect=catScrollRect(state,node),snapshot=s.rectSnapshot;if(!s.el?.isConnected||node?.isConnected===false||!snapshot||['width','height'].some(k=>Math.abs(rect[k]-snapshot[k])>.5)||Math.abs(rect.left-snapshot.left-dx)>.5||Math.abs(rect.top-snapshot.top-dy)>.5)return false;}
@@ -3062,7 +3060,7 @@ return Math.max(low,Math.min(high,contactX));
 };
 const CAT_OWNERS = new Map();
 const CAT_KEYS = new WeakMap();
-const claimCatOwner = (cat,requested,root) => {const base=String(requested||'cat').replace(/[^a-zA-Z0-9_-]/g,'-').slice(0,80)||'cat',previous=CAT_KEYS.get(cat),used=new Set([...CAT_OWNERS.values()].map(v=>v.key));let key=previous?.base===base&&!used.has(previous.key)?previous.key:base;let suffix=2;while(used.has(key))key=base+'-'+suffix++;CAT_KEYS.set(cat,{base,key});CAT_OWNERS.set(cat,{key,root});return key;};
+const claimCatOwner = (cat,requested,root) => {const base=cat.flapGuest?':flap-guest-'+cat.flapGuest.serial:String(requested||'cat').replace(/[^a-zA-Z0-9_-]/g,'-').slice(0,80)||'cat',previous=CAT_KEYS.get(cat),used=new Set([...CAT_OWNERS.values()].map(v=>v.key));let key=previous?.base===base&&!used.has(previous.key)?previous.key:base;let suffix=2;while(used.has(key))key=base+'-'+suffix++;CAT_KEYS.set(cat,{base,key});CAT_OWNERS.set(cat,{key,root});return key;};
 const homeCardFor = el => {while(el){if(el.localName==='pixel-cat-home')return el;el=el.parentElement||el.getRootNode?.()?.host;}return null;};
 const sharedHomeSurfaceAllowed=(el,config)=>{for(let p=el;p;p=p.parentElement||p.getRootNode?.()?.host)if(['pixel-cat-monitor','pixel-cat-behaviour-lab'].includes(p.localName))return false;const owner=homeCardFor(el);return !owner||(config.shared_home_surfaces!==false&&owner.config?.shared_home_surfaces!==false&&owner.config?.show_home!==false&&owner.active&&el===owner.shadowRoot?.querySelector('ha-card'));};
 const editorPreviewFor = el => {while(el){if(['hui-card-preview','hui-card-picker','hui-dialog-edit-card','hui-dialog-edit-dashboard','hui-card-element-editor'].includes(el.localName))return true;el=el.parentElement||el.getRootNode?.()?.host;}return false;};
@@ -3174,8 +3172,8 @@ this.href = location.pathname;
 if(!this.root||editorPreviewFor(this)){this.active=false;this.observePreviewProps();this.status('Dashboard preview');for(const button of this.shadowRoot.querySelectorAll('button'))button.disabled=true;return;}
 if(!window.pixelCatWorldV1&&['world_id','world_owner','world_settings'].some(k=>this.config[k]!==undefined)){this.active=false;this.worldReadyHandler??=()=>{this.worldReadyHandler=null;if(this.isConnected)this.connectedCallback();};window.addEventListener('pixel-cat-world-ready',this.worldReadyHandler,{once:true});return;}
 if(window.pixelCatWorldV1&&!window.pixelCatWorldV1.attach(this)){this.active=false;return;}this.active=true;
-window.pixelCatFlapV1?.mount(this,CAT_ART);
-window.pixelCatLayoutV1?.join(this);this.ownerKey=claimCatOwner(this,this.config.cat_id,this.root);this.setAttribute('data-cat-id',this.ownerKey);window.pixelCatPrimaryV1?.join(this);
+window.pixelCatFlapV1?.mount(this);if(this.flapGuest)this.style.display='none';
+window.pixelCatLayoutV1?.join(this);this.ownerKey=claimCatOwner(this,this.config.cat_id,this.root);this.setAttribute('data-cat-id',this.ownerKey);if(!this.flapGuest)window.pixelCatPrimaryV1?.join(this);
 this.postRest=null;this.signature=null; this.support=null; this.motion=null; this.route=[]; this.paused??=!!this.config.start_paused; this.shadowRoot.querySelector('[data-action="pause"]').textContent=this.paused?'Resume':'Pause';this.suspended=false; this.walkSteps=0;this.idle=null;this.play=null;this.nextPlayAt=performance.now()+60000+Math.random()*60000;
 this.layer = document.createElement('div');
 this.layer.dataset.pixelCatOverlay = this.ownerKey;
@@ -3442,9 +3440,9 @@ if(window.pixelCatScrollV1?.shift(this))return;
 const oldSupport=this.support,oldSurfaces=this.surfaces||[],oldById=new Map(oldSurfaces.map(s=>[s.id,s]));
 this.root = this.worldRoot();
 window.pixelCatTreeV1?.mount(this);
-const d = this.shadowRoot.querySelector('.dock').getBoundingClientRect(), s = this.scale;
+const dock=window.pixelCatFlapV1?.dock(this)||this.shadowRoot.querySelector('.dock'),d=dock.getBoundingClientRect(),s=this.scale;
 if(!this.support&&this.config.show_home!==false&&(!(d.width>0)||!(d.height>0))){this.waitingForPlacement=true;this.needsMeasure=true;this.layer.style.visibility='hidden';return;}this.waitingForPlacement=false;
-this.home = {id:'home',label:'Bed & bowl',el:this,rectNode:this.shadowRoot.querySelector('.dock'),left:d.left+4,right:d.right-4,top:d.bottom,home:true,scale:this.worldScale||s,rectSnapshot:{left:d.left,top:d.top,width:d.width,height:d.height}};
+this.home = {id:'home',label:'Bed & bowl',el:this,rectNode:dock,left:d.left+4,right:d.right-4,top:d.bottom,home:true,scale:this.worldScale||s,rectSnapshot:{left:d.left,top:d.top,width:d.width,height:d.height}};
 this.size = 24*s;
 const rootRect = this.root?.getBoundingClientRect();
 this.worldRect = rootRect || d;
@@ -3489,7 +3487,7 @@ if(def.candidate&&!this.config.use_surface_candidates){this.surfaceCandidates.pu
 this.surfaces.push(measured);audit.accepted.push({id:measured.id,source:surface.source});
 }
 }
-window.pixelCatMouthV1?.surfaces?.(this);
+window.pixelCatFlapV1?.surfaces(this);window.pixelCatMouthV1?.surfaces?.(this);
 for(const surface of this.surfaces) {surface.narrow=surface.right-surface.left<this.size;surface.min=Math.ceil((surface.left-(surface.narrow?6*s:0))/s)*s;surface.max=Math.floor((surface.right-(surface.narrow?18*s:this.size))/s)*s;if(surface.narrow)surface.poses=['perch','lookdown'];const previous=oldById.get(surface.id);surface.roamFractions=previous?.roamFractions||[.1+Math.random()*.8,.1+Math.random()*.8,.1+Math.random()*.8];surface.roamPoints=surface.home||surface.narrow||surface.max-surface.min<12*s?[]:surface.roamFractions.map((u,i)=>({id:'roam-'+i,x:cellSnap(surface.min+(surface.max-surface.min)*u,s),weight:1,label:'Wander '+(i+1)}));surface.propPoints=previous?.propPoints||[];surface.inspectionPoints=inspectionPointsFor(surface,surface.inspectionTargets||[],s);if(surface.bed){surface.narrow=false;surface.min=surface.max=cellSnap((surface.left+surface.right-this.size)/2,s);surface.poses=['alertLying','sit','sithead','loaf','sleep','clean','scratch','yawn'];}surface.points=restingPoints(surface);}
 window.pixelCatHomeLifeV1?.fitRoofs(this,CAT_ART);this.surfaces=this.surfaces.filter(s=>s.max>=s.min);if(!this.surfaces.includes(this.bedSurface))this.bedSurface=null;this.surfaceCounts={eligible:this.surfaces.length,candidates:this.surfaceCandidates.length,rejected:this.rejected.length};window.pixelCatVerticalScratchV1?.reconcile(this);
 if(this.config.show_home===false){this.home=null;this.waitingForSurface=true;window.pixelCatHiddenHomeV1?.select(this);}
@@ -3637,9 +3635,9 @@ window.pixelCatClimbV1?.sync(this);
 if(!this.active) return;
 this.raf=requestAnimationFrame(time=>this.tick(time));
 if(!CAT_ART.walk) {this.status('Loading artwork');return;}
-if(window.pixelCatReducedMotionV1?.tick(this,t,CAT_ART))return;
+if(window.pixelCatReducedMotionV1?.tick(this,t,CAT_ART)){if(this.flapGuest)this.remove();return;}
 if(window.pixelCatLayoutV1?.gate(this,t)||window.pixelCatHomeLifeV1?.auditFlight(this,t))return;window.pixelCatEffectsV1?.tick(this,t);
-window.pixelCatScrollOverlayV1?.sync(this,t);window.pixelCatDragV1?.install(this,CAT_ART);window.pixelCatPrimaryV1?.tick(this,t);
+window.pixelCatScrollOverlayV1?.sync(this,t);window.pixelCatDragV1?.install(this,CAT_ART);if(!this.flapGuest)window.pixelCatPrimaryV1?.tick(this,t);
 this.sequence ||= 0;
 if(!this.debugOrganized&&window.pixelCatDebugV1)this.debugOrganized=window.pixelCatDebugV1(this,()=>CAT_OWNERS);
 if(this.gallopReviewAt!==undefined){const canvas=this.shadowRoot.querySelector('.gallop-preview'),clip=CAT_ART.gallopPreview;if(canvas&&clip){if(t-this.gallopReviewAt>8000){canvas.hidden=true;this.gallopReviewAt=undefined;}else {const holds=clip.frames.map(()=>1000/gallopRate(clip,this.config)),total=holds.reduce((a,b)=>a+b,0),frame=sequenceFrame(((t-this.gallopReviewAt)%total)/total,holds).frame,c=canvas.getContext('2d');c.clearRect(0,0,96,96);c.fillStyle=this.config.color||'#222';clip.frames[frame].forEach((r,y)=>[...r].forEach((v,x)=>{if(v!=='.')c.fillRect(x*4,y*4,4,4);}));}}}
@@ -3658,6 +3656,7 @@ const moved=window.pixelCatLayoutV1?.changed(this);
 this.checkAt=t+700;if(wasSuspended&&!this.suspended){this.needsMeasure=true;return;} if(moved) {this.invalidate();return;}
 }
 if(this.suspended||this.stranded) {this.propScene?.tick(t,this);this.layer.style.visibility='hidden';this.freezeClocks(gap);this.status(this.stranded?this.noPathMessage:'Paused for dashboard overlay');return;}
+if(window.pixelCatFlapV1?.tick(this,t))return;
 this.layer.style.visibility='visible';this.updateMoodState(gap>1000?0:gap);window.pixelCatPostRestV1?.step(this,gap);
 window.pixelCatSetupV1?.clearRestMask(this);
 if(window.pixelCatSetupV1?.arrival(this,t,CAT_ART,walkSample,walkAppearance,idleSample,frameContact,idleContact))return;
@@ -3665,7 +3664,7 @@ window.pixelCatCommandsV1?.tick(this,t);
 if(window.pixelCatBoxV1?.tick(this,t,gap))return;
 const focus=window.pixelCatBehaviourLabV1?.tick(this,t,CAT_ART);if(focus===2)return;
 window.pixelCatHouseholdV1?.spawn(this,t);
-if(!focus&&!window.pixelCatSettlingV1?.holding(this,t)){
+if(!focus&&!this.flapGuest?.crossing&&!window.pixelCatSettlingV1?.holding(this,t)){
 const decisionAt=this.config.debug_performance?performance.now():0;this.decisionLayer()?.step(gap>1000?0:gap,t);if(this.config.debug_performance)this.decisionCost=performance.now()-decisionAt;
 if(window.pixelCatClimbV1?.tick(this,t,CAT_ART))return;
 window.pixelCatMouthV1?.step?.(this,t,CAT_ART);window.pixelCatHomeLifeV1?.tick(this,t);
@@ -5920,191 +5919,159 @@ window.pixelCatSurfaceDebugV1={render({restingPoints,flightPoint,propSurfaceFor,
 
 (() => {
   const sessions = new WeakMap();
-  const coats = ['#b76936', '#6b7285', '#8d6655', '#48454f', '#e5c596', '#a87584'];
-  const traits = [
-    {name:'bold', stride:0.94, enter:1050, leave:1150, stay:8900, frame:110},
-    {name:'shy', stride:0.43, enter:1900, leave:1550, stay:7500, frame:210},
-    {name:'playful', stride:0.75, enter:1320, leave:1180, stay:9600, frame:90},
-  ];
-  const choose = items => items[Math.floor(Math.random() * items.length)];
-  const phaseProgress = (time, duration) => Math.min(1, time / duration);
+  let serial = 0;
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function paintFlap(canvas, asset) {
+  function paint(session) {
+    const phases = [...session.guests].map(cat => cat.flapGuest.phase);
+    const phase = phases.some(p => p === 'entering' || p === 'exiting') ? 'open'
+      : phases.includes('arriving') ? 'ajar' : 'closed';
+    if (session.row.dataset.catFlap === phase) return;
+    session.row.dataset.catFlap = phase;
+    const {canvas} = session;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    asset.pixels.forEach((row, y) => row.forEach((colour, x) => {
+    session.frames[phase].pixels.forEach((row, y) => row.forEach((colour, x) => {
       if (!colour) return;
       ctx.fillStyle = colour;
       ctx.fillRect(x, y, 1, 1);
     }));
   }
 
-  function paintGuest(canvas, session, rows, facing) {
-    const {guest} = session;
-    if (guest.rows === rows && guest.facing === facing) return;
-    guest.rows = rows;
-    guest.facing = facing;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 24, 24);
-    ctx.fillStyle = guest.coat;
-    const bottom = rows.findLastIndex(row => /[^.]/.test(row));
-    rows.forEach((row, y) => {
-      for (let x=0; x<row.length; x++) {
-        if (row[x] !== '.') ctx.fillRect(facing < 0 ? 23-x : x, y+23-bottom, 1, 1);
-      }
+  function invite(host, session) {
+    if (reducedMotion() || !host.active) return;
+    const cat = document.createElement('pixel-cat-home');
+    const trait = () => Math.random();
+    cat.flapGuest = {host, serial: ++serial, phase: 'arriving'};
+    cat.setAttribute('data-flap-guest', '');
+    cat.setConfig({
+      type: 'custom:pixel-cat-home',
+      color: window.pixelCatPolishV1.colour(),
+      temperament: {boldness: trait(), curiosity: trait(), sociability: trait(), patience: trait()},
+      cell_size: host.worldScale,
+      show_home: true, show_controls: false, include_bed: false, include_bowl: false,
+      show_scratching_post: false, home_mouse: false, debug_labels: false,
+      mood_behaviour: true, social_behaviour: true, interaction_behaviour: true,
     });
+    session.guests.add(cat);
+    session.row.append(cat);
+    paint(session);
+  }
+
+  function doorEdge(session) {
+    const rect = session.canvas.getBoundingClientRect();
+    return rect.left + rect.width / 2;
+  }
+
+  function threshold(cat, session) {
+    const outside = Math.ceil(doorEdge(session) / cat.scale) * cat.scale;
+    return {outside, inside: Math.max(cat.home.min, Math.min(cat.home.max, outside - cat.size))};
+  }
+
+  function cross(cat, session, entering, t) {
+    const {inside, outside} = threshold(cat, session);
+    cat.flapGuest.phase = entering ? 'entering' : 'exiting';
+    cat.flapGuest.crossing = true;
+    cat.idle = null;
+    cat.route = [];
+    cat.command = cat.goal = null;
+    cat.finishing = false;
+    if (entering) {
+      cat.x = outside;
+      cat.y = cat.home.top;
+      cat.facing = -1;
+    }
+    cat.urgency = 'relaxed';
+    cat.deadline = t + 2500;
+    cat.moveTo(entering ? inside : outside, cat.home.top, 0, 'walk', cat.home, t);
+    paint(session);
   }
 
   window.pixelCatFlapV1 = {
-    mount(cat, art) {
-      if (cat.config.cat_flap !== true || cat.config.show_home === false || sessions.has(cat)) return;
+    mount(host) {
+      if (host.config.cat_flap !== true || host.config.show_home === false || sessions.has(host)) return;
       const frames = window.pixelCatFlapArtV1;
-      const dock = cat.shadowRoot.querySelector('.dock');
+      const dock = host.shadowRoot.querySelector('.dock');
       if (!frames || !dock) return;
       const row = document.createElement('div');
-      const lane = document.createElement('div');
-      const flap = document.createElement('button');
-      const flapSprite = document.createElement('canvas');
-      const visitor = document.createElement('canvas');
-      const status = document.createElement('span');
-      const scale = Math.max(1, Math.min(2, cat.worldScale || cat.scale || 2));
-      const visitorSize = 24 * scale;
-      row.setAttribute('data-cat-flap', 'idle');
-      row.style.cssText = 'margin-top:6px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:7px';
-      lane.style.cssText = 'position:relative;overflow:hidden;border-bottom:1px solid #bbb;min-height:'+(visitorSize+2)+'px';
-      flap.type = 'button';
-      flap.setAttribute('aria-label', 'Knock on the cat flap');
-      flap.title = 'Knock on the cat flap';
-      flap.style.cssText = 'position:absolute;right:3px;bottom:0;min-width:44px;min-height:44px;padding:0;border:0;background:none;display:grid;place-items:end center;cursor:pointer';
-      flapSprite.width = frames.closed.width;
-      flapSprite.height = frames.closed.height;
-      flapSprite.style.cssText = 'image-rendering:pixelated;width:'+frames.closed.width*scale+'px;height:'+frames.closed.height*scale+'px';
-      visitor.width = visitor.height = 24;
-      visitor.setAttribute('aria-hidden', 'true');
-      visitor.style.cssText = 'position:absolute;bottom:0;left:0;pointer-events:none;image-rendering:pixelated;width:'+visitorSize+'px;height:'+visitorSize+'px';
-      visitor.hidden = true;
-      status.setAttribute('role','status');
-      status.style.cssText = 'font-size:11px;min-width:64px;max-width:84px;text-align:right;line-height:1.15;padding-bottom:3px';
-      flap.append(flapSprite);
-      lane.append(flap,visitor);
-      row.append(lane,status);
+      const button = document.createElement('button');
+      const canvas = document.createElement('canvas');
+      const scale = Math.max(1, Math.min(2, host.worldScale || host.scale || 2));
+      row.style.cssText = 'position:relative;margin-top:6px;border-bottom:1px solid #bbb;min-height:'+(24*scale+2)+'px';
+      button.type = 'button';
+      button.setAttribute('aria-label', 'Knock on the cat flap');
+      button.title = 'Knock on the cat flap';
+      button.style.cssText = 'position:absolute;right:3px;bottom:0;min-width:44px;min-height:44px;padding:0;border:0;background:none;display:grid;place-items:end center;cursor:pointer';
+      canvas.width = frames.closed.width;
+      canvas.height = frames.closed.height;
+      canvas.style.cssText = 'image-rendering:pixelated;width:'+canvas.width*scale+'px;height:'+canvas.height*scale+'px';
+      button.append(canvas);
+      row.append(button);
       dock.after(row);
-      paintFlap(flapSprite,frames.closed);
-      const session = {row, phase:'idle', time:0};
-      sessions.set(cat,session);
-      session.resetClock = () => {session.last=performance.now();};
-      document.addEventListener('visibilitychange',session.resetClock);
-
-      const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const current = () => cat.active && cat.isConnected && cat.href === location.pathname && !document.hidden;
-      const usable = t => current() && !cat.paused && (
-        !cat.suspended || reduced() && !cat.root?.editMode && !cat.root?.lovelace?.editMode &&
-        !window.pixelCatScrollV1?.hasBlockingDialog(t));
-      const frame = key => {
-        if (session.flapFrame === key) return;
-        session.flapFrame = key;
-        paintFlap(flapSprite,frames[key]);
-      };
-      const setPhase = (phase, message) => {
-        session.phase = phase;
-        row.setAttribute('data-cat-flap',phase);
-        session.time = 0;
-        status.textContent = message;
-      };
-      const scheduleWalkIn = () => {
-        if (cat.config.cat_flap_walk_ins !== true) return;
-        session.timer = setTimeout(() => {
-          const rect=lane.getBoundingClientRect();
-          if (usable(performance.now()) && rect.bottom>0 && rect.top<window.innerHeight) invite(false);
-          if (session.phase==='idle') scheduleWalkIn();
-        }, 90000+Math.random()*90000);
-      };
-      const start = t => {session.last=t;session.raf=requestAnimationFrame(tick);};
-      function invite(knocked) {
-        if (!current() || session.phase !== 'idle') return;
-        clearTimeout(session.timer);
-        session.wait = 700 + Math.random() * 1300;
-        setPhase('waiting',knocked?'Knock knock…':'A rustle outside…');
-        frame(reduced() ? 'closed' : 'ajar');
-        start(performance.now());
-      }
-      function draw() {
-        const {time,phase,guest}=session,{trait}=guest;
-        const width=lane.clientWidth;
-        const opening=Math.min(width,Math.max(0,flap.offsetLeft+flap.offsetWidth/2));
-        const edge=opening+visitorSize*.37;
-        const out=Math.max(-visitorSize*.18,opening-visitorSize*(.95+trait.stride));
-        const entering=phase==='entering', leaving=phase==='leaving';
-        let position=out, pose=art.sit, facing=-1;
-        if (entering || leaving) {
-          const pausedPeek=entering&&trait.name==='shy' ? 380 : 0;
-          const progress=phaseProgress(Math.max(0,time-pausedPeek),(entering?trait.enter:trait.leave)-pausedPeek);
-          position=leaving?out+(edge-out)*progress:edge+(out-edge)*progress;
-          facing=leaving?1:-1;
-          pose=art.walk[Math.floor(time/trait.frame)%art.walk.length];
-          frame(time<130?'ajar':'open');
-        } else {
-          frame('closed');
-          if (trait.name==='playful'&&time>850&&time<2500) {
-            position=out-visitorSize*.22*Math.sin(phaseProgress(time-850,1650)*Math.PI);
-            pose=art.walk[Math.floor(time/trait.frame)%art.walk.length];
-            facing=time<1660?-1:1;
-          } else if (trait.name==='bold'&&time<1150) pose=art.stand;
-        }
-        const calm=reduced();
-        visitor.hidden = width < 60 || (calm && (entering || leaving));
-        visitor.style.transform='translateX('+Math.round(calm?out:position)+'px)';
-        visitor.style.clipPath=entering||leaving?'inset(0 '+Math.max(0,position+visitorSize-opening)+'px 0 0)':'';
-        paintGuest(visitor,session,calm?art.sit:pose,facing);
-      }
-      function tick(t) {
-        const delta=Math.max(0,t-session.last);
-        session.last=t;
-        if (usable(t)) {
-          session.time+=delta;
-          if (session.phase==='waiting'&&session.time>=session.wait) {
-            const trait=choose(traits);
-            const available=coats.filter(coat=>coat!==cat.config.color?.toLowerCase());
-            const coat=choose(available);
-            session.guest={trait,coat};
-            visitor.setAttribute('data-flap-visitor',trait.name);
-            visitor.setAttribute('data-coat',coat);
-            setPhase('entering','A '+trait.name+' visitor');
-          }
-          const guest=session.guest;
-          if (guest) {
-            const {trait}=guest;
-            const calm=reduced();
-            if (session.phase==='entering'&&session.time>=(calm?0:trait.enter)) {
-              setPhase('visiting','A '+trait.name+' visitor');
-            } else if (session.phase==='visiting'&&session.time>=trait.stay) {
-              setPhase('leaving','Visitor heading home');
-            } else if (session.phase==='leaving'&&session.time>=(calm?0:trait.leave)) {
-              visitor.hidden=true;
-              visitor.removeAttribute('data-flap-visitor');
-              visitor.removeAttribute('data-coat');
-              delete session.guest;
-              frame('closed');
-              setPhase('idle','');
-              scheduleWalkIn();
-              return;
-            }
-            draw();
-          }
-        }
-        session.raf=requestAnimationFrame(tick);
-      }
-      flap.addEventListener('click',event=>{event.stopPropagation();invite(true);});
-      scheduleWalkIn();
+      const session = {row, button, canvas, frames, guests: new Set()};
+      sessions.set(host, session);
+      button.onclick = () => invite(host, session);
+      paint(session);
     },
+
     unmount(cat) {
-      const session=sessions.get(cat);
+      if (cat.flapGuest) {
+        const session = sessions.get(cat.flapGuest.host);
+        if (session?.guests.delete(cat)) paint(session);
+        return;
+      }
+      const session = sessions.get(cat);
       if (!session) return;
-      clearTimeout(session.timer);
-      cancelAnimationFrame(session.raf);
-      document.removeEventListener('visibilitychange',session.resetClock);
-      session.row.remove();
       sessions.delete(cat);
+      session.button.onclick = null;
+      for (const guest of session.guests) guest.remove();
+      session.guests.clear();
+      session.row.remove();
+    },
+
+    dock(cat) {
+      return cat.flapGuest && sessions.get(cat.flapGuest.host)?.row;
+    },
+
+    surfaces(cat) {
+      const host = cat.flapGuest?.host;
+      if (!host?.home || host.config.shared_home_surfaces === false ||
+          cat.surfaces.some(surface => surface.toyHomeOwner === host)) return;
+      const {left, right, top, el, rectNode, rectSnapshot} = host.home;
+      const floor = {left, right, top, el, rectNode, rectSnapshot};
+      cat.surfaces.push({...floor, id:'flap-host:'+host.ownerKey, internal:true, label:'Host dock'});
+    },
+
+    tick(cat, t) {
+      const guest = cat.flapGuest;
+      if (!guest) return;
+      const session = sessions.get(guest.host);
+      if (!session) { cat.remove(); return true; }
+      if (guest.phase === 'arriving') cross(cat, session, true, t);
+      if (guest.phase === 'entering' && !cat.motion) {
+        guest.phase = 'visiting';
+        guest.crossing = false;
+        guest.expires = t + 300000 + Math.random() * 300000;
+        cat.layer.style.clipPath = '';
+        paint(session);
+      }
+      if (guest.phase === 'visiting' && t >= guest.expires && !cat.motion && !cat.userHeld && !cat.climb && !cat.mouthAction) {
+        guest.phase = 'returning';
+        guest.retryAt = 0;
+      }
+      if (guest.phase === 'returning' && !cat.motion && !cat.userHeld && !cat.climb) {
+        const {inside} = threshold(cat, session);
+        if (cat.support?.home && Math.abs(cat.x - inside) <= 2 * cat.scale) cross(cat, session, false, t);
+        else if (!cat.route.length && t >= guest.retryAt) {
+          cat.requestVisit('home::click', 'prompted', {id:'click', x:inside});
+          guest.retryAt = t + 5000;
+        }
+      }
+      if (guest.phase === 'exiting' && !cat.motion) { cat.remove(); return true; }
+      if (guest.phase === 'entering' || guest.phase === 'exiting') {
+        cat.layer.style.clipPath = 'inset(0 '+Math.max(0, window.innerWidth - doorEdge(session))+'px 0 0)';
+      }
+      return false;
     },
   };
 })();
@@ -6461,7 +6428,7 @@ window.pixelCatDashboardChaseV1={
 
 })();
 
-window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"eeec8c042d5adc271cb195b7fddae19495a47090771c5bedaf87306069393278"});
+window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"081f3378351a4d28bf9ab4c5df87c08ec6f2102f6cefd44f4c141e71d2a2b031"});
 const card=window.customCards?.find(c=>c.type==='pixel-cat-home');if(card){card.name='Pixel Cat Card';card.documentationURL='https://github.com/Future-Surfer/Pixel-Cat-Card#readme';}
 console.info('Pixel Cat Card',"1.2.1");
 })();
