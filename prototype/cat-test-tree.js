@@ -63,7 +63,7 @@ window.pixelCatTreeV1={
   const available=dock.clientWidth/(52+testTree.width),scale=a.worldScale||a.scale;
   const s=Math.min(scale,available);
   const fits=useTree&&window.pixelCatHomePostsV1.visible(a)&&s>=1;
-  if(!fits){if(a.catTree){a.catTree.node.remove();delete a.catTree;}if(dock.style?.getPropertyValue('--test-tree-height'))dock.style.removeProperty('--test-tree-height');return;}
+  if(!fits){if(a.catTree){a.catTree.node.remove();delete a.catTree;}if(dock.style?.getPropertyValue('--test-tree-height')){dock.style.removeProperty('--test-tree-height');dock.style.removeProperty('--test-tree-width');}return;}
   if(a.catTree?.node.parentNode===dock&&a.catTree.scale===s)return;
   a.catTree?.node.remove();
   const model=String(a.config.tree_levels)==='1'?{...testTree,height:36,platforms:testTree.platforms.slice(0,1).map(p=>({...p,top:p.top-34})),ropes:testTree.ropes.slice(0,1).map(r=>({...r,top:r.top-34,bottom:r.bottom-34})),pivot:{...testTree.pivot,y:testTree.pivot.y-34}}:testTree;
@@ -95,7 +95,7 @@ window.pixelCatTreeV1={
   const ball=document.createElement('button');ball.type='button';ball.dataset.catTreeBall='';ball.setAttribute('aria-label','Sway the hanging ball');
   ball.style.cssText='position:absolute;pointer-events:auto;touch-action:manipulation;margin:0;padding:0;border:0;background:transparent;left:'+(model.pivot.x-12)*s+'px;top:'+(model.pivot.y+model.length-8)*s+'px;width:'+24*s+'px;height:'+24*s+'px';
   ball.onclick=event=>{event.stopPropagation();this.tap(a);};
-  node.append(canvas,...ropeHosts,toy,ball);dock.append(node);dock.style.setProperty('--test-tree-height',(model.height+24)*s+'px');
+  node.append(canvas,...ropeHosts,toy,ball);dock.append(node);dock.style.setProperty('--test-tree-height',(model.height+24)*s+'px');dock.style.setProperty('--test-tree-width',model.width*s+'px');
   a.catTree={node,canvas,toy,ropeHosts,scale:s,model,pass:new WeakMap(),clock:0,impulses:[]};
  },
  geometry(a,h=a.home){

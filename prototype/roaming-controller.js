@@ -574,7 +574,7 @@ class PixelCatHome extends HTMLElement {
     window.pixelCatTreeV1?.mount(this);
     const dock=window.pixelCatFlapV1?.dock(this)||this.shadowRoot.querySelector('.dock'),d=dock.getBoundingClientRect(),s=this.scale;
     if(!this.support&&this.config.show_home!==false&&(!(d.width>0)||!(d.height>0))){this.waitingForPlacement=true;this.needsMeasure=true;this.layer.style.visibility='hidden';return;}this.waitingForPlacement=false;
-    this.home = {id:'home',label:'Bed & bowl',el:this,rectNode:dock,left:d.left+4,right:d.right-4,top:d.bottom,home:true,scale:this.worldScale||s,rectSnapshot:{left:d.left,top:d.top,width:d.width,height:d.height}};
+    this.home = {id:'home',label:'Bed & bowl',el:this.flapGuest?.host||this,rectNode:dock,left:d.left+4,right:d.right-4,top:d.bottom,home:true,scale:this.worldScale||s,rectSnapshot:{left:d.left,top:d.top,width:d.width,height:d.height}};
     this.size = 24*s;
     const rootRect = this.root?.getBoundingClientRect();
     this.worldRect = rootRect || d;
@@ -782,6 +782,7 @@ class PixelCatHome extends HTMLElement {
     if(this.waitingForSurface){this.layer.style.visibility='hidden';this.freezeClocks(gap);this.status(this.noPathMessage);return;}
     if(!this.homeArtReady)this.renderHomeProp();
     window.pixelCatBoxV1?.arrive(this,t);
+    if(!this.flapGuest)window.pixelCatFlapV1?.visit(this,t,gap);
     if(this.paused) {this.layer.style.visibility='visible';if(!this.signature)this.draw(CAT_ART.stand);this.propScene?.tick(t,this);this.freezeClocks(gap);if(this.motion?.departure?.facings&&window.pixelCatPolishV1.departure(this,t,frameContact,idleContact)){this.status('Paused');return;}if(this.motion){const m=this.motion;if(m.kind==='jump'||m.kind==='startle'){const p=this.jumpSample(m,Math.min(1,(t-m.start)/m.duration));this.draw(p.rows);this.svg.style.transform=`translate(${p.x}px,${p.top}px)`;}else{const p=walkSample(m,t-m.start,this.scale,CAT_ART.walk);this.x=p.x;this.y=window.pixelCatSetupV1?.walkHeight?.(this,m,p)??m.fromY;this.draw(walkAppearance(CAT_ART,m,p,this.config).rows);if(m.gallopTimeline)this.svg.style.transform=`translate(${p.x}px,${m.fromY-24*this.scale}px)`;}}else if(this.idle?.placement)this.svg.style.transform=`translate(${this.idle.placement.x}px,${this.idle.placement.top}px)`;this.renderMoodDebug(t);this.status('Paused');return;}
     if(t>this.checkAt) {
       const wasSuspended=this.suspended;this.suspended=this.blocked(t);
@@ -790,7 +791,7 @@ class PixelCatHome extends HTMLElement {
       this.checkAt=t+700;if(wasSuspended&&!this.suspended){this.needsMeasure=true;return;} if(moved) {this.invalidate();return;}
     }
     if(this.suspended||this.stranded) {this.propScene?.tick(t,this);this.layer.style.visibility='hidden';this.freezeClocks(gap);this.status(this.stranded?this.noPathMessage:'Paused for dashboard overlay');return;}
-    if(window.pixelCatFlapV1?.tick(this,t))return;
+    if(window.pixelCatFlapV1?.tick(this,t,CAT_ART))return;
     this.layer.style.visibility='visible';this.updateMoodState(gap>1000?0:gap);window.pixelCatPostRestV1?.step(this,gap);
     window.pixelCatSetupV1?.clearRestMask(this);
     if(window.pixelCatSetupV1?.arrival(this,t,CAT_ART,walkSample,walkAppearance,idleSample,frameContact,idleContact))return;

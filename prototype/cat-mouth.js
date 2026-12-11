@@ -64,7 +64,11 @@ Object.assign(window.pixelCatMouthV1||={}, {
   if(q.foodOffer&&q.clock>q.foodOffer.until)q.foodOffer=null;
   if(q.foodOffer&&this.free(a)){const offer=q.foodOffer;q.foodOffer=null;const target=this.bowlTarget(a,offer.owner);if(target&&this.appetite(a,t)>0&&this.begin(a,'food',target,t,art))return;}
   if(!this.free(a)||q.clock<q.next)return;q.next=q.clock+4000+this.random(a)*6000;
-  if(a.carriedToy){if(q.clock>=q.dropAt&&!a.support?.home&&!a.support?.narrow)this.begin(a,'drop',{s:a.support,x:a.x+12*a.scale,y:a.y},t,art);return;}
+  if(a.carriedToy){
+   const floor=a.flapGuest&&a.support?.home?a.surfaces.find(s=>s.toyHomeOwner===a.flapGuest.host):a.support;
+   if(q.clock>=q.dropAt&&floor&&!floor.home&&!floor.narrow)this.begin(a,'drop',{s:floor,x:a.x+12*a.scale,y:a.y},t,art);
+   return;
+  }
   if(this.reclaim(a,t,art))return;this.follow(a,t);
   if(a.config.bowl_eating!==false&&this.appetite(a,t)>.3&&this.random(a)<.12){const target=this.bowlTarget(a,a);if(target&&this.begin(a,'food',target,t,art))return;}
   const canCarry=a.config.toy_carrying!==false;

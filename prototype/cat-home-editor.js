@@ -31,7 +31,7 @@ const catEditorGroups=[
   ['show_scratching_post','Include a scratching post','checkbox',true,'Give your cat somewhere to scratch.'],
   ['post_type','Post type','select','post','A tree gives your cat extra places to climb.'],
   ['tree_levels','Tree levels','select','2','Choose the height of the climbing tree.'],
-  ['cat_flap','Cat flap','checkbox',false,'Knock on the flap to invite guest cats.'],
+  ['cat_flap','Cat flap','checkbox',false,'Tap the flap to invite a visiting cat.'],
   ['show_spawn_toy','Show Add toy on the card','checkbox',false,'Add a button to put out a temporary toy.'],
   ['spawn_toy_style','Add toy button style','select','text','Choose how the button looks on this card.'],
   ['spawn_toy_kind','Toy','select','mixed','Choose which toy appears on a button press.'],

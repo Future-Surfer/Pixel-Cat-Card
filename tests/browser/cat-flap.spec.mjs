@@ -1,6 +1,6 @@
 import {test, expect} from '@playwright/test';
 
-const knock = home => home.getByRole('button', {name: 'Knock on the cat flap'});
+const knock = home => home.getByRole('button', {name: 'Invite a guest through the cat flap'});
 const guests = home => home.locator('[data-flap-guest]');
 
 test('the hallway admits independent guests and keeps resident controls on the resident', async ({page}) => {
@@ -15,7 +15,14 @@ test('the hallway admits independent guests and keeps resident controls on the r
   await expect(juno).toHaveAttribute('data-cat-id', 'flap-lab-juno');
   await page.clock.runFor(250);
   await miso.getByRole('button', {name: 'Add toy'}).click();
-  await knock(miso).evaluate(button => { button.click(); button.click(); button.click(); });
+  await knock(miso).evaluate(button => {
+    const random = Math.random;
+    Math.random = () => .5;
+    button.click();
+    button.click();
+    button.click();
+    setTimeout(() => { Math.random = random; }, 750);
+  });
   await knock(juno).click();
   await expect(guests(miso)).toHaveCount(3);
   await expect(guests(juno)).toHaveCount(1);
@@ -58,10 +65,14 @@ test('the hallway admits independent guests and keeps resident controls on the r
       if (!surface) throw new Error('Missing departure support ' + id);
       guest.social.finish('lab setup');
       guest.cancelPlay();
+      window.pixelCatMouthV1.cancel(guest);
+      guest.previewPose = null;
       guest.motion = guest.idle = guest.command = guest.goal = null;
       guest.route = [];
       guest.support = surface;
-      guest.x = surface.max;
+      const door = guest.flapGuest.host.shadowRoot.querySelector('[data-cat-flap] button span').getBoundingClientRect();
+      const threshold = Math.ceil((door.left + door.width / 2) / guest.scale) * guest.scale - guest.size;
+      guest.x = id === 'home' ? Math.max(surface.min, Math.min(surface.max, threshold)) : surface.max;
       guest.y = surface.top;
       guest.flapGuest.expires = performance.now();
     }, surfaceId);
@@ -121,7 +132,12 @@ test('an invited guest can bat the same ball placed by the resident', async ({pa
   await page.clock.install();
   await page.goto('/prototype/cat-flap-lab.html');
   const miso = page.locator('#miso');
-  await knock(miso).click();
+  await knock(miso).evaluate(button => {
+    const random = Math.random;
+    Math.random = () => .5;
+    button.click();
+    setTimeout(() => { Math.random = random; }, 750);
+  });
   await page.clock.runFor(3000);
   await miso.getByRole('button', {name:'Add toy'}).click();
   await page.clock.runFor(2100);
@@ -148,4 +164,148 @@ test('an invited guest can bat the same ball placed by the resident', async ({pa
   await expect(guest).toHaveAttribute('data-toy-target', id, {timeout:2500});
   await page.clock.runFor(22000);
   await expect(guest).toHaveAttribute('data-last-ball-bat', id, {timeout:2500});
+});
+
+test('the flap shares the primary floor and follows the card theme', async ({page}) => {
+  await page.clock.install();
+  await page.goto('/prototype/cat-flap-lab.html');
+  const home = page.locator('#miso');
+  await home.evaluate(cat => cat.setConfig({...cat.config, post_type:'tree', show_controls:false, show_scratching_post:true}));
+  await page.clock.runFor(1000);
+  await expect(home.getByRole('button', {name:'Sway the hanging ball'})).toBeVisible();
+  const button = knock(home);
+  const layout = await button.evaluate(node => {
+    const host = node.getRootNode().host;
+    host.style.setProperty('--primary-text-color', '#252525');
+    const dock = host.shadowRoot.querySelector('.dock'), outline = node.firstElementChild;
+    const light = getComputedStyle(outline).backgroundColor;
+    host.style.setProperty('--primary-text-color', '#e4e4e4');
+    const dark = getComputedStyle(outline).backgroundColor;
+    const rect = node.getBoundingClientRect();
+    const tree = dock.querySelector('[aria-label="Cat tree with hanging ball"]');
+    return {treeClear:rect.right < tree.getBoundingClientRect().left, light, dark, width:rect.width, height:rect.height,
+      inDock:node.closest('.dock') === dock, sameBaseline:Math.abs(rect.bottom - dock.getBoundingClientRect().bottom) <= 1,
+      hasMask:getComputedStyle(outline).maskImage.startsWith('url(')};
+  });
+  expect(layout).toMatchObject({light:'rgb(37, 37, 37)', dark:'rgb(228, 228, 228)',
+    inDock:true, sameBaseline:true, hasMask:true, treeClear:true});
+  expect(layout.width).toBeGreaterThanOrEqual(44);
+  expect(layout.height).toBeGreaterThanOrEqual(44);
+  await home.getByRole('button', {name:'Sway the hanging ball'}).click();
+  await button.click();
+  const guest = guests(home).first();
+  await guest.evaluate(cat => { cat.layer.style.right = '100px'; });
+  await expect.poll(() => guest.evaluate(cat => cat.flapGuest.phase)).toBe('entering');
+  await page.clock.runFor(120);
+  const clip = await guest.evaluate(cat => {
+    const outline = cat.flapGuest.host.shadowRoot.querySelector('[data-cat-flap] button span');
+    const door = outline.getBoundingClientRect(), right = cat.layer.getBoundingClientRect().right;
+    const inset = Number.parseFloat(cat.layer.style.clipPath.split(' ')[1]);
+    return {inset, expected:right - (door.left + door.width / 2), narrower:right < window.innerWidth};
+  });
+  expect(clip.narrower).toBe(true);
+  expect(clip.inset).toBeCloseTo(clip.expected, 2);
+  await guest.evaluate(cat => { cat.layer.style.right = '0'; });
+  await page.clock.runFor(3000);
+  expect(await guest.evaluate(cat => {
+    const host = cat.flapGuest.host;
+    return cat.home.rectNode === host.home.rectNode && cat.home.top === host.home.top &&
+      cat.home.el === host.home.el && cat.support?.top === host.home.top;
+  })).toBe(true);
+  await expect.poll(() => guest.evaluate(cat => cat.flapGuest.phase)).toBe('visiting');
+  await guest.evaluate(cat => { cat.paused = true; });
+  const pickup = await guest.evaluate(cat => {
+    const floor = cat.home;
+    const landingXs = [.42,.58,.28,.68].map(fraction => floor.left + (floor.right - floor.left) * fraction);
+    const boxes = [...cat.svg.querySelectorAll('rect')].map(rect => rect.getBoundingClientRect());
+    const pixel = boxes.find(rect => rect.width && rect.height &&
+      document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest('svg') === cat.svg);
+    if (!pixel) throw new Error('Guest has no visible pickup pixel');
+    const [, gripY] = window.pixelCatDragV1.grip(cat.dragBinding.art.lifted, cat.facing);
+    return {fromX:pixel.x + pixel.width / 2, fromY:pixel.y + pixel.height / 2,
+      landingXs, y:floor.top - (24 - gripY) * cat.scale - 8};
+  });
+  await page.mouse.move(pickup.fromX, pickup.fromY);
+  await page.mouse.down();
+  await expect(guest).toHaveAttribute('data-drag-state', 'held');
+  let aimedAtFloor = false;
+  for (const x of pickup.landingXs) {
+    await page.mouse.move(x, pickup.y, {steps:5});
+    await page.clock.runFor(70);
+    aimedAtFloor = await guest.evaluate(cat => {
+      const floor = cat.flapGuest.host.home;
+      const target = cat.dragState?.target?.surface;
+      return target?.rectNode === floor.rectNode && target.top === floor.top;
+    });
+    if (aimedAtFloor) break;
+  }
+  expect(aimedAtFloor).toBe(true);
+  await page.mouse.up();
+  await page.clock.runFor(2200);
+  await expect(guest).toHaveAttribute('data-drag-state', 'released');
+  expect(await guest.evaluate(cat => cat.support?.rectNode === cat.flapGuest.host.home.rectNode &&
+    cat.support.top === cat.flapGuest.host.home.top)).toBe(true);
+
+});
+
+test('an arriving guest carries and leaves a normal temporary mouse', async ({page}) => {
+  await page.clock.install();
+  await page.goto('/prototype/cat-flap-lab.html');
+  const home = page.locator('#miso');
+  await page.clock.runFor(250);
+  await knock(home).evaluate(button => {
+    const random = Math.random;
+    Math.random = () => .05;
+    button.click();
+    setTimeout(() => { Math.random = random; }, 750);
+  });
+  await page.clock.runFor(3000);
+  const guest = guests(home).first();
+  const id = await guest.evaluate(cat => cat.carriedToy);
+  expect(id).toMatch(/^prop-/);
+  await guest.evaluate(cat => {
+    // Advance the ordinary drop decision from a clear, known support.
+    cat.cancelPlay();
+    cat.social.finish('lab setup');
+    cat.motion = cat.command = cat.goal = cat.idle = null;
+    cat.route = [];
+    cat.support = cat.home;
+    cat.x = cat.home.max - 4 * cat.scale;
+    cat.y = cat.home.top;
+    cat.mouthState.dropAt = cat.mouthState.next = 0;
+  });
+  await page.clock.runFor(7000);
+  await expect(guest).not.toHaveAttribute('data-carried-toy', id);
+  await guest.evaluate(cat => {
+    cat.remove();
+  });
+  expect(await home.evaluate((cat, id) => {
+    const toy = cat.propScene.props.find(prop => prop.id === id);
+    return toy?.asset.id === 'toy_mouse' && toy.householdUntil > performance.now() &&
+      !toy.carrier && toy.surfaceEl === cat.home.el;
+  }, id)).toBe(true);
+});
+
+test('unprompted visits count visible time and wait while a guest is present', async ({page}) => {
+  await page.clock.install();
+  await page.goto('/prototype/cat-flap-lab.html');
+  await page.clock.runFor(800);
+  const result = await page.locator('#miso').evaluate(host => {
+    let t = performance.now();
+    const advance = seconds => {
+      for (let n = 0; n < seconds; n++) {
+        t += 1000;
+        window.pixelCatFlapV1.visit(host, t, 16);
+      }
+      return host.shadowRoot.querySelectorAll('[data-flap-guest]').length;
+    };
+    host.style.transform = 'translateY(-2000px)';
+    const hidden = advance(1801);
+    host.style.transform = '';
+    const early = advance(898);
+    const later = advance(902);
+    const busy = advance(1801);
+    return {hidden, early, later, busy};
+  });
+  expect(result).toEqual({hidden:0, early:0, later:1, busy:1});
 });

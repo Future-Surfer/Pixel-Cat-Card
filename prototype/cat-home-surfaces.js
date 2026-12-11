@@ -7,7 +7,7 @@ Object.assign(window.pixelCatSetupV1,{
   const owners=new Set([a,...window.pixelCatMouthV1?.homes||[]]);
   for(const owner of owners){if(owner!==a&&(!owner.active||owner.root!==a.root)||owner.config.show_home===false||!owner.home)continue;
    const own=owner===a,s=(owner.worldScale||owner.scale),h=owner.home,bed=this.bed(owner,window.pixelCatRoamingExtrasV1||{});
-   if(!bed){if(own&&(owner.config.spawn_toy_button||window.pixelCatHouseholdV1?.hasButton(owner.config)))window.pixelCatHomeLifeV1?.toyFloor?.(a,owner,h);continue;}
+   if(!bed){if((own||owner===a.flapGuest?.host)&&(owner.config.cat_flap===true||owner.config.spawn_toy_button||window.pixelCatHouseholdV1?.hasButton(owner.config)))window.pixelCatHomeLifeV1?.toyFloor?.(a,owner,h);continue;}
    let floor=h;if(!own){const el=owner.shadowRoot?.querySelector?.('.dock');if(!el?.isConnected)continue;floor={...h,id:'bed-floor-'+owner.ownerKey,el,home:false,internal:true,bedOwner:owner,label:(owner.config.name||'Cat')+' · bed floor',source:'known home bed'};a.surfaces.push(floor);}
    if(owner.config.bed_style!=='simple'){window.pixelCatHomeLifeV1?.surfaces(a,owner,floor);continue;}
    const left=h.left-4+22*s,surface={...floor,id:own?'home:bed':'guest-bed-'+owner.ownerKey,bed:true,bedOwner:owner,label:(own?'Simple bed':owner.config.name||'Cat')+' · lining',left,right:left+bed.width*s,top:h.top-3*s,source:'authored bed lining'};

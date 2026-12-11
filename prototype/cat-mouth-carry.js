@@ -24,7 +24,7 @@ Object.assign(window.pixelCatMouthV1||={}, {
   const s=this.surface(a,p);if(!s||(!contact&&!this.toyContact(a,p,s)))return false;
   a.carryArt=art;p.carrier=a.ownerKey;p.ballMotion=null;p.bodyContacts=new Set();p.carryFacing=null;p.claimedBy=a.ownerKey;a.carriedToy=p.id;
   const q=this.state(a,t);q.possessiveToy=p.id;q.possessiveUntil=q.clock+45000+this.random(a)*30000;q.dropAt=q.clock+15000+this.random(a)*30000;q.next=q.dropAt+15000;
-  window.pixelCatDepthV1?.removeProp(p);const visual=p.visual??p.node;visual.style.zIndex='1';a.layer?.append(visual);p.node.dataset.carriedBy=a.ownerKey;a.setAttribute?.('data-carried-toy',p.id);a.social?.log?.('picked up toy',{toy:p.id,via:contact?'successful pounce':'mouth contact'});return true;
+  window.pixelCatDepthV1?.removeProp(p);const visual=p.visual??p.node;visual.style.zIndex='1';a.layer?.append(visual);p.node.dataset.carriedBy=a.ownerKey;a.setAttribute?.('data-carried-toy',p.id);a.social?.log?.('picked up toy',{toy:p.id,via:contact==='arrival'?'arrived carrying':contact?'successful pounce':'mouth contact'});return true;
  },
  paintCarry(a,p){
   if(!a.mouthPoint)return;const transform=/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(a.svg?.style?.transform||'');if(transform&&a.mouthTransform){const xy=[Number(transform[1]),Number(transform[2])];a.mouthPoint.x+=xy[0]-a.mouthTransform[0];a.mouthPoint.y+=xy[1]-a.mouthTransform[1];a.mouthTransform=xy;}const m=a.mouthPoint,w=p.asset.width*p.scale,h=p.asset.height*p.scale;

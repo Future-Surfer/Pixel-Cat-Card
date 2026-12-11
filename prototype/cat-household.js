@@ -7,22 +7,41 @@ window.pixelCatHouseholdV1 = {
   putOutToy(cat, t) {
     if (!cat.active || !cat.support || cat.paused || cat.suspended || cat.userHeld || cat.blocked(t)) return;
     const scene = cat.ensurePropScene();
-    const toys = scene.props.filter(p => p.householdUntil !== undefined);
-    const oldestIdle = toys.length >= householdToyLimit &&
-      toys.find(p => !p.claimedBy && !p.carrier && !p.held && !p.flight && !p.ballMotion);
-    if (toys.length >= householdToyLimit && !oldestIdle) return;
     const requested = cat.config.spawn_toy_kind;
     const mixed = !householdToyKinds.includes(requested);
     if (mixed && !scene.toySelection?.length) scene.toySelection = [...householdToyKinds];
     const index = mixed ? Math.floor(Math.random() * scene.toySelection.length) : -1;
-    const toy = scene.spawn(cat, mixed ? scene.toySelection[index] : requested, null, true);
+    const toy = this.spawnTemporary(cat, cat, mixed ? scene.toySelection[index] : requested, t);
     if (!toy) return;
     if (mixed) scene.toySelection.splice(index, 1);
-    const lifetime = Math.max(1, Math.min(30, Number(cat.config.spawn_toy_minutes) || 5));
-    toy.householdUntil = t + lifetime * 60000;
     toy.reflexUntil = scene.toyReflexUntil = scene.time + 4200;
+    return toy;
+  },
+  spawnTemporary(cat, owner, kind, t, placement) {
+    const scene = cat.ensurePropScene();
+    const toys = scene.props.filter(p => p.householdUntil !== undefined);
+    const oldestIdle = toys.length >= householdToyLimit && !placement &&
+      toys.find(p => !p.claimedBy && !p.carrier && !p.held && !p.flight && !p.ballMotion);
+    if (toys.length >= householdToyLimit && !oldestIdle) return;
+    const toy = scene.spawn(cat, kind, placement, true);
+    if (!toy) return;
+    const lifetime = Math.max(1, Math.min(30, Number(owner.config.spawn_toy_minutes) || 5));
+    toy.householdUntil = t + lifetime * 60000;
     if (oldestIdle) scene.remove(oldestIdle);
     return toy;
+  },
+  bringMouse(cat, surface, x, t, art) {
+    const toy = this.spawnTemporary(cat, surface.toyHomeOwner, 'toy_mouse', t,
+      {surface, x:x + cat.size / 2, carried:true});
+    if (!toy) return;
+    toy.claimedBy = cat.ownerKey;
+    if (!window.pixelCatMouthV1?.attach(cat, toy, t, art, 'arrival')) {
+      cat.propScene.remove(toy);
+      return;
+    }
+    // The temporary toy belongs to the shared scene after the visitor leaves.
+    toy.homeOwner = null;
+    toy.geometryOwner = surface.toyHomeOwner;
   },
   update(cat, states) {
     const entity = cat.config.attention_entity ?? cat.config.attention_sensor;
