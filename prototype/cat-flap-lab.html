@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cat flap lab</title>
+<style>
+body { margin: 0; background: #f2f2ee; color: #282623; font: 16px system-ui, sans-serif; }
+main { max-width: 64rem; margin: auto; padding: 1.25rem; }
+#homes { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); }
+</style>
+<main data-cat-world>
+  <h1>Cat flap lab</h1>
+  <p>Knock on either flap, then watch who comes in. Miso’s flap also allows occasional walk-ins. Pip’s card shows the default setup.</p>
+  <section id="homes" aria-label="Cat homes"></section>
+</main>
+<script type="module">
+import '/dist/pixel-cat-card.js';
+const homes=document.querySelector('#homes');
+for (const [id,name,color,options] of [
+  ['miso','Miso','#56768e',{cat_flap:true,cat_flap_walk_ins:true,post_type:'tree',tree_levels:1}],
+  ['juno','Juno','#bc744e',{cat_flap:true,bed_style:'box'}],
+  ['pip','Pip','#777384',{}],
+]) {
+  const home=document.createElement('pixel-cat-home');
+  home.id=id;
+  home.setConfig({type:'custom:pixel-cat-home',cat_id:'flap-lab-'+id,name,color,debug_labels:false,...options});
+  homes.append(home);
+}
+</script>
+</html>

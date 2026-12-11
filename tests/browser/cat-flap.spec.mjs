@@ -1,0 +1,62 @@
+import {test,expect} from '@playwright/test';
+
+test('a knock gives feedback, caps each card at one visitor, and completes the visit',async({page})=>{
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.clock.install();
+ await page.goto('/prototype/cat-flap-lab.html');
+ const first=page.locator('#miso'), second=page.locator('#juno'), defaultHome=page.locator('#pip');
+ const flap=home=>home.locator('[data-cat-flap]');
+ const knock=home=>home.getByRole('button',{name:'Knock on the cat flap'});
+ const visitor=home=>home.locator('[data-flap-visitor]');
+ await expect(knock(defaultHome)).toHaveCount(0);
+ await expect(first).toHaveAttribute('data-cat-id','flap-lab-miso');
+ await knock(first).click();
+ await expect(flap(first)).toHaveAttribute('data-cat-flap','waiting');
+ await expect(first.getByText('Knock knock…')).toBeVisible();
+ await knock(first).click();
+ await expect(visitor(first)).toHaveCount(0);
+ await knock(second).click();
+ await page.clock.runFor(2100);
+ await expect(visitor(first)).toHaveCount(1);
+ await expect(visitor(second)).toHaveCount(1);
+ await expect(visitor(first)).toHaveAttribute('data-flap-visitor',/^(bold|shy|playful)$/);
+ await expect(visitor(first)).toHaveAttribute('data-coat',/^#[0-9a-f]{6}$/);
+ const firstGuest=await visitor(first).elementHandle();
+ await knock(first).click();
+ await page.clock.runFor(2100);
+ expect(await firstGuest.evaluate(n=>n.isConnected)).toBe(true);
+ await expect(visitor(first)).toHaveCount(1);
+ await expect(flap(first)).toHaveAttribute('data-cat-flap','visiting');
+ await flap(first).evaluate(node=>{
+  const phases=[];
+  const observer=new MutationObserver(()=>phases.push(node.getAttribute('data-cat-flap')));
+  observer.observe(node,{attributes:true,attributeFilter:['data-cat-flap']});
+  window.captureFlapPhases=()=>phases;
+ });
+ await page.clock.fastForward(9700);
+ expect(await page.evaluate(()=>window.captureFlapPhases())).toContain('leaving');
+ await page.clock.runFor(2200);
+ await expect(visitor(first)).toHaveCount(0);
+ await expect(flap(first)).toHaveAttribute('data-cat-flap','idle');
+ await expect(first).toHaveAttribute('data-cat-id','flap-lab-miso');
+ await knock(first).click();
+ await first.evaluate(node=>node.setConfig({...node.config,cat_flap:false}));
+ await second.evaluate(node=>node.remove());
+ await page.clock.runFor(2500);
+ await expect(flap(first)).toHaveCount(0);
+ await expect(visitor(second)).toHaveCount(0);
+ expect(errors).toEqual([]);
+});
+
+test('walk-ins are optional and reduced motion uses a still visitor',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.clock.install();
+ await page.goto('/prototype/cat-flap-lab.html');
+ await expect(page.locator('#miso [data-cat-flap]')).toHaveAttribute('data-cat-flap','idle');
+ await page.clock.fastForward(180100);
+ await page.clock.runFor(2300);
+ await expect(page.locator('#miso [data-cat-flap]')).toHaveAttribute('data-cat-flap','visiting');
+ await expect(page.locator('#miso [data-flap-visitor]')).toBeVisible();
+ await expect(page.locator('#juno [data-cat-flap]')).toHaveAttribute('data-cat-flap','idle');
+});

@@ -185,6 +185,8 @@ const catEditorGroups=[
 ['show_scratching_post','Include a scratching post','checkbox',true,'Give your cat somewhere to scratch.'],
 ['post_type','Post type','select','post','A tree gives your cat extra places to climb.'],
 ['tree_levels','Tree levels','select','2','Choose the height of the climbing tree.'],
+['cat_flap','Cat flap','checkbox',false,'Add a flap where one visiting cat can come and go.'],
+['cat_flap_walk_ins','Occasional walk-ins','checkbox',false,'Let a visitor sometimes arrive without a knock.'],
 ['show_spawn_toy','Show Add toy on the card','checkbox',false,'Add a button to put out a temporary toy.'],
 ['spawn_toy_style','Add toy button style','select','text','Choose how the button looks on this card.'],
 ['spawn_toy_kind','Toy','select','mixed','Choose which toy appears on a button press.'],
@@ -353,6 +355,8 @@ for(const [key,title,kind,,help,min,max]of group.fields){
 if(key.startsWith('bed_')&&(this.config.include_bed===false||this.config.show_home===false)||key.startsWith('bowl_')&&this.config.include_bowl===false||key==='post_type'&&!catEditorValue(this.config,'show_scratching_post')||key==='tree_levels'&&(!catEditorValue(this.config,'show_scratching_post')||catEditorValue(this.config,'post_type')!=='tree')||key.startsWith('toy_')&&!this.config.dashboard_props)continue;
 if(['settle_after_minutes','settled_rest_min_minutes','settled_rest_max_minutes'].includes(key)&&catEditorValue(this.config,'settling_mode')!=='custom')continue;
 if(key==='attention_rule'&&!this.config.attention_entity&&!this.config.attention_sensor)continue;
+if(key==='cat_flap'&&this.config.show_home===false||key==='cat_flap_walk_ins'&&
+(this.config.show_home===false||this.config.cat_flap!==true))continue;
 if(key==='spawn_toy_style'&&!catEditorValue(this.config,'show_spawn_toy'))continue;
 if((key==='spawn_toy_kind'||key==='spawn_toy_minutes')&&!this.config.spawn_toy_button&&!catEditorValue(this.config,'show_spawn_toy'))continue;
 if(kind==='entity'){this.addEntityField(fields,key,title,help);continue;}
@@ -376,7 +380,7 @@ if(JSON.stringify(next)===JSON.stringify(this.config))return;
 this.config=next;
 this.updatePreview();
 this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{...this.config}},bubbles:true,composed:true}));
-if(['settling_mode','include_bed','include_bowl','show_scratching_post','post_type','dashboard_props','show_controls','show_spawn_toy'].includes(key))this.render();
+if(['settling_mode','include_bed','include_bowl','show_scratching_post','post_type','dashboard_props','show_controls','show_spawn_toy','cat_flap'].includes(key))this.render();
 };
 input.addEventListener('change',commit);
 if(kind!=='checkbox'&&kind!=='select')input.addEventListener('input',()=>{input.setCustomValidity?.('');clearTimeout(this.timers.get(key));this.timers.set(key,setTimeout(commit,200));});
@@ -3170,6 +3174,7 @@ this.href = location.pathname;
 if(!this.root||editorPreviewFor(this)){this.active=false;this.observePreviewProps();this.status('Dashboard preview');for(const button of this.shadowRoot.querySelectorAll('button'))button.disabled=true;return;}
 if(!window.pixelCatWorldV1&&['world_id','world_owner','world_settings'].some(k=>this.config[k]!==undefined)){this.active=false;this.worldReadyHandler??=()=>{this.worldReadyHandler=null;if(this.isConnected)this.connectedCallback();};window.addEventListener('pixel-cat-world-ready',this.worldReadyHandler,{once:true});return;}
 if(window.pixelCatWorldV1&&!window.pixelCatWorldV1.attach(this)){this.active=false;return;}this.active=true;
+window.pixelCatFlapV1?.mount(this,CAT_ART);
 window.pixelCatLayoutV1?.join(this);this.ownerKey=claimCatOwner(this,this.config.cat_id,this.root);this.setAttribute('data-cat-id',this.ownerKey);window.pixelCatPrimaryV1?.join(this);
 this.postRest=null;this.signature=null; this.support=null; this.motion=null; this.route=[]; this.paused??=!!this.config.start_paused; this.shadowRoot.querySelector('[data-action="pause"]').textContent=this.paused?'Resume':'Pause';this.suspended=false; this.walkSteps=0;this.idle=null;this.play=null;this.nextPlayAt=performance.now()+60000+Math.random()*60000;
 this.layer = document.createElement('div');
@@ -3202,6 +3207,7 @@ this.observer=new ResizeObserver(layout);
 this.observer.observe(dock);
 }
 disconnectedCallback() {
+window.pixelCatFlapV1?.unmount(this);
 this.household=undefined;
 this.observer?.disconnect();window.pixelCatBoxV1?.cancel(this);
 if(this.worldReadyHandler){window.removeEventListener('pixel-cat-world-ready',this.worldReadyHandler);this.worldReadyHandler=null;}
@@ -5912,6 +5918,199 @@ window.pixelCatSurfaceDebugV1={render({restingPoints,flightPoint,propSurfaceFor,
     const audit=this.shadowRoot.querySelector('.surface-report');if(audit)audit.textContent=JSON.stringify({foregroundContentBlocksMovement:false,counts:this.surfaceCounts,routes:this.surfaceRouteStats,verticalFaces:this.verticalFaces?.map(f=>({id:f.id,support:f.surface.id,source:f.source})),scratch:this.social?.scratchStats,cards:this.surfaceAudit||[],unverifiedCandidates:(this.surfaceCandidates||[]).length,props:this.propScene?.props.map(p=>({id:p.id,asset:p.asset.id,origin:p.asset.origin,moving:p.moving,claimedBy:p.claimedBy}))||[],inspectionPoints:this.surfaces.flatMap(s=>(s.inspectionPoints||[]).map(p=>({surface:s.id,id:p.id,label:p.label,source:p.lookAt.source})))},null,2);
   }};
 
+(() => {
+  const sessions = new WeakMap();
+  const coats = ['#b76936', '#6b7285', '#8d6655', '#48454f', '#e5c596', '#a87584'];
+  const traits = [
+    {name:'bold', stride:0.94, enter:1050, leave:1150, stay:8900, frame:110},
+    {name:'shy', stride:0.43, enter:1900, leave:1550, stay:7500, frame:210},
+    {name:'playful', stride:0.75, enter:1320, leave:1180, stay:9600, frame:90},
+  ];
+  const choose = items => items[Math.floor(Math.random() * items.length)];
+  const phaseProgress = (time, duration) => Math.min(1, time / duration);
+
+  function paintFlap(canvas, asset) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    asset.pixels.forEach((row, y) => row.forEach((colour, x) => {
+      if (!colour) return;
+      ctx.fillStyle = colour;
+      ctx.fillRect(x, y, 1, 1);
+    }));
+  }
+
+  function paintGuest(canvas, session, rows, facing) {
+    const {guest} = session;
+    if (guest.rows === rows && guest.facing === facing) return;
+    guest.rows = rows;
+    guest.facing = facing;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 24, 24);
+    ctx.fillStyle = guest.coat;
+    const bottom = rows.findLastIndex(row => /[^.]/.test(row));
+    rows.forEach((row, y) => {
+      for (let x=0; x<row.length; x++) {
+        if (row[x] !== '.') ctx.fillRect(facing < 0 ? 23-x : x, y+23-bottom, 1, 1);
+      }
+    });
+  }
+
+  window.pixelCatFlapV1 = {
+    mount(cat, art) {
+      if (cat.config.cat_flap !== true || cat.config.show_home === false || sessions.has(cat)) return;
+      const frames = window.pixelCatFlapArtV1;
+      const dock = cat.shadowRoot.querySelector('.dock');
+      if (!frames || !dock) return;
+      const row = document.createElement('div');
+      const lane = document.createElement('div');
+      const flap = document.createElement('button');
+      const flapSprite = document.createElement('canvas');
+      const visitor = document.createElement('canvas');
+      const status = document.createElement('span');
+      const scale = Math.max(1, Math.min(2, cat.worldScale || cat.scale || 2));
+      const visitorSize = 24 * scale;
+      row.setAttribute('data-cat-flap', 'idle');
+      row.style.cssText = 'margin-top:6px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:7px';
+      lane.style.cssText = 'position:relative;overflow:hidden;border-bottom:1px solid #bbb;min-height:'+(visitorSize+2)+'px';
+      flap.type = 'button';
+      flap.setAttribute('aria-label', 'Knock on the cat flap');
+      flap.title = 'Knock on the cat flap';
+      flap.style.cssText = 'position:absolute;right:3px;bottom:0;min-width:44px;min-height:44px;padding:0;border:0;background:none;display:grid;place-items:end center;cursor:pointer';
+      flapSprite.width = frames.closed.width;
+      flapSprite.height = frames.closed.height;
+      flapSprite.style.cssText = 'image-rendering:pixelated;width:'+frames.closed.width*scale+'px;height:'+frames.closed.height*scale+'px';
+      visitor.width = visitor.height = 24;
+      visitor.setAttribute('aria-hidden', 'true');
+      visitor.style.cssText = 'position:absolute;bottom:0;left:0;pointer-events:none;image-rendering:pixelated;width:'+visitorSize+'px;height:'+visitorSize+'px';
+      visitor.hidden = true;
+      status.setAttribute('role','status');
+      status.style.cssText = 'font-size:11px;min-width:64px;max-width:84px;text-align:right;line-height:1.15;padding-bottom:3px';
+      flap.append(flapSprite);
+      lane.append(flap,visitor);
+      row.append(lane,status);
+      dock.after(row);
+      paintFlap(flapSprite,frames.closed);
+      const session = {row, phase:'idle', time:0};
+      sessions.set(cat,session);
+      session.resetClock = () => {session.last=performance.now();};
+      document.addEventListener('visibilitychange',session.resetClock);
+
+      const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const current = () => cat.active && cat.isConnected && cat.href === location.pathname && !document.hidden;
+      const usable = t => current() && !cat.paused && (
+        !cat.suspended || reduced() && !cat.root?.editMode && !cat.root?.lovelace?.editMode &&
+        !window.pixelCatScrollV1?.hasBlockingDialog(t));
+      const frame = key => {
+        if (session.flapFrame === key) return;
+        session.flapFrame = key;
+        paintFlap(flapSprite,frames[key]);
+      };
+      const setPhase = (phase, message) => {
+        session.phase = phase;
+        row.setAttribute('data-cat-flap',phase);
+        session.time = 0;
+        status.textContent = message;
+      };
+      const scheduleWalkIn = () => {
+        if (cat.config.cat_flap_walk_ins !== true) return;
+        session.timer = setTimeout(() => {
+          const rect=lane.getBoundingClientRect();
+          if (usable(performance.now()) && rect.bottom>0 && rect.top<window.innerHeight) invite(false);
+          if (session.phase==='idle') scheduleWalkIn();
+        }, 90000+Math.random()*90000);
+      };
+      const start = t => {session.last=t;session.raf=requestAnimationFrame(tick);};
+      function invite(knocked) {
+        if (!current() || session.phase !== 'idle') return;
+        clearTimeout(session.timer);
+        session.wait = 700 + Math.random() * 1300;
+        setPhase('waiting',knocked?'Knock knock…':'A rustle outside…');
+        frame(reduced() ? 'closed' : 'ajar');
+        start(performance.now());
+      }
+      function draw() {
+        const {time,phase,guest}=session,{trait}=guest;
+        const width=lane.clientWidth;
+        const opening=Math.min(width,Math.max(0,flap.offsetLeft+flap.offsetWidth/2));
+        const edge=opening+visitorSize*.37;
+        const out=Math.max(-visitorSize*.18,opening-visitorSize*(.95+trait.stride));
+        const entering=phase==='entering', leaving=phase==='leaving';
+        let position=out, pose=art.sit, facing=-1;
+        if (entering || leaving) {
+          const pausedPeek=entering&&trait.name==='shy' ? 380 : 0;
+          const progress=phaseProgress(Math.max(0,time-pausedPeek),(entering?trait.enter:trait.leave)-pausedPeek);
+          position=leaving?out+(edge-out)*progress:edge+(out-edge)*progress;
+          facing=leaving?1:-1;
+          pose=art.walk[Math.floor(time/trait.frame)%art.walk.length];
+          frame(time<130?'ajar':'open');
+        } else {
+          frame('closed');
+          if (trait.name==='playful'&&time>850&&time<2500) {
+            position=out-visitorSize*.22*Math.sin(phaseProgress(time-850,1650)*Math.PI);
+            pose=art.walk[Math.floor(time/trait.frame)%art.walk.length];
+            facing=time<1660?-1:1;
+          } else if (trait.name==='bold'&&time<1150) pose=art.stand;
+        }
+        const calm=reduced();
+        visitor.hidden = width < 60 || (calm && (entering || leaving));
+        visitor.style.transform='translateX('+Math.round(calm?out:position)+'px)';
+        visitor.style.clipPath=entering||leaving?'inset(0 '+Math.max(0,position+visitorSize-opening)+'px 0 0)':'';
+        paintGuest(visitor,session,calm?art.sit:pose,facing);
+      }
+      function tick(t) {
+        const delta=Math.max(0,t-session.last);
+        session.last=t;
+        if (usable(t)) {
+          session.time+=delta;
+          if (session.phase==='waiting'&&session.time>=session.wait) {
+            const trait=choose(traits);
+            const available=coats.filter(coat=>coat!==cat.config.color?.toLowerCase());
+            const coat=choose(available);
+            session.guest={trait,coat};
+            visitor.setAttribute('data-flap-visitor',trait.name);
+            visitor.setAttribute('data-coat',coat);
+            setPhase('entering','A '+trait.name+' visitor');
+          }
+          const guest=session.guest;
+          if (guest) {
+            const {trait}=guest;
+            const calm=reduced();
+            if (session.phase==='entering'&&session.time>=(calm?0:trait.enter)) {
+              setPhase('visiting','A '+trait.name+' visitor');
+            } else if (session.phase==='visiting'&&session.time>=trait.stay) {
+              setPhase('leaving','Visitor heading home');
+            } else if (session.phase==='leaving'&&session.time>=(calm?0:trait.leave)) {
+              visitor.hidden=true;
+              visitor.removeAttribute('data-flap-visitor');
+              visitor.removeAttribute('data-coat');
+              delete session.guest;
+              frame('closed');
+              setPhase('idle','');
+              scheduleWalkIn();
+              return;
+            }
+            draw();
+          }
+        }
+        session.raf=requestAnimationFrame(tick);
+      }
+      flap.addEventListener('click',event=>{event.stopPropagation();invite(true);});
+      scheduleWalkIn();
+    },
+    unmount(cat) {
+      const session=sessions.get(cat);
+      if (!session) return;
+      clearTimeout(session.timer);
+      cancelAnimationFrame(session.raf);
+      document.removeEventListener('visibilitychange',session.resetClock);
+      session.row.remove();
+      sessions.delete(cat);
+    },
+  };
+})();
+
+window.pixelCatFlapArtV1=(()=>{const d=["cat-flap-first-pass"];const decode=v=>typeof v==="string"?(v[0]!=="~"?v:v[1]==="~"?v.slice(1):d[parseInt(v.slice(1),36)]):Array.isArray(v)?v.map(decode):v&&typeof v==="object"?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,decode(x)])):v;return decode({"closed":{"pixels":[[null,null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null,null],[null,"#503526","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#503526",null],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#a49084","#a49084","#a49084","#a49084","#a49084","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#e1ba79","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],[null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null]],"origin":"ai","source":{"proposal":"~0"},"galleryId":"cat-flap-closed","galleryRevision":1,"width":14,"height":16,"stateKey":"closed"},"ajar":{"pixels":[[null,null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null,null],[null,"#503526","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#503526",null],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#a49084","#a49084","#a49084","#a49084","#a49084","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],[null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null]],"origin":"ai","source":{"proposal":"~0"},"galleryId":"cat-flap-ajar","galleryRevision":1,"width":14,"height":16,"stateKey":"ajar"},"open":{"pixels":[[null,null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null,null],[null,"#503526","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#503526",null],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#a49084","#a49084","#a49084","#a49084","#a49084","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],[null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null]],"origin":"ai","source":{"proposal":"~0"},"galleryId":"cat-flap-open","galleryRevision":1,"width":14,"height":16,"stateKey":"open"}});})();
+
 (()=>{function contactRow(rows){
  const marked=rows.findLastIndex(row=>row.includes('R'));
  return marked>=0?marked:rows.findLastIndex(row=>/[^.]/.test(row));
@@ -6262,7 +6461,7 @@ window.pixelCatDashboardChaseV1={
 
 })();
 
-window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"5d52df3eb9ffdcf6e68414e0e51e50b3ff3b0f91bf31173c6133f868b7b6c079"});
+window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"eeec8c042d5adc271cb195b7fddae19495a47090771c5bedaf87306069393278"});
 const card=window.customCards?.find(c=>c.type==='pixel-cat-home');if(card){card.name='Pixel Cat Card';card.documentationURL='https://github.com/Future-Surfer/Pixel-Cat-Card#readme';}
 console.info('Pixel Cat Card',"1.2.1");
 })();

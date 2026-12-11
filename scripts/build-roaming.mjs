@@ -103,6 +103,7 @@ function rollingGalleryToy(id,name,galleryId,bounce){
  return {...artwork,id,name,bounce,rolls:true,mouthCarryable:true,width:size,height:size,pixels:rollFrames[0],rollFrames};
 }
 const yarnInk='#e4b65d';
+const flapArt=Object.fromEntries(['closed','ajar','open'].map(state=>[state,gallerySnapshot('cat-flap-'+state)]));
 const yarnUnwoundPalette={'#19222b':'#4f2f11','#db6a68':'#f3a65e'};
 const yarnBody=({pixels,...asset},palette={})=>({...asset,pixels:pixels.map(row=>
  row.map(colour=>colour===yarnInk?null:(palette[colour]??colour)))});
@@ -169,7 +170,7 @@ const boxGrid=rows=>rows.length===24&&rows.every(row=>row.length===24);
 boxArt.exit=boxArt.exit.filter(boxGrid); // The catalogue excludes the same malformed legacy exit grid.
 if(boxArt.exit.length!==3||!boxArt.entry.every(boxGrid)||!boxGrid(boxArt.crouch))throw Error('Invalid cardboard box motion artwork');
 writeGenerated('pixel-cat-box.js',packedAssignment('window.pixelCatBoxArtV1',boxArt)+fs.readFileSync('prototype/cat-box-bed.js','utf8')+fs.readFileSync('prototype/cat-reduced-motion.js','utf8')+'\n(()=>{'+fs.readFileSync('prototype/cat-card-attention.js','utf8')+'\n})();\n'+'\n(()=>{'+fs.readFileSync('prototype/cat-test-tree.js','utf8')+'\n})();\n'+
- ['prototype/cat-prop-motion.js','prototype/cat-prop-world.js','prototype/cat-prop-gesture.js','prototype/cat-pop.js','prototype/cat-yarn-tail.js','prototype/cat-toy-wear.js','prototype/cat-household.js','prototype/cat-placement.js','prototype/cat-toy-invitation.js','prototype/cat-prop-controls.js','prototype/cat-surface-debug.js'].map(file=>fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n')).join('\n')+
+ ['prototype/cat-prop-motion.js','prototype/cat-prop-world.js','prototype/cat-prop-gesture.js','prototype/cat-pop.js','prototype/cat-yarn-tail.js','prototype/cat-toy-wear.js','prototype/cat-household.js','prototype/cat-placement.js','prototype/cat-toy-invitation.js','prototype/cat-prop-controls.js','prototype/cat-surface-debug.js','prototype/cat-flap.js'].map(file=>fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n')).join('\n')+'\n'+packedAssignment('window.pixelCatFlapArtV1',flapArt)+
  '\n(()=>{'+fs.readFileSync('prototype/contact-shadow.mjs','utf8').replace(/^export /gm,'')+'\n'+fs.readFileSync('prototype/cat-floor-shadow.js','utf8')+'})();\n'+
  '\nwindow.pixelCatRoamingExtensionsV1?.dashboardProps.push(...'+JSON.stringify(galleryToys)+');\n');
 writeGenerated('pixel-cat-dashboard-chase.js',fs.readFileSync('prototype/cat-dashboard-chase.js','utf8'));
