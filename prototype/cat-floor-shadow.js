@@ -62,12 +62,24 @@ window.pixelCatFloorShadowV1={
   }
  },
  paint(a,entry){
-  const {group}=entry,rows=a.drawnRows,s=a.scale;
+  const {group}=entry,rows=a.drawnRows,s=a.flapGuest?.shadow?.scale||a.scale;
+  const doorway=a.flapGuest?.shadow;
+  if(doorway&&!entry.doorClip){
+   const clip=shadowSvg('clipPath'),rect=shadowSvg('rect');
+   clip.id='pixel-cat-shadow-door-'+(++catShadowSerial);
+   clip.append(rect);entry.view.layer.firstElementChild.append(clip);
+   entry.doorClip=clip;entry.doorRect=rect;
+  }
+  if(doorway){
+   entry.doorRect.setAttribute('width',Math.max(0,doorway.edge));
+   entry.doorRect.setAttribute('height',window.innerHeight);
+   group.setAttribute('clip-path','url(#'+entry.doorClip.id+')');
+  }else if(group.hasAttribute('clip-path'))group.removeAttribute('clip-path');
   const transform=/^translate\(([-\d.]+)px,\s*([-\d.]+)px\)$/.exec(a.svg.style.transform);
-  const visible=!!(rows&&transform&&a.layer.style.visibility==='visible'&&!a.userHeld&&!a.climb&&!a.bedInside&&!a.svg.firstElementChild?.hasAttribute('clip-path'));
+  const visible=!!(rows&&(doorway||transform)&&a.layer.style.visibility==='visible'&&!a.userHeld&&!a.climb&&!a.bedInside&&!a.svg.firstElementChild?.hasAttribute('clip-path'));
   if(group.style.visibility!==(visible?'visible':'hidden'))group.style.visibility=visible?'visible':'hidden';
   if(!visible)return;
-  const x=Number(transform[1]),top=Number(transform[2]),facing=a.drawnFacing,contact=contactRow(rows);
+  const x=doorway?.x??Number(transform[1]),top=doorway?.top??Number(transform[2]),facing=a.drawnFacing,contact=contactRow(rows);
   const motion=a.motion,flight=motion?.kind==='jump'||motion?.kind==='startle';
   const frame=flight?Number(a.getAttribute('data-frame')?.split('-').at(-1)):0;
   const split=flight?(motion.kind==='startle'?frame>=3&&frame<=5:frame===3):!!(motion?.gallopTimeline&&contact<23);
@@ -105,7 +117,7 @@ window.pixelCatFloorShadowV1={
  },
  remove(a){
   const entry=catShadowActors.get(a);if(!entry)return;
-  entry.observer?.disconnect();entry.group?.remove();catShadowActors.delete(a);
+  entry.observer?.disconnect();entry.group?.remove();entry.doorClip?.remove();catShadowActors.delete(a);
   const {view}=entry;view.actors.delete(a);view.dirty=true;
   if(!view.actors.size){window.pixelCatScrollOverlayV1?.unmount(view.layer);view.layer.remove();catShadowViews.delete(entry.root);}
  }

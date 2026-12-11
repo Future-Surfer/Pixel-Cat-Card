@@ -1,0 +1,36 @@
+
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cat flap A/B lab</title>
+<style>
+body{margin:0;background:#eef0f3;color:#282623;font:14px system-ui}
+main{max-width:620px;margin:auto;padding:12px}
+nav{display:flex;gap:16px;margin:0 0 10px}
+a{color:inherit}
+[aria-current]{font-weight:bold}
+</style>
+<main data-cat-world>
+  <nav aria-label="Cat flap options">
+    <a id="a" href="?option=a">A · Floor-level step</a>
+    <a id="b" href="?option=b">B · Raised forward hop</a>
+    <a href="cat-flap-raised-poses.json" download>Frame Studio poses</a>
+  </nav>
+</main>
+<script type="module">
+import '/dist/pixel-cat-card.js';
+
+const raised = new URLSearchParams(location.search).get('option') === 'b';
+document.querySelector(raised?'#b':'#a').setAttribute('aria-current','page');
+const project = await fetch('./cat-flap-raised-poses.json').then(response=>response.json());
+window.pixelCatFlapTrialArtV1 = project.frames;
+const hosts = document.querySelector('main');
+const home = document.createElement('pixel-cat-home');
+home.id = 'miso';
+home.setConfig({type:'custom:pixel-cat-home',cat_id:'flap-comparison',name:'Miso',color:'#56768e',
+  debug_labels:false, cat_flap:true, cat_flap_trial:raised?'raised':'step',post_type:'tree',show_scratching_post:true,show_controls:false});
+
+hosts.append(home);
+</script>
+</html>

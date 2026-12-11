@@ -15,11 +15,13 @@ const modules = runtimeFiles.map(file => {
     .replace(/(\.dataset\.)pixelCat/g, '$1pixelCatDev')}\n})();`;
 }).join('\n');
 const build = createHash('sha256').update(modules).digest('hex').slice(0, 16);
+const trial = JSON.parse(readFileSync('prototype/cat-flap-raised-poses.json','utf8')).frames;
 const code = `// Pixel Cat Card development build ${build} | MIT
 (() => {
   'use strict';
   if (customElements.get('pixel-cat-dev-home')) return;
   const runtime = Object.create(null);
+  runtime.pixelCatFlapTrialArtV1 = ${JSON.stringify(trial.map(({rows})=>({rows})))};
   ${modules}
   const card = window.customCards.find(entry => entry.type === 'pixel-cat-dev-home');
   card.name = 'Pixel Cat Card (Dev)';

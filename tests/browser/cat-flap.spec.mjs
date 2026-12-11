@@ -198,12 +198,10 @@ test('the flap shares the primary floor and follows the card theme', async ({pag
   await expect.poll(() => guest.evaluate(cat => cat.flapGuest.phase)).toBe('entering');
   await page.clock.runFor(120);
   const clip = await guest.evaluate(cat => {
-    const outline = cat.flapGuest.host.shadowRoot.querySelector('[data-cat-flap] button span');
-    const door = outline.getBoundingClientRect(), right = cat.layer.getBoundingClientRect().right;
-    const inset = Number.parseFloat(cat.layer.style.clipPath.split(' ')[1]);
-    return {inset, expected:right - (door.left + door.width / 2), narrower:right < window.innerWidth};
+    const sprite = cat.svg.getBoundingClientRect();
+    return {inset:Number.parseFloat(cat.svg.style.clipPath.split(' ')[1]),
+      expected:Math.max(0,Math.min(100,(sprite.right-cat.flapGuest.shadow.edge)/sprite.width*100))};
   });
-  expect(clip.narrower).toBe(true);
   expect(clip.inset).toBeCloseTo(clip.expected, 2);
   await guest.evaluate(cat => { cat.layer.style.right = '0'; });
   await page.clock.runFor(3800);
@@ -319,24 +317,66 @@ test('the frosted panel shows the actual guest before opening and settles after 
   const guest = guests(home).first();
   await expect(flap).toHaveAttribute('data-cat-flap', 'ajar');
   expect(await guest.evaluate(cat => {
-    const panel = cat.flapGuest.host.shadowRoot.querySelector('.flap-panel');
-    const figure = panel.querySelector('svg');
+    const projection = cat.layer.querySelector('[data-flap-pane-projection]');
+    const figure = projection.querySelector('svg');
     return {
-      sameSprite: figure?.firstElementChild.innerHTML === cat.svg.firstElementChild.innerHTML,
-      sameCoat: figure?.style.color === cat.svg.style.color,
-      hiddenActor: cat.layer.style.visibility === 'hidden',
-      blurred: !!figure && getComputedStyle(figure).filter.startsWith('blur('),
-      confined: getComputedStyle(panel).overflow === 'hidden',
+      sameSprite:figure.querySelector('use').getAttribute('href') === '#'+cat.svg.firstElementChild.id,
+      sameCoat:figure.style.color === cat.svg.style.color,
+      hiddenActor:cat.svg.style.clipPath === 'inset(0px 100% 0px 0px)',
+      blurred:getComputedStyle(figure).filter.startsWith('blur('),
+      confined:getComputedStyle(projection).overflow === 'hidden',
     };
   })).toEqual({sameSprite:true, sameCoat:true, hiddenActor:true, blurred:true, confined:true});
 
   await page.clock.runFor(600);
   await expect(flap).toHaveAttribute('data-cat-flap', 'open');
   await expect.poll(() => flap.locator('.flap-panel').evaluate(panel => getComputedStyle(panel).transform)).toContain('matrix3d');
-  expect(await guest.evaluate(cat => cat.motion?.kind === 'walk' &&
-    cat.layer.style.clipPath.startsWith('inset(') && cat.y === cat.home.top)).toBe(true);
+  expect(await guest.evaluate(cat => {
+    const mask = [...document.querySelectorAll('[data-cat-floor-shadow][clip-path]')].find(group =>
+      group.getAttribute('clip-path').includes('shadow-door'));
+    const id = mask?.getAttribute('clip-path').slice(5,-1);
+    const rect = id && document.getElementById(id)?.firstElementChild;
+    const patch = [...mask?.children || []].find(node => node.style.display!=='none');
+    return {
+      walk:cat.motion?.kind==='walk',
+      spriteMask:cat.svg.style.clipPath.startsWith('inset('),
+      shadowMask:Number(rect?.getAttribute('width'))===cat.flapGuest.shadow.edge,
+      shadowGround:Number(patch?.getAttribute('y'))===cat.home.top,
+    };
+  })).toEqual({walk:true,spriteMask:true,shadowMask:true,shadowGround:true});
   await page.clock.runFor(3600);
   await expect(flap).toHaveAttribute('data-cat-flap', 'closed');
-  await expect(flap.locator('.flap-frost svg')).toHaveCount(0);
-  expect(await guest.evaluate(cat => cat.flapGuest.phase === 'visiting' && !cat.layer.style.clipPath)).toBe(true);
+  expect(await guest.evaluate(cat => cat.flapGuest.phase === 'visiting' &&
+    !cat.svg.style.clipPath && cat.flapGuest.cover.style.visibility==='hidden')).toBe(true);
+});
+
+test('a later guest can push the falling hinge and a settled hinge peeks again', async ({page}) => {
+  await page.goto('/prototype/cat-flap-lab.html');
+  const home = page.locator('#miso'), flap = home.locator('[data-cat-flap]');
+  await knock(home).click();
+  await expect(flap).toHaveAttribute('data-cat-flap','open');
+  const phases = await flap.evaluate(async row => {
+    const button = row.querySelector('button');
+    return new Promise((resolve,reject) => {
+      const phases = [], panel = row.querySelector('.flap-panel');
+      const limit = setTimeout(() => { observer.disconnect(); reject(Error(phases.join(','))); },8000);
+      const observer = new MutationObserver(() => {
+        if (!phases.length && row.dataset.catFlap==='closed') {
+          phases.push(row.dataset.catFlap);
+          // A real tap while the existing CSS hinge is falling. No phase reset.
+          button.click();
+        } else if (phases.length && row.dataset.catFlap==='open') {
+          phases.push(row.dataset.catFlap,getComputedStyle(panel).transform.startsWith('matrix3d'));
+          clearTimeout(limit);observer.disconnect();resolve(phases);
+        } else if(phases.length) phases.push(row.dataset.catFlap);
+      });
+      observer.observe(row,{attributes:true,attributeFilter:['data-cat-flap']});
+    });
+  });
+  expect(phases).toEqual(['closed','open',true]);
+  await expect(flap).toHaveAttribute('data-cat-flap','closed',{timeout:6500});
+  await expect.poll(()=>flap.locator('.flap-panel').evaluate(panel=>getComputedStyle(panel).transform)).toBe('none');
+  await knock(home).click();
+  await expect(flap).toHaveAttribute('data-cat-flap','ajar');
+  await expect(guests(home)).toHaveCount(3);
 });

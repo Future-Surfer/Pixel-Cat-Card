@@ -4887,518 +4887,518 @@ window.pixelCatTreeV1={
 })();
 // A prop's x is its centre and y is the bottom of its painted footprint.
 window.pixelCatPropMotionV1 = {
-  flightLimit: 60,
-  gravity(prop) { return (prop.asset.flutter ? 44 : 400) * prop.scale; },
-  fits(prop, surface, x) {
-    const radius = prop.asset.width * prop.scale / 2;
-    return surface.el?.isConnected !== false && x >= surface.left + radius && x <= surface.right - radius;
-  },
-  key(surface) { return surface.id.slice(surface.id.lastIndexOf(':') + 1); },
-  bind(prop, surface) {
-    prop.surfaceEl = surface.el;
-    prop.surfaceSuffix = surface.id.slice(surface.id.indexOf(':'));
-    prop.surfaceTree = surface.tree;
-  },
-  place(prop, surface, x) {
-    const pad = Math.max(prop.asset.width * prop.scale / 2, prop.asset.rolls || prop.asset.id === 'ball' ? 0 : 4 * prop.scale);
-    const span = Math.max(1, surface.right - surface.left - 2 * pad);
-    this.bind(prop, surface);
-    prop.u = Math.max(0, Math.min(1, (x - surface.left - pad) / span));
-    prop.low = Math.max(0, prop.u - .18);
-    prop.high = Math.min(1, prop.u + .18);
-    prop.contactGeometry = null;
-  },
-  launch(prop, surface, point, vx = 0, vy = 0, reason = 'drop') {
-    this.bind(prop, surface);
-    const serial = prop.launchSerial = (prop.launchSerial ?? 0) + 1;
-    prop.flight = {x: point.x, y: point.y, vx, vy, age: 0, left: surface.left, top: surface.top, reason, serial};
-    if (reason === 'throw') prop.throwId = prop.id + ':' + ((prop.throws = (prop.throws || 0) + 1));
-    prop.node.dataset.launch = reason;
-    if (prop.asset.bounce || prop.asset.id === 'ball') prop.node.dataset.bounces = '0';
-  },
-  crossing(prop, motion, top, step) {
-    const g = this.gravity(prop);
-    const discriminant = motion.vy ** 2 + 2 * g * (top - motion.y);
-    if (discriminant < 0) return;
-    const seconds = (-motion.vy + Math.sqrt(discriminant)) / g;
-    if (seconds < 0 || seconds > step) return;
-    return {seconds, x: motion.x + motion.vx * seconds};
-  },
-  step(prop, anchor, activeMs, surfaces, toys = []) {
-    const f = prop.flight;
-    f.x += anchor.left - f.left;
-    f.y += anchor.top - f.top;
-    f.left = anchor.left;
-    f.top = anchor.top;
-    let remaining = Math.max(0, Math.min(100, activeMs)) / 1000;
-    if (f.delay) {
-      const wait = Math.min(f.delay, remaining);
-      f.delay -= wait;
-      remaining -= wait;
-    }
-    // A pop starts just above a checked placement. Crossing another card’s
-    // geometry must not redirect that placement to an unrelated support.
-    const landingSurfaces = f.reason === 'spawn' || f.reason === 'return' ? [anchor] : surfaces;
-    const limit = this.flightLimit;
-    while (remaining > 0 && f.age < limit) {
-      const dt = Math.min(remaining, 1 / 60);
-      remaining -= dt;
-      if (prop.asset.flutter) this.flutter(prop, anchor, f, dt);
-      let landing;
-      for (const surface of landingSurfaces) {
-        if (!f.rebounds && (f.reason === 'bop' || f.reason === 'walk-off') && surface.top <= anchor.top + .01) continue;
-        const hit = this.crossing(prop, f, surface.top, dt);
-        if (hit && this.fits(prop, surface, hit.x) && (!landing || hit.seconds < landing.seconds)) {
-          landing = {...hit, surface};
-        }
-      }
-      if (!f.slid && f.reason === 'spawn') {
-        let stack;
-        for (const pile of toys) {
-          const top = anchor.top - pile.prop.asset.height * pile.prop.scale;
-          const hit = this.crossing(prop, f, top, dt);
-          const contact = hit && Math.abs(hit.x - pile.x) < pile.half + prop.asset.width * prop.scale / 2;
-          if (contact && (!landing || hit.seconds <= landing.seconds) && (!stack || hit.seconds < stack.seconds)) {
-            stack = {...hit, top, pile};
-          }
-        }
-        if (stack) {
-          const {pile, x, top} = stack, radius = prop.asset.width * prop.scale / 2;
-          const left = pile.x - pile.half - radius, right = pile.x + pile.half + radius;
-          const edge = (x < pile.x ? [left, right] : [right, left]).find(next => this.fits(prop, anchor, next));
-          if (edge !== undefined) {
-            const seconds = Math.sqrt(2 * (anchor.top - top) / this.gravity(prop));
-            Object.assign(f, {x, y: top, vx: (edge - x) / seconds, vy: 0, slid: true});
-            prop.node.dataset.pileContact = pile.prop.id;
-            continue;
-          }
-        }
-      }
-      if (landing) {
-        this.place(prop, landing.surface, landing.x);
-        const impact = f.vy + this.gravity(prop) * landing.seconds;
-        f.impact ??= {x:landing.x, y:landing.surface.top, surface:landing.surface, speed:impact};
-        const rebound = impact * (prop.asset.bounce ?? (prop.asset.id === 'ball' ? .39 : 0));
-        if (rebound > 18 * prop.scale) {
-          const surface = landing.surface;
-          Object.assign(f, {x:landing.x,y:surface.top,vx:f.vx*.75,vy:-rebound,left:surface.left,top:surface.top,rebounds:(f.rebounds||0)+1});
-          prop.node.dataset.bounces = String(f.rebounds);
-          return surface;
-        }
-        prop.flight = null;
-        if (prop.ballMotion) {
-          prop.ballMotion.vx = f.vx * .55;
-        } else if (Math.abs(f.vx) > 12 * prop.scale && f.reason === 'throw') {
-          prop.ballMotion = {vx: f.vx * .25, fall: null};
-        }
-        prop.node.dataset.lastLanding = landing.surface.id;
-        if (f.reason === 'walk-off') prop.mouseMotion = {phase: 'pause', remaining: 600, turn: false};
-        return landing.surface;
-      }
-      f.x += f.vx * dt;
-      f.y += f.vy * dt + .5 * this.gravity(prop) * dt * dt;
-      f.vy += this.gravity(prop) * dt;
-      f.age += dt;
-    }
-    return anchor;
-  },
-  flutter(prop, anchor, flight, dt) {
-    const sway = Math.sin(flight.age * 10 + .7);
-    const steer = sway * 37 * prop.scale;
-    flight.vx += (steer - flight.vx) * (1 - Math.exp(-dt * 15));
-    flight.vy = Math.min((13 + 8 * (1 - Math.abs(sway))) * prop.scale, flight.vy * Math.exp(-dt * (flight.vy < 0 ? 3 : 1.1)));
-    if (flight.reason === 'spawn' || flight.reason === 'return') {
-      const half = prop.asset.width * prop.scale / 2;
-      flight.vx = Math.max((anchor.left + half - flight.x) / dt,
-        Math.min((anchor.right - half - flight.x) / dt, flight.vx));
-    }
-  },
-  lowerSupport(prop, surface, x, vx, surfaces, sameTree = false) {
-    return surfaces.find(candidate => {
-      const dy = candidate.top - surface.top;
-      return dy > 2 * prop.scale && dy <= 110 * prop.scale &&
-        (!sameTree || candidate.treeOwner === surface.treeOwner || candidate.toyHomeOwner === surface.treeOwner) &&
-        this.fits(prop, candidate, x + vx * Math.sqrt(2 * dy / this.gravity(prop)));
-    });
-  },
-  roll(prop, surface, dt, surfaces) {
-    const motion = prop.ballMotion, step = Math.max(0, Math.min(100, dt)) / 1000;
-    const radius = prop.asset.width * prop.scale / 2;
-    const pad = Math.max(radius, prop.asset.rolls || prop.asset.id === 'ball' ? 0 : 4 * prop.scale);
-    const left = surface.left + pad, right = surface.right - pad;
-    const oldX = left + (right - left) * prop.u;
-    const sign = Math.sign(motion.vx), friction = 60 * prop.scale;
-    const elapsed = Math.min(step, Math.abs(motion.vx) / friction);
-    const x = oldX + motion.vx * elapsed - .5 * sign * friction * elapsed ** 2;
-    motion.vx -= sign * friction * elapsed;
-    prop.spin = (prop.spin || 0) + (x - oldX) / radius;
-    if (x < left || x > right) {
-      const edge = sign < 0 ? left : right;
-      if (this.lowerSupport(prop, surface, edge, motion.vx, surfaces)) {
-        this.launch(prop, surface, {x: edge, y: surface.top}, motion.vx, 0, 'bop');
-        prop.node.dataset.lastDrop = surface.id;
-        return;
-      }
-      motion.vx *= -.35;
-    }
-    prop.u = Math.max(0, Math.min(1, (x - left) / Math.max(1, right - left)));
-    if (Math.abs(motion.vx) < prop.scale) prop.ballMotion = null;
-  }
+flightLimit: 60,
+gravity(prop) { return (prop.asset.flutter ? 44 : 400) * prop.scale; },
+fits(prop, surface, x) {
+const radius = prop.asset.width * prop.scale / 2;
+return surface.el?.isConnected !== false && x >= surface.left + radius && x <= surface.right - radius;
+},
+key(surface) { return surface.id.slice(surface.id.lastIndexOf(':') + 1); },
+bind(prop, surface) {
+prop.surfaceEl = surface.el;
+prop.surfaceSuffix = surface.id.slice(surface.id.indexOf(':'));
+prop.surfaceTree = surface.tree;
+},
+place(prop, surface, x) {
+const pad = Math.max(prop.asset.width * prop.scale / 2, prop.asset.rolls || prop.asset.id === 'ball' ? 0 : 4 * prop.scale);
+const span = Math.max(1, surface.right - surface.left - 2 * pad);
+this.bind(prop, surface);
+prop.u = Math.max(0, Math.min(1, (x - surface.left - pad) / span));
+prop.low = Math.max(0, prop.u - .18);
+prop.high = Math.min(1, prop.u + .18);
+prop.contactGeometry = null;
+},
+launch(prop, surface, point, vx = 0, vy = 0, reason = 'drop') {
+this.bind(prop, surface);
+const serial = prop.launchSerial = (prop.launchSerial ?? 0) + 1;
+prop.flight = {x: point.x, y: point.y, vx, vy, age: 0, left: surface.left, top: surface.top, reason, serial};
+if (reason === 'throw') prop.throwId = prop.id + ':' + ((prop.throws = (prop.throws || 0) + 1));
+prop.node.dataset.launch = reason;
+if (prop.asset.bounce || prop.asset.id === 'ball') prop.node.dataset.bounces = '0';
+},
+crossing(prop, motion, top, step) {
+const g = this.gravity(prop);
+const discriminant = motion.vy ** 2 + 2 * g * (top - motion.y);
+if (discriminant < 0) return;
+const seconds = (-motion.vy + Math.sqrt(discriminant)) / g;
+if (seconds < 0 || seconds > step) return;
+return {seconds, x: motion.x + motion.vx * seconds};
+},
+step(prop, anchor, activeMs, surfaces, toys = []) {
+const f = prop.flight;
+f.x += anchor.left - f.left;
+f.y += anchor.top - f.top;
+f.left = anchor.left;
+f.top = anchor.top;
+let remaining = Math.max(0, Math.min(100, activeMs)) / 1000;
+if (f.delay) {
+const wait = Math.min(f.delay, remaining);
+f.delay -= wait;
+remaining -= wait;
+}
+// A pop starts just above a checked placement. Crossing another card’s
+// geometry must not redirect that placement to an unrelated support.
+const landingSurfaces = f.reason === 'spawn' || f.reason === 'return' ? [anchor] : surfaces;
+const limit = this.flightLimit;
+while (remaining > 0 && f.age < limit) {
+const dt = Math.min(remaining, 1 / 60);
+remaining -= dt;
+if (prop.asset.flutter) this.flutter(prop, anchor, f, dt);
+let landing;
+for (const surface of landingSurfaces) {
+if (!f.rebounds && (f.reason === 'bop' || f.reason === 'walk-off') && surface.top <= anchor.top + .01) continue;
+const hit = this.crossing(prop, f, surface.top, dt);
+if (hit && this.fits(prop, surface, hit.x) && (!landing || hit.seconds < landing.seconds)) {
+landing = {...hit, surface};
+}
+}
+if (!f.slid && f.reason === 'spawn') {
+let stack;
+for (const pile of toys) {
+const top = anchor.top - pile.prop.asset.height * pile.prop.scale;
+const hit = this.crossing(prop, f, top, dt);
+const contact = hit && Math.abs(hit.x - pile.x) < pile.half + prop.asset.width * prop.scale / 2;
+if (contact && (!landing || hit.seconds <= landing.seconds) && (!stack || hit.seconds < stack.seconds)) {
+stack = {...hit, top, pile};
+}
+}
+if (stack) {
+const {pile, x, top} = stack, radius = prop.asset.width * prop.scale / 2;
+const left = pile.x - pile.half - radius, right = pile.x + pile.half + radius;
+const edge = (x < pile.x ? [left, right] : [right, left]).find(next => this.fits(prop, anchor, next));
+if (edge !== undefined) {
+const seconds = Math.sqrt(2 * (anchor.top - top) / this.gravity(prop));
+Object.assign(f, {x, y: top, vx: (edge - x) / seconds, vy: 0, slid: true});
+prop.node.dataset.pileContact = pile.prop.id;
+continue;
+}
+}
+}
+if (landing) {
+this.place(prop, landing.surface, landing.x);
+const impact = f.vy + this.gravity(prop) * landing.seconds;
+f.impact ??= {x:landing.x, y:landing.surface.top, surface:landing.surface, speed:impact};
+const rebound = impact * (prop.asset.bounce ?? (prop.asset.id === 'ball' ? .39 : 0));
+if (rebound > 18 * prop.scale) {
+const surface = landing.surface;
+Object.assign(f, {x:landing.x,y:surface.top,vx:f.vx*.75,vy:-rebound,left:surface.left,top:surface.top,rebounds:(f.rebounds||0)+1});
+prop.node.dataset.bounces = String(f.rebounds);
+return surface;
+}
+prop.flight = null;
+if (prop.ballMotion) {
+prop.ballMotion.vx = f.vx * .55;
+} else if (Math.abs(f.vx) > 12 * prop.scale && f.reason === 'throw') {
+prop.ballMotion = {vx: f.vx * .25, fall: null};
+}
+prop.node.dataset.lastLanding = landing.surface.id;
+if (f.reason === 'walk-off') prop.mouseMotion = {phase: 'pause', remaining: 600, turn: false};
+return landing.surface;
+}
+f.x += f.vx * dt;
+f.y += f.vy * dt + .5 * this.gravity(prop) * dt * dt;
+f.vy += this.gravity(prop) * dt;
+f.age += dt;
+}
+return anchor;
+},
+flutter(prop, anchor, flight, dt) {
+const sway = Math.sin(flight.age * 10 + .7);
+const steer = sway * 37 * prop.scale;
+flight.vx += (steer - flight.vx) * (1 - Math.exp(-dt * 15));
+flight.vy = Math.min((13 + 8 * (1 - Math.abs(sway))) * prop.scale, flight.vy * Math.exp(-dt * (flight.vy < 0 ? 3 : 1.1)));
+if (flight.reason === 'spawn' || flight.reason === 'return') {
+const half = prop.asset.width * prop.scale / 2;
+flight.vx = Math.max((anchor.left + half - flight.x) / dt,
+Math.min((anchor.right - half - flight.x) / dt, flight.vx));
+}
+},
+lowerSupport(prop, surface, x, vx, surfaces, sameTree = false) {
+return surfaces.find(candidate => {
+const dy = candidate.top - surface.top;
+return dy > 2 * prop.scale && dy <= 110 * prop.scale &&
+(!sameTree || candidate.treeOwner === surface.treeOwner || candidate.toyHomeOwner === surface.treeOwner) &&
+this.fits(prop, candidate, x + vx * Math.sqrt(2 * dy / this.gravity(prop)));
+});
+},
+roll(prop, surface, dt, surfaces) {
+const motion = prop.ballMotion, step = Math.max(0, Math.min(100, dt)) / 1000;
+const radius = prop.asset.width * prop.scale / 2;
+const pad = Math.max(radius, prop.asset.rolls || prop.asset.id === 'ball' ? 0 : 4 * prop.scale);
+const left = surface.left + pad, right = surface.right - pad;
+const oldX = left + (right - left) * prop.u;
+const sign = Math.sign(motion.vx), friction = 60 * prop.scale;
+const elapsed = Math.min(step, Math.abs(motion.vx) / friction);
+const x = oldX + motion.vx * elapsed - .5 * sign * friction * elapsed ** 2;
+motion.vx -= sign * friction * elapsed;
+prop.spin = (prop.spin || 0) + (x - oldX) / radius;
+if (x < left || x > right) {
+const edge = sign < 0 ? left : right;
+if (this.lowerSupport(prop, surface, edge, motion.vx, surfaces)) {
+this.launch(prop, surface, {x: edge, y: surface.top}, motion.vx, 0, 'bop');
+prop.node.dataset.lastDrop = surface.id;
+return;
+}
+motion.vx *= -.35;
+}
+prop.u = Math.max(0, Math.min(1, (x - left) / Math.max(1, right - left)));
+if (Math.abs(motion.vx) < prop.scale) prop.ballMotion = null;
+}
 };
 
 const propPhysicsSurfaces = new WeakMap();
 window.pixelCatPropWorldV1 = {
-  surfaces(cat) {
-    const source = cat.surfaces;
-    if (!source) return [];
-    let surfaces = propPhysicsSurfaces.get(source);
-    if (!surfaces) {
-      surfaces = source.filter(s => !s.home && !s.bed && !s.foodOwner && !s.iglooRoof &&
-        (!s.internal || s.toyHomeOwner)).sort((a, b) => a.top - b.top);
-      propPhysicsSurfaces.set(source, surfaces);
-    }
-    return surfaces;
-  },
-  spawnPlacement(cat, asset, props) {
-    const scale = cat.worldScale || cat.scale;
-    const pad = Math.max(4, asset.width / 2) * scale;
-    const card = cat.shadowRoot?.querySelector('ha-card');
-    const candidates = this.surfaces(cat).filter(s => !s.narrow && !s.candidate &&
-      (s.toyHomeOwner || s.el !== card && s.el !== cat) &&
-      s.el?.isConnected !== false && s.top >= (asset.flutter ? 23 : 8) * scale + asset.height * scale &&
-      s.top < (window.innerHeight || 2000) - 8 &&
-      Math.min(s.right, window.innerWidth || Infinity) - Math.max(s.left, 0) > 2 * pad);
-    const count = surface => props.filter(p => p.householdUntil !== undefined && p.householdFadeAt === undefined &&
-      p.surfaceEl === surface.el && p.surfaceSuffix === surface.id.slice(surface.id.indexOf(':'))).length;
-    const home = candidates.find(s => s.toyHomeOwner === cat);
-    const homePoint = home && this.spawnPoint(home, pad, scale);
-    if (homePoint && count(home) < 2) return homePoint;
-    const nearby = window.pixelCatHouseholdV1.nearbySurfaces(cat, candidates, true);
-    let placement = homePoint, bestCount = homePoint ? count(home) : Infinity;
-    for (const surface of nearby) {
-      const occupied = count(surface);
-      if (occupied >= bestCount) continue;
-      const point = this.spawnPoint(surface, pad, scale);
-      if (point) {
-        placement = point;
-        bestCount = occupied;
-        if (occupied === 0) break;
-      }
-    }
-    return placement;
-  },
-  spawnPoint(surface, pad, scale) {
-    const left = Math.max(surface.left, 0) + pad;
-    const right = Math.min(surface.right, window.innerWidth || Infinity) - pad;
-    if (right < left) return;
-    const owner = surface.toyHomeOwner;
-    if (!owner) return {surface, x: left + (right - left) * (.15 + .7 * Math.random())};
-    const home = owner.home, cell = owner.worldScale || owner.scale;
-    const bed = window.pixelCatSetupV1?.bed(owner, window.pixelCatRoamingExtrasV1 || {});
-    const tree = window.pixelCatTreeV1?.geometry?.(owner);
-    const furniture = [
-      bed && [home.left - 4 + 22 * cell, home.left - 4 + (22 + bed.width) * cell],
-      owner.homePost && [home.left + owner.homePost.offset * cell,
-        home.left + (owner.homePost.offset + owner.homePost.asset.width) * cell],
-      owner.foodBowl && [home.left + 6 * cell, home.left + 12 * cell],
-      tree && [tree.x, home.right + 4],
-    ].filter(Boolean);
-    const clear = [];
-    for (let x = left; x <= right; x += scale) {
-      if (furniture.every(([start, end]) => x + pad <= start || x - pad >= end)) clear.push(x);
-    }
-    if (clear.length) return {surface, x: clear[Math.floor(Math.random() * clear.length)]};
-  },
-  entry(cat, prop, surface, point, reason = 'spawn') {
-    if (window.pixelCatEffectsV1?.reduced()) return;
-    const lift = {x: point.x, y: point.y - (prop.asset.flutter ? 23 : 8) * prop.scale};
-    window.pixelCatPropMotionV1.launch(prop, surface, lift, 0, 0, reason);
-    prop.flight.delay = reason === 'spawn' ? prop.entryDelay || 0 : 0;
-    prop.flight.popPending = true;
-    window.pixelCatPopV1?.(cat, {point: lift, surface, scale: prop.scale, seed: prop.id + reason});
-  },
-  disturb(source, prop, flight, point, surface, t, pop) {
-    const kind = pop ? 'Nearby toy pop' : 'Nearby toy landing';
-    const strength = pop ? .45 : Math.max(.12, Math.min(1, point.speed / (82 * prop.scale)));
-    for (const cat of source.propScene?.members ?? []) {
-      if (!cat.active || cat.root !== source.root || cat.paused || cat.suspended || cat.layoutPaused ||
-          cat.userHeld || cat.stranded || !cat.config.prop_reactions || cat.pendingStartle ||
-          cat.motion?.kind === 'startle' || t < (cat.nextLandingReactionAt ?? 0) || !cat.support) continue;
-      if (!pop && (flight.reason === 'mouth' && prop.lastInteractor === cat.ownerKey ||
-          flight.reason === 'bop' && prop.node.dataset.lastStrike === cat.ownerKey)) continue;
-      const scale = Math.max(cat.scale, prop.scale);
-      const vertical = Math.abs(surface.top - cat.support.top);
-      const distance = Math.hypot(point.x - (cat.x + 12 * cat.scale), vertical) / scale;
-      if (vertical > 7 * scale || distance >= 28) continue;
-      const proximity = 1 - distance / 28;
-      if (cat.ensureMood().random() >= (.13 + .48 * strength) * (.4 + .6 * proximity)) continue;
-      cat.receiveDisturbance({id:prop.id + '/' + flight.serial + (pop ? '/pop' : '/impact'), kind,
-        source:prop.id, subject:prop.id, x:point.x, y:point.y, surfaceId:surface.id,
-        intensity:strength * (.55 + .45 * proximity)}, t);
-    }
-  },
-  treeMouse(cat) {
-    const upper = this.surfaces(cat).find(s => s.treeOwner === cat && s.tree);
-    if (!upper) return;
-    const scene = cat.ensurePropScene();
-    if (scene.props.filter(p => p.householdUntil !== undefined).length >= 24) return;
-    const toy = scene.spawn(cat, 'toy_mouse', {surface: upper, u: .94}, true);
-    if (!toy) return;
-    Object.assign(toy, {moving: true, direction: 1, mouseSeed: 1,
-      mouseMotion: {phase: 'move', remaining: 5000}, householdUntil: performance.now() + 300000});
-    return toy;
-  },
-  recover(cat, prop) {
-    if (!prop.spawnAnchor || !prop.flight && !prop.held && !prop.lastPoint) return;
-    const anchor = prop.spawnAnchor, motion = window.pixelCatPropMotionV1;
-    const pad = Math.max(4, prop.asset.width / 2) * prop.scale;
-    const surfaces = this.surfaces(cat);
-    const flight = prop.flight, last = prop.held || flight || prop.lastPoint;
-    const original = surfaces.find(s => s.el === anchor.el && motion.key(s) === anchor.level);
-    const points = surfaces.filter(s => !s.candidate && !s.narrow && s.el?.isConnected !== false &&
-      s.right - s.left > 2 * pad).sort((a, b) => {
-      const distance = s => Math.hypot(Math.max(s.left - last.x, last.x - s.right, 0), s.top - last.y);
-      return distance(a) - distance(b);
-    });
-    const target = [original, ...points.slice(0, 8)].filter(Boolean)
-      .reduce((point, s) => point ?? this.spawnPoint(s, pad, prop.scale), undefined);
-    if (!target) return;
-    const {surface} = target;
-    const savedX = surface.left + (surface.right - surface.left) * anchor.fraction;
-    const x = surface === original && !surface.toyHomeOwner && motion.fits(prop, surface, savedX)
-      ? savedX : target.x;
-    prop.flight = prop.held = prop.ballMotion = null;
-    motion.place(prop, surface, x);
-    // Only a player throw gets an animated return, and only once for that throw.
-    if (flight?.reason === 'throw' && prop.returnedThrow !== prop.throwId) {
-      prop.returnedThrow = prop.throwId;
-      this.entry(cat, prop, surface, {x, y: surface.top}, 'return');
-    } else {
-      prop.node.dataset.lastLanding = surface.id;
-    }
-    return surface;
-  },
-  notice(cat, t) {
-    const social = cat.social;
-    if (!cat.propScene || !social?.propMemory || cat.config.toy_hunting === false || cat.paused || cat.userHeld ||
-        cat.motion || cat.route?.length || cat.goal || cat.command || cat.play || cat.previewPose ||
-        cat.carriedToy || cat.mouthAction || social.episode || !['sit','sithead','perch','look','glance'].includes(cat.idle?.pose) ||
-        t < (cat.airToyCheckAt ?? 0)) return;
-    cat.airToyCheckAt = t + 180;
-    const seen = [...social.propMemory.values()].find(p => p.throwing && social.clock - p.observedAt < 240 &&
-      p.throwId !== cat.lastAirToy && Math.hypot(p.x - cat.x - 12 * cat.scale, p.y - cat.y) < 76 * cat.scale);
-    if (!seen) return;
-    cat.lastAirToy = seen.throwId;
-    cat.airToyCheckAt = t + 3000;
-    const choice = cat.ensureMood().random();
-    if (choice >= .75) return;
-    const prop = cat.propScene.props.find(p => p.id === seen.id && p.flight?.reason === 'throw');
-    if (!prop) return;
-    const motion = window.pixelCatPropMotionV1;
-    if (choice < .35) {
-      const estimate = this.surfaces(cat).map(surface => ({
-        surface, hit: motion.crossing(prop, seen, surface.top, .8),
-      })).filter(({surface, hit}) => hit && motion.fits(prop, surface, hit.x))
-        .sort((a, b) => a.hit.seconds - b.hit.seconds)[0];
-      const target = estimate?.surface;
-      const surface = target?.toyHomeOwner === cat ? cat.home : target?.toyHomeOwner ? null : target;
-      if (surface) {
-        const {hit} = estimate;
-        const route = cat.pathTo(surface);
-        if (route && cat.pathTo(cat.home, surface)) {
-          const x = Math.max(surface.min, Math.min(surface.max, Math.round((hit.x - 12 * cat.scale) / cat.scale) * cat.scale));
-          cat.route = [...route, {settle: true, surface, x}];
-          cat.urgency = 'interested';
-          cat.deadline = t + 1200;
-          cat.setAttribute('data-air-toy', 'follow');
-          return;
-        }
-      }
-    }
-    cat.facing = seen.x >= cat.x + 12 * cat.scale ? 1 : -1;
-    cat.previewPose = 'look';
-    cat.forcedIdleUntil = cat.deadline = t + 1100;
-    cat.idle.poseUntil = t;
-    cat.setAttribute('data-air-toy', 'watch');
-  },
-  step(cat, prop, surface, dt, point, pile, t = performance.now()) {
-    const motion = window.pixelCatPropMotionV1;
-    const surfaces = this.surfaces(cat);
-    if (!prop.mouseMotion?.turn) prop.edgeTrial = null;
-    if (!dt) {if(prop.flight)motion.step(prop,surface,0,surfaces);return surface;}
-    if (!prop.flight && prop.ballMotion) motion.roll(prop, surface, dt, surfaces);
-    if (!prop.flight && surface.tree && prop.moving && !prop.carrier && prop.mouseMotion?.turn &&
-        prop.edgeTrial !== prop.mouseMotion && (prop.u <= .001 || prop.u >= .999)) {
-      prop.edgeTrial = prop.mouseMotion;
-      // An edge choice is made once per rest, independently of the cats.
-      const x = prop.direction > 0 ? surface.right - prop.asset.width * prop.scale / 2 :
-        surface.left + prop.asset.width * prop.scale / 2;
-      if (Math.abs(x - point.x) <= 7 * prop.scale && (prop.mouseSeed % 3) === 0 &&
-          motion.lowerSupport(prop, surface, x, prop.direction * 8 * prop.scale, surfaces, true)) {
-        motion.launch(prop, surface, {x, y: surface.top}, prop.direction * 8 * prop.scale, 0, 'walk-off');
-      }
-    }
-    const starting = prop.flight;
-    if (!starting) return surface;
-    if (starting.popPending) {
-      starting.popPending = false;
-      this.disturb(cat, prop, starting, starting, surface, t, true);
-    }
-    const next = motion.step(prop, surface, dt, surfaces, pile);
-    if (starting.impact && !starting.impactSent) {
-      starting.impactSent = true;
-      this.disturb(cat, prop, starting, starting.impact, starting.impact.surface, t, false);
-    }
-    const flight = prop.flight;
-    if (!flight) return next;
-    const belowLaunchArea = flight.y > next.top + 160 * prop.scale;
-    const belowAllLandings = belowLaunchArea &&
-      !surfaces.some(s => s.top >= flight.y && s.el?.isConnected !== false);
-    if (flight.age >= motion.flightLimit || belowAllLandings) {
-      const recovered = this.recover(cat, prop);
-      if (recovered) return recovered;
-      prop.expired = true;
-    }
-    return next;
-  },
+surfaces(cat) {
+const source = cat.surfaces;
+if (!source) return [];
+let surfaces = propPhysicsSurfaces.get(source);
+if (!surfaces) {
+surfaces = source.filter(s => !s.home && !s.bed && !s.foodOwner && !s.iglooRoof &&
+(!s.internal || s.toyHomeOwner)).sort((a, b) => a.top - b.top);
+propPhysicsSurfaces.set(source, surfaces);
+}
+return surfaces;
+},
+spawnPlacement(cat, asset, props) {
+const scale = cat.worldScale || cat.scale;
+const pad = Math.max(4, asset.width / 2) * scale;
+const card = cat.shadowRoot?.querySelector('ha-card');
+const candidates = this.surfaces(cat).filter(s => !s.narrow && !s.candidate &&
+(s.toyHomeOwner || s.el !== card && s.el !== cat) &&
+s.el?.isConnected !== false && s.top >= (asset.flutter ? 23 : 8) * scale + asset.height * scale &&
+s.top < (window.innerHeight || 2000) - 8 &&
+Math.min(s.right, window.innerWidth || Infinity) - Math.max(s.left, 0) > 2 * pad);
+const count = surface => props.filter(p => p.householdUntil !== undefined && p.householdFadeAt === undefined &&
+p.surfaceEl === surface.el && p.surfaceSuffix === surface.id.slice(surface.id.indexOf(':'))).length;
+const home = candidates.find(s => s.toyHomeOwner === cat);
+const homePoint = home && this.spawnPoint(home, pad, scale);
+if (homePoint && count(home) < 2) return homePoint;
+const nearby = window.pixelCatHouseholdV1.nearbySurfaces(cat, candidates, true);
+let placement = homePoint, bestCount = homePoint ? count(home) : Infinity;
+for (const surface of nearby) {
+const occupied = count(surface);
+if (occupied >= bestCount) continue;
+const point = this.spawnPoint(surface, pad, scale);
+if (point) {
+placement = point;
+bestCount = occupied;
+if (occupied === 0) break;
+}
+}
+return placement;
+},
+spawnPoint(surface, pad, scale) {
+const left = Math.max(surface.left, 0) + pad;
+const right = Math.min(surface.right, window.innerWidth || Infinity) - pad;
+if (right < left) return;
+const owner = surface.toyHomeOwner;
+if (!owner) return {surface, x: left + (right - left) * (.15 + .7 * Math.random())};
+const home = owner.home, cell = owner.worldScale || owner.scale;
+const bed = window.pixelCatSetupV1?.bed(owner, window.pixelCatRoamingExtrasV1 || {});
+const tree = window.pixelCatTreeV1?.geometry?.(owner);
+const furniture = [
+bed && [home.left - 4 + 22 * cell, home.left - 4 + (22 + bed.width) * cell],
+owner.homePost && [home.left + owner.homePost.offset * cell,
+home.left + (owner.homePost.offset + owner.homePost.asset.width) * cell],
+owner.foodBowl && [home.left + 6 * cell, home.left + 12 * cell],
+tree && [tree.x, home.right + 4],
+].filter(Boolean);
+const clear = [];
+for (let x = left; x <= right; x += scale) {
+if (furniture.every(([start, end]) => x + pad <= start || x - pad >= end)) clear.push(x);
+}
+if (clear.length) return {surface, x: clear[Math.floor(Math.random() * clear.length)]};
+},
+entry(cat, prop, surface, point, reason = 'spawn') {
+if (window.pixelCatEffectsV1?.reduced()) return;
+const lift = {x: point.x, y: point.y - (prop.asset.flutter ? 23 : 8) * prop.scale};
+window.pixelCatPropMotionV1.launch(prop, surface, lift, 0, 0, reason);
+prop.flight.delay = reason === 'spawn' ? prop.entryDelay || 0 : 0;
+prop.flight.popPending = true;
+window.pixelCatPopV1?.(cat, {point: lift, surface, scale: prop.scale, seed: prop.id + reason});
+},
+disturb(source, prop, flight, point, surface, t, pop) {
+const kind = pop ? 'Nearby toy pop' : 'Nearby toy landing';
+const strength = pop ? .45 : Math.max(.12, Math.min(1, point.speed / (82 * prop.scale)));
+for (const cat of source.propScene?.members ?? []) {
+if (!cat.active || cat.root !== source.root || cat.paused || cat.suspended || cat.layoutPaused ||
+cat.userHeld || cat.stranded || !cat.config.prop_reactions || cat.pendingStartle ||
+cat.motion?.kind === 'startle' || t < (cat.nextLandingReactionAt ?? 0) || !cat.support) continue;
+if (!pop && (flight.reason === 'mouth' && prop.lastInteractor === cat.ownerKey ||
+flight.reason === 'bop' && prop.node.dataset.lastStrike === cat.ownerKey)) continue;
+const scale = Math.max(cat.scale, prop.scale);
+const vertical = Math.abs(surface.top - cat.support.top);
+const distance = Math.hypot(point.x - (cat.x + 12 * cat.scale), vertical) / scale;
+if (vertical > 7 * scale || distance >= 28) continue;
+const proximity = 1 - distance / 28;
+if (cat.ensureMood().random() >= (.13 + .48 * strength) * (.4 + .6 * proximity)) continue;
+cat.receiveDisturbance({id:prop.id + '/' + flight.serial + (pop ? '/pop' : '/impact'), kind,
+source:prop.id, subject:prop.id, x:point.x, y:point.y, surfaceId:surface.id,
+intensity:strength * (.55 + .45 * proximity)}, t);
+}
+},
+treeMouse(cat) {
+const upper = this.surfaces(cat).find(s => s.treeOwner === cat && s.tree);
+if (!upper) return;
+const scene = cat.ensurePropScene();
+if (scene.props.filter(p => p.householdUntil !== undefined).length >= 24) return;
+const toy = scene.spawn(cat, 'toy_mouse', {surface: upper, u: .94}, true);
+if (!toy) return;
+Object.assign(toy, {moving: true, direction: 1, mouseSeed: 1,
+mouseMotion: {phase: 'move', remaining: 5000}, householdUntil: performance.now() + 300000});
+return toy;
+},
+recover(cat, prop) {
+if (!prop.spawnAnchor || !prop.flight && !prop.held && !prop.lastPoint) return;
+const anchor = prop.spawnAnchor, motion = window.pixelCatPropMotionV1;
+const pad = Math.max(4, prop.asset.width / 2) * prop.scale;
+const surfaces = this.surfaces(cat);
+const flight = prop.flight, last = prop.held || flight || prop.lastPoint;
+const original = surfaces.find(s => s.el === anchor.el && motion.key(s) === anchor.level);
+const points = surfaces.filter(s => !s.candidate && !s.narrow && s.el?.isConnected !== false &&
+s.right - s.left > 2 * pad).sort((a, b) => {
+const distance = s => Math.hypot(Math.max(s.left - last.x, last.x - s.right, 0), s.top - last.y);
+return distance(a) - distance(b);
+});
+const target = [original, ...points.slice(0, 8)].filter(Boolean)
+.reduce((point, s) => point ?? this.spawnPoint(s, pad, prop.scale), undefined);
+if (!target) return;
+const {surface} = target;
+const savedX = surface.left + (surface.right - surface.left) * anchor.fraction;
+const x = surface === original && !surface.toyHomeOwner && motion.fits(prop, surface, savedX)
+? savedX : target.x;
+prop.flight = prop.held = prop.ballMotion = null;
+motion.place(prop, surface, x);
+// Only a player throw gets an animated return, and only once for that throw.
+if (flight?.reason === 'throw' && prop.returnedThrow !== prop.throwId) {
+prop.returnedThrow = prop.throwId;
+this.entry(cat, prop, surface, {x, y: surface.top}, 'return');
+} else {
+prop.node.dataset.lastLanding = surface.id;
+}
+return surface;
+},
+notice(cat, t) {
+const social = cat.social;
+if (!cat.propScene || !social?.propMemory || cat.config.toy_hunting === false || cat.paused || cat.userHeld ||
+cat.motion || cat.route?.length || cat.goal || cat.command || cat.play || cat.previewPose ||
+cat.carriedToy || cat.mouthAction || social.episode || !['sit','sithead','perch','look','glance'].includes(cat.idle?.pose) ||
+t < (cat.airToyCheckAt ?? 0)) return;
+cat.airToyCheckAt = t + 180;
+const seen = [...social.propMemory.values()].find(p => p.throwing && social.clock - p.observedAt < 240 &&
+p.throwId !== cat.lastAirToy && Math.hypot(p.x - cat.x - 12 * cat.scale, p.y - cat.y) < 76 * cat.scale);
+if (!seen) return;
+cat.lastAirToy = seen.throwId;
+cat.airToyCheckAt = t + 3000;
+const choice = cat.ensureMood().random();
+if (choice >= .75) return;
+const prop = cat.propScene.props.find(p => p.id === seen.id && p.flight?.reason === 'throw');
+if (!prop) return;
+const motion = window.pixelCatPropMotionV1;
+if (choice < .35) {
+const estimate = this.surfaces(cat).map(surface => ({
+surface, hit: motion.crossing(prop, seen, surface.top, .8),
+})).filter(({surface, hit}) => hit && motion.fits(prop, surface, hit.x))
+.sort((a, b) => a.hit.seconds - b.hit.seconds)[0];
+const target = estimate?.surface;
+const surface = target?.toyHomeOwner === cat ? cat.home : target?.toyHomeOwner ? null : target;
+if (surface) {
+const {hit} = estimate;
+const route = cat.pathTo(surface);
+if (route && cat.pathTo(cat.home, surface)) {
+const x = Math.max(surface.min, Math.min(surface.max, Math.round((hit.x - 12 * cat.scale) / cat.scale) * cat.scale));
+cat.route = [...route, {settle: true, surface, x}];
+cat.urgency = 'interested';
+cat.deadline = t + 1200;
+cat.setAttribute('data-air-toy', 'follow');
+return;
+}
+}
+}
+cat.facing = seen.x >= cat.x + 12 * cat.scale ? 1 : -1;
+cat.previewPose = 'look';
+cat.forcedIdleUntil = cat.deadline = t + 1100;
+cat.idle.poseUntil = t;
+cat.setAttribute('data-air-toy', 'watch');
+},
+step(cat, prop, surface, dt, point, pile, t = performance.now()) {
+const motion = window.pixelCatPropMotionV1;
+const surfaces = this.surfaces(cat);
+if (!prop.mouseMotion?.turn) prop.edgeTrial = null;
+if (!dt) {if(prop.flight)motion.step(prop,surface,0,surfaces);return surface;}
+if (!prop.flight && prop.ballMotion) motion.roll(prop, surface, dt, surfaces);
+if (!prop.flight && surface.tree && prop.moving && !prop.carrier && prop.mouseMotion?.turn &&
+prop.edgeTrial !== prop.mouseMotion && (prop.u <= .001 || prop.u >= .999)) {
+prop.edgeTrial = prop.mouseMotion;
+// An edge choice is made once per rest, independently of the cats.
+const x = prop.direction > 0 ? surface.right - prop.asset.width * prop.scale / 2 :
+surface.left + prop.asset.width * prop.scale / 2;
+if (Math.abs(x - point.x) <= 7 * prop.scale && (prop.mouseSeed % 3) === 0 &&
+motion.lowerSupport(prop, surface, x, prop.direction * 8 * prop.scale, surfaces, true)) {
+motion.launch(prop, surface, {x, y: surface.top}, prop.direction * 8 * prop.scale, 0, 'walk-off');
+}
+}
+const starting = prop.flight;
+if (!starting) return surface;
+if (starting.popPending) {
+starting.popPending = false;
+this.disturb(cat, prop, starting, starting, surface, t, true);
+}
+const next = motion.step(prop, surface, dt, surfaces, pile);
+if (starting.impact && !starting.impactSent) {
+starting.impactSent = true;
+this.disturb(cat, prop, starting, starting.impact, starting.impact.surface, t, false);
+}
+const flight = prop.flight;
+if (!flight) return next;
+const belowLaunchArea = flight.y > next.top + 160 * prop.scale;
+const belowAllLandings = belowLaunchArea &&
+!surfaces.some(s => s.top >= flight.y && s.el?.isConnected !== false);
+if (flight.age >= motion.flightLimit || belowAllLandings) {
+const recovered = this.recover(cat, prop);
+if (recovered) return recovered;
+prop.expired = true;
+}
+return next;
+},
 };
 
 function toyGrabRipple({clientX, clientY}) {
-  const cue = document.createElement('div');
-  cue.dataset.pixelCatGrabRipple = 'ready';
-  cue.setAttribute('aria-hidden', 'true');
-  cue.style.cssText = 'position:fixed;pointer-events:none;z-index:12;transform:translate(-50%,-50%);width:58px;height:58px';
-  const ring = document.createElement('span');
-  ring.style.cssText = 'position:absolute;inset:0;box-sizing:border-box;border:3px solid white;border-radius:50%;box-shadow:0 0 0 2px #233745,inset 0 0 0 2px #233745';
-  const echo = ring.cloneNode();
-  cue.append(ring, echo);
-  document.body.append(cue);
-  echo.animate([{transform:'scale(1)', opacity:1}, {transform:'scale(1.65)', opacity:0}],
-    {duration:380, easing:'ease-out', fill:'forwards'});
-  const move = (x, y) => {
-    cue.style.left = x + 'px';
-    cue.style.top = y + 'px';
-  };
-  move(clientX, clientY);
-  return {
-    hold({clientX, clientY}) {
-      if (cue.dataset.pixelCatGrabRipple === 'ready') {
-        cue.dataset.pixelCatGrabRipple = 'held';
-        ring.style.borderColor = '#a2f8de';
-      }
-      move(clientX, clientY);
-    },
-    remove() { cue.remove(); },
-  };
+const cue = document.createElement('div');
+cue.dataset.pixelCatGrabRipple = 'ready';
+cue.setAttribute('aria-hidden', 'true');
+cue.style.cssText = 'position:fixed;pointer-events:none;z-index:12;transform:translate(-50%,-50%);width:58px;height:58px';
+const ring = document.createElement('span');
+ring.style.cssText = 'position:absolute;inset:0;box-sizing:border-box;border:3px solid white;border-radius:50%;box-shadow:0 0 0 2px #233745,inset 0 0 0 2px #233745';
+const echo = ring.cloneNode();
+cue.append(ring, echo);
+document.body.append(cue);
+echo.animate([{transform:'scale(1)', opacity:1}, {transform:'scale(1.65)', opacity:0}],
+{duration:380, easing:'ease-out', fill:'forwards'});
+const move = (x, y) => {
+cue.style.left = x + 'px';
+cue.style.top = y + 'px';
+};
+move(clientX, clientY);
+return {
+hold({clientX, clientY}) {
+if (cue.dataset.pixelCatGrabRipple === 'ready') {
+cue.dataset.pixelCatGrabRipple = 'held';
+ring.style.borderColor = '#a2f8de';
+}
+move(clientX, clientY);
+},
+remove() { cue.remove(); },
+};
 }
 
 window.pixelCatPropGestureV1 = {
-  bind(toy, scene) {
-    const node = toy.node;
-    const canStart = () => !toy.flight && !toy.ballMotion && !toy.carrier && !toy.claimedBy &&
-      toy.householdFadeAt === undefined && !window.pixelCatEffectsV1?.reduced();
-    const actor = () => [...scene.members].find(cat => cat.active && !cat.paused && !cat.blocked?.());
-    const touchHoldMs = 280;
-    let gesture;
-    const finish = (event, cancelled) => {
-      if (!gesture || event.pointerId !== undefined && event.pointerId !== gesture.id) return;
-      const {id, samples, moved, touch, timer, cue} = gesture;
-      if (timer !== undefined) clearTimeout(timer);
-      cue?.remove();
-      gesture = null;
-      if (touch) scene.onTouchToyGesture?.('end', id);
-      if (!moved) return;
-      const held = toy.held;
-      toy.held = null;
-      if (node.hasPointerCapture?.(id)) node.releasePointerCapture(id);
-      if (!held) return;
-      const cat = actor(), props = window.pixelCatPropWorldV1, motion = window.pixelCatPropMotionV1;
-      const surface = cat && props.surfaces(cat).find(s => s.el === toy.surfaceEl &&
-        (s.id.slice(s.id.indexOf(':')) === toy.surfaceSuffix || s.tree && s.tree === toy.surfaceTree));
-      if (!surface) return;
-      if (cancelled) return;
-      const last = samples.at(-1), first = samples.find(s => last.t - s.t <= 100) || last;
-      const seconds = Math.max(.016, (last.t - first.t) / 1000);
-      const clamp = (v, limit) => Math.max(-limit, Math.min(limit, v));
-      const releaseStale = performance.now() - last.t > 100;
-      const vx = releaseStale ? 0 : clamp((last.x - first.x) / seconds, 190 * toy.scale);
-      const vy = releaseStale ? 0 : clamp((last.y - first.y) / seconds, 140 * toy.scale);
-      const toss = Math.hypot(vx, vy) >= 25 * toy.scale;
-      motion.launch(toy, surface, held, vx, toss ? Math.min(vy, -22 * toy.scale) : 0, 'throw');
-      event.preventDefault?.();
-      event.stopPropagation?.();
-    };
-    node.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || event.isPrimary === false || !canStart() || !actor()) return;
-      const rect = node.getBoundingClientRect();
-      const touch = event.pointerType === 'touch';
-      gesture = {id: event.pointerId, dx: rect.left + rect.width / 2 - event.clientX,
-        dy: rect.bottom - event.clientY, touch, samples: [{x: event.clientX, y: event.clientY, t: performance.now()}]};
-      if (!touch) node.setPointerCapture(event.pointerId);
-      else {
-        const press = gesture;
-        const ready = () => gesture === press && canStart() && !!actor();
-        if (scene.onTouchToyGesture) {
-          scene.onTouchToyGesture('press', event.pointerId, event, touchHoldMs, ready);
-        } else {
-          const point = {clientX:event.clientX, clientY:event.clientY};
-          press.timer = setTimeout(() => {
-            if (ready() && !press.cue) press.cue = toyGrabRipple(point);
-          }, touchHoldMs);
-        }
-      }
-    });
-    node.addEventListener('pointermove', event => {
-      if (gesture?.id !== event.pointerId) return;
-      const {samples} = gesture, first = samples[0];
-      if (!gesture.moved) {
-        if (Math.hypot(event.clientX - first.x, event.clientY - first.y) < 6) return;
-        if (!canStart() || gesture.touch && performance.now() - first.t < touchHoldMs) {
-          finish(event, true);
-          return;
-        }
-        gesture.moved = true;
-        if (gesture.touch) node.setPointerCapture(event.pointerId);
-        node.focus?.({preventScroll: true});
-      }
-      toy.held = {x: event.clientX + gesture.dx, y: event.clientY + gesture.dy};
-      if (gesture.touch) {
-        if (scene.onTouchToyGesture) scene.onTouchToyGesture('hold', event.pointerId, event);
-        else {
-          gesture.cue ??= toyGrabRipple({clientX:first.x, clientY:first.y});
-          gesture.cue.hold(event);
-        }
-      }
-      samples.push({x: event.clientX, y: event.clientY, t: performance.now()});
-      if (samples.length > 8) samples.shift();
-      const previous=samples.at(-2),elapsed=Math.max(.016,(samples.at(-1).t-previous.t)/1000);
-      toy.held.at=samples.at(-1).t;
-      toy.held.vx=(event.clientX-previous.x)/elapsed;toy.held.vy=(event.clientY-previous.y)/elapsed;
-      event.preventDefault();
-    });
-    node.addEventListener('touchmove', event => {
-      if (gesture?.touch && gesture.moved && event.cancelable) event.preventDefault();
-    }, {passive:false});
-    node.addEventListener('pointerup', event => finish(event, false));
-    node.addEventListener('pointercancel', event => finish(event, true));
-    node.addEventListener('lostpointercapture', event => finish(event, true));
-    node.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && gesture) finish(event, true);
-    });
-    toy.cancelHold = () => finish({}, true);
-  },
+bind(toy, scene) {
+const node = toy.node;
+const canStart = () => !toy.flight && !toy.ballMotion && !toy.carrier && !toy.claimedBy &&
+toy.householdFadeAt === undefined && !window.pixelCatEffectsV1?.reduced();
+const actor = () => [...scene.members].find(cat => cat.active && !cat.paused && !cat.blocked?.());
+const touchHoldMs = 280;
+let gesture;
+const finish = (event, cancelled) => {
+if (!gesture || event.pointerId !== undefined && event.pointerId !== gesture.id) return;
+const {id, samples, moved, touch, timer, cue} = gesture;
+if (timer !== undefined) clearTimeout(timer);
+cue?.remove();
+gesture = null;
+if (touch) scene.onTouchToyGesture?.('end', id);
+if (!moved) return;
+const held = toy.held;
+toy.held = null;
+if (node.hasPointerCapture?.(id)) node.releasePointerCapture(id);
+if (!held) return;
+const cat = actor(), props = window.pixelCatPropWorldV1, motion = window.pixelCatPropMotionV1;
+const surface = cat && props.surfaces(cat).find(s => s.el === toy.surfaceEl &&
+(s.id.slice(s.id.indexOf(':')) === toy.surfaceSuffix || s.tree && s.tree === toy.surfaceTree));
+if (!surface) return;
+if (cancelled) return;
+const last = samples.at(-1), first = samples.find(s => last.t - s.t <= 100) || last;
+const seconds = Math.max(.016, (last.t - first.t) / 1000);
+const clamp = (v, limit) => Math.max(-limit, Math.min(limit, v));
+const releaseStale = performance.now() - last.t > 100;
+const vx = releaseStale ? 0 : clamp((last.x - first.x) / seconds, 190 * toy.scale);
+const vy = releaseStale ? 0 : clamp((last.y - first.y) / seconds, 140 * toy.scale);
+const toss = Math.hypot(vx, vy) >= 25 * toy.scale;
+motion.launch(toy, surface, held, vx, toss ? Math.min(vy, -22 * toy.scale) : 0, 'throw');
+event.preventDefault?.();
+event.stopPropagation?.();
+};
+node.addEventListener('pointerdown', event => {
+if (event.button !== 0 || event.isPrimary === false || !canStart() || !actor()) return;
+const rect = node.getBoundingClientRect();
+const touch = event.pointerType === 'touch';
+gesture = {id: event.pointerId, dx: rect.left + rect.width / 2 - event.clientX,
+dy: rect.bottom - event.clientY, touch, samples: [{x: event.clientX, y: event.clientY, t: performance.now()}]};
+if (!touch) node.setPointerCapture(event.pointerId);
+else {
+const press = gesture;
+const ready = () => gesture === press && canStart() && !!actor();
+if (scene.onTouchToyGesture) {
+scene.onTouchToyGesture('press', event.pointerId, event, touchHoldMs, ready);
+} else {
+const point = {clientX:event.clientX, clientY:event.clientY};
+press.timer = setTimeout(() => {
+if (ready() && !press.cue) press.cue = toyGrabRipple(point);
+}, touchHoldMs);
+}
+}
+});
+node.addEventListener('pointermove', event => {
+if (gesture?.id !== event.pointerId) return;
+const {samples} = gesture, first = samples[0];
+if (!gesture.moved) {
+if (Math.hypot(event.clientX - first.x, event.clientY - first.y) < 6) return;
+if (!canStart() || gesture.touch && performance.now() - first.t < touchHoldMs) {
+finish(event, true);
+return;
+}
+gesture.moved = true;
+if (gesture.touch) node.setPointerCapture(event.pointerId);
+node.focus?.({preventScroll: true});
+}
+toy.held = {x: event.clientX + gesture.dx, y: event.clientY + gesture.dy};
+if (gesture.touch) {
+if (scene.onTouchToyGesture) scene.onTouchToyGesture('hold', event.pointerId, event);
+else {
+gesture.cue ??= toyGrabRipple({clientX:first.x, clientY:first.y});
+gesture.cue.hold(event);
+}
+}
+samples.push({x: event.clientX, y: event.clientY, t: performance.now()});
+if (samples.length > 8) samples.shift();
+const previous=samples.at(-2),elapsed=Math.max(.016,(samples.at(-1).t-previous.t)/1000);
+toy.held.at=samples.at(-1).t;
+toy.held.vx=(event.clientX-previous.x)/elapsed;toy.held.vy=(event.clientY-previous.y)/elapsed;
+event.preventDefault();
+});
+node.addEventListener('touchmove', event => {
+if (gesture?.touch && gesture.moved && event.cancelable) event.preventDefault();
+}, {passive:false});
+node.addEventListener('pointerup', event => finish(event, false));
+node.addEventListener('pointercancel', event => finish(event, true));
+node.addEventListener('lostpointercapture', event => finish(event, true));
+node.addEventListener('keydown', event => {
+if (event.key === 'Escape' && gesture) finish(event, true);
+});
+toy.cancelHold = () => finish({}, true);
+},
 };
 
 // One event can decorate a spawn, a recovery, or any future appearance.
 window.pixelCatPopV1 = function(owner, {point, surface, scale = owner.scale, seed = 1, colours} = {}) {
-  const effects = window.pixelCatEffectsV1;
-  if (!effects || !point || !surface) return 0;
-  effects.recipes.pop ??= {
-    colour: '#ffc06b', count: 4, probability: 1, life: 420, gravity: 34, drift: 21, size: .49,
-  };
-  return effects.emit(owner, 'pop', point, surface, seed, scale, {
-    colours: colours ?? ['#ffc06b', '#ff889d', '#b7ebae', '#a4d7ff'],
-  });
+const effects = window.pixelCatEffectsV1;
+if (!effects || !point || !surface) return 0;
+effects.recipes.pop ??= {
+colour: '#ffc06b', count: 4, probability: 1, life: 420, gravity: 34, drift: 21, size: .49,
+};
+return effects.emit(owner, 'pop', point, surface, seed, scale, {
+colours: colours ?? ['#ffc06b', '#ff889d', '#b7ebae', '#a4d7ff'],
+});
 };
 
 const yarnWoundLength = 13;
@@ -5406,803 +5406,874 @@ const yarnUnwoundLength = 18;
 const yarnCanvasSize = 2 * (yarnUnwoundLength + 2);
 const yarnCentre = yarnCanvasSize / 2;
 window.pixelCatYarnTailV1 = {
-  direction(tail, vx, vy, dt, scale) {
-    const speed = Math.hypot(vx, vy);
-    const targetX = speed > 2 * scale ? -vx / speed : 0;
-    const targetY = speed > 2 * scale ? -vy / speed : 1;
-    const blend = 1 - Math.exp(-Math.max(0, dt) / 75);
-    const opposite = tail.x * targetX + tail.y * targetY < 0 && speed > 2 * scale;
-    tail.x = opposite ? targetX : tail.x + (targetX - tail.x) * blend;
-    tail.y = opposite ? targetY : tail.y + (targetY - tail.y) * blend;
-    const angle = Math.atan2(tail.y, tail.x);
-    return Math.round(angle * 12 / Math.PI) * Math.PI / 12;
-  },
-  attach(prop) {
-    const group = document.createElement('div');
-    group.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none';
-    prop.node.style.left = prop.node.style.top = '0px';
-    group.append(prop.node);
-    prop.visual = group;
-  },
-  paint(prop, dt, {velocity = prop.held || prop.flight || prop.ballMotion, mirror = false, placement} = {}) {
-    if (!prop.visual) return;
-    const scale = prop.scale;
-    let tail = prop.yarnTail;
-    if (!tail) {
-      const node = document.createElement('canvas');
-      node.width = node.height = yarnCanvasSize;
-      node.dataset.yarnTail = prop.id;
-      node.setAttribute('aria-hidden', 'true');
-      node.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;image-rendering:pixelated';
-      node.style.width = node.style.height = yarnCanvasSize * scale + 'px';
-      prop.visual.insertBefore(node, prop.node);
-      tail = prop.yarnTail = {node, context:node.getContext('2d'), x:0, y:1};
-    }
-    if (prop.held && performance.now() - prop.held.at > 85) velocity = null;
-    const centreX = mirror ? prop.asset.width - 4 : 3;
-    const length = prop.asset.stateKey === 'unwound' ? yarnUnwoundLength : yarnWoundLength;
-    // The anchor surface remains assigned during a flight. Only a supported prop
-    // should use it to constrain the strand.
-    const grounded = placement && !prop.held && !prop.flight && !prop.carrier;
-    let side, span, floor;
-    if (grounded) {
-      const {surface, left, top} = placement;
-      const leftRoom = centreX - Math.ceil((surface.left - left) / scale - 1e-6);
-      const rightRoom = Math.floor((surface.right - left) / scale + 1e-6) - centreX - 1;
-      floor = Math.max(0, Math.floor((surface.top - top) / scale + 1e-6) - 4);
-      const preferred = (Math.abs(velocity?.vx || 0) > 2 * scale ? -Math.sign(velocity.vx) : tail.surfaceSide) || 1;
-      const room = sign => sign > 0 ? rightRoom : leftRoom;
-      side = room(preferred) >= length || room(preferred) >= room(-preferred) ? preferred : -preferred;
-      span = Math.max(0, Math.min(length, room(side)));
-      tail.surfaceSide = tail.x = side;
-      tail.y = 0;
-    }
-    const angle = grounded ? (side > 0 ? 0 : Math.PI) : this.direction(tail, velocity?.vx || 0, velocity?.vy || 0, dt, scale);
-    const key = grounded ? 'surface:' + side + ':' + span + ':' + floor + ':' + length : 'free:' + angle + ':' + length;
-    if (key !== tail.key) {
-      const {context} = tail, x = Math.cos(angle), y = Math.sin(angle);
-      context.clearRect(0, 0, yarnCanvasSize, yarnCanvasSize);
-      context.fillStyle = prop.asset.tailInk;
-      if (grounded) {
-        for (let cell = 0; cell <= span; cell++) {
-          context.fillRect(yarnCentre + side * cell, yarnCentre + Math.min(cell, floor), 1, 1);
-        }
-      } else {
-        for (let distance = 0; distance <= length; distance += .4) {
-          const droop = .8 * (distance / length) ** 2 * Math.abs(x);
-          context.fillRect(Math.round(yarnCentre + x * distance), Math.round(yarnCentre + y * distance + droop), 1, 1);
-        }
-      }
-      tail.key = key;
-      prop.node.dataset.tailDirection = String(angle);
-      prop.node.dataset.tailSupport = grounded ? 'surface' : 'free';
-    }
-    // Anchor inside the artwork on its rendered grid so the body covers the root of the strand.
-    tail.node.style.transform = `translate(${(centreX - yarnCentre) * scale}px,${(3 - yarnCentre) * scale}px)`;
-  },
+direction(tail, vx, vy, dt, scale) {
+const speed = Math.hypot(vx, vy);
+const targetX = speed > 2 * scale ? -vx / speed : 0;
+const targetY = speed > 2 * scale ? -vy / speed : 1;
+const blend = 1 - Math.exp(-Math.max(0, dt) / 75);
+const opposite = tail.x * targetX + tail.y * targetY < 0 && speed > 2 * scale;
+tail.x = opposite ? targetX : tail.x + (targetX - tail.x) * blend;
+tail.y = opposite ? targetY : tail.y + (targetY - tail.y) * blend;
+const angle = Math.atan2(tail.y, tail.x);
+return Math.round(angle * 12 / Math.PI) * Math.PI / 12;
+},
+attach(prop) {
+const group = document.createElement('div');
+group.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none';
+prop.node.style.left = prop.node.style.top = '0px';
+group.append(prop.node);
+prop.visual = group;
+},
+paint(prop, dt, {velocity = prop.held || prop.flight || prop.ballMotion, mirror = false, placement} = {}) {
+if (!prop.visual) return;
+const scale = prop.scale;
+let tail = prop.yarnTail;
+if (!tail) {
+const node = document.createElement('canvas');
+node.width = node.height = yarnCanvasSize;
+node.dataset.yarnTail = prop.id;
+node.setAttribute('aria-hidden', 'true');
+node.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;image-rendering:pixelated';
+node.style.width = node.style.height = yarnCanvasSize * scale + 'px';
+prop.visual.insertBefore(node, prop.node);
+tail = prop.yarnTail = {node, context:node.getContext('2d'), x:0, y:1};
+}
+if (prop.held && performance.now() - prop.held.at > 85) velocity = null;
+const centreX = mirror ? prop.asset.width - 4 : 3;
+const length = prop.asset.stateKey === 'unwound' ? yarnUnwoundLength : yarnWoundLength;
+// The anchor surface remains assigned during a flight. Only a supported prop
+// should use it to constrain the strand.
+const grounded = placement && !prop.held && !prop.flight && !prop.carrier;
+let side, span, floor;
+if (grounded) {
+const {surface, left, top} = placement;
+const leftRoom = centreX - Math.ceil((surface.left - left) / scale - 1e-6);
+const rightRoom = Math.floor((surface.right - left) / scale + 1e-6) - centreX - 1;
+floor = Math.max(0, Math.floor((surface.top - top) / scale + 1e-6) - 4);
+const preferred = (Math.abs(velocity?.vx || 0) > 2 * scale ? -Math.sign(velocity.vx) : tail.surfaceSide) || 1;
+const room = sign => sign > 0 ? rightRoom : leftRoom;
+side = room(preferred) >= length || room(preferred) >= room(-preferred) ? preferred : -preferred;
+span = Math.max(0, Math.min(length, room(side)));
+tail.surfaceSide = tail.x = side;
+tail.y = 0;
+}
+const angle = grounded ? (side > 0 ? 0 : Math.PI) : this.direction(tail, velocity?.vx || 0, velocity?.vy || 0, dt, scale);
+const key = grounded ? 'surface:' + side + ':' + span + ':' + floor + ':' + length : 'free:' + angle + ':' + length;
+if (key !== tail.key) {
+const {context} = tail, x = Math.cos(angle), y = Math.sin(angle);
+context.clearRect(0, 0, yarnCanvasSize, yarnCanvasSize);
+context.fillStyle = prop.asset.tailInk;
+if (grounded) {
+for (let cell = 0; cell <= span; cell++) {
+context.fillRect(yarnCentre + side * cell, yarnCentre + Math.min(cell, floor), 1, 1);
+}
+} else {
+for (let distance = 0; distance <= length; distance += .4) {
+const droop = .8 * (distance / length) ** 2 * Math.abs(x);
+context.fillRect(Math.round(yarnCentre + x * distance), Math.round(yarnCentre + y * distance + droop), 1, 1);
+}
+}
+tail.key = key;
+prop.node.dataset.tailDirection = String(angle);
+prop.node.dataset.tailSupport = grounded ? 'surface' : 'free';
+}
+// Anchor inside the artwork on its rendered grid so the body covers the root of the strand.
+tail.node.style.transform = `translate(${(centreX - yarnCentre) * scale}px,${(3 - yarnCentre) * scale}px)`;
+},
 };
 
 window.pixelCatToyWearV1 = {
-  bite(cat, prop, surface, t) {
-    const mouth = window.pixelCatMouthV1;
-    if (!prop?.asset.worn || prop.claimedBy !== cat.ownerKey || cat.idle?.pose !== 'eat' ||
-        !mouth?.toyContact(cat, prop, surface)) return false;
-    const {worn, ...base} = prop.asset;
-    prop.asset = {...base, ...worn};
-    prop.paintKey = null;
-    prop.node.dataset.toyCondition = 'damaged';
-    prop.node.dataset.toyVariant = worn.stateKey;
-    prop.node.dataset.origin = worn.origin;
-    prop.cooldownUntil = cat.propScene.time + 4000;
-    const effects = window.pixelCatEffectsV1;
-    if (effects) {
-      effects.recipes.toyFibres ??= {
-        colour:'#d7b585',count:3,probability:1,life:660,gravity:48,drift:9,size:.4,
-      };
-      effects.emit(cat,'toyFibres',cat.mouthPoint,surface,prop.id+':bite:'+t,prop.scale,{colour:base.biteColour});
-    }
-    return true;
-  },
-  afterPounce(cat, toy, surface, point, t, art) {
-    if (!toy.asset.worn || toy.householdFadeAt != null || cat.mouthAction || cat.goal || cat.command ||
-        cat.route?.length || cat.social?.episode) return false;
-    const floor = surface.toyHomeOwner === cat ? cat.home : surface;
-    if (cat.support?.id !== floor?.id) return false;
-    const mouth = window.pixelCatMouthV1;
-    const target = {toy, s:floor, ...point, afterPounce:true};
-    const plan = mouth.plan(cat, target, 'eat', art);
-    if (!plan || Math.abs(plan.x - cat.x) > 7 * cat.scale ||
-        cat.social?.clear?.(floor, plan.x) === false || mouth.random(cat) >= .35) return false;
-    cat.cancelPlay(t);
-    if (!mouth.begin(cat, 'chew', target, t, art)) return false;
-    cat.setAttribute('data-last-toy-pounce', toy.id);
-    cat.setAttribute('data-last-toy-pounce-result', 'contact');
-    cat.setAttribute('data-last-pounce-followup', 'chew');
-    return true;
-  },
-  offer(cat, t = performance.now()) {
-    const mouth = window.pixelCatMouthV1;
-    const toy = cat.propScene?.props.find(prop => prop.asset.worn && !prop.claimedBy && !prop.carrier &&
-      !prop.flight && !prop.held && !prop.ballMotion && prop.householdFadeAt == null);
-    if (!toy || !mouth) return false;
-    const surface = mouth.surface(cat,toy);
-    if (!surface) return false;
-    // The home-toy alias exposes the same floor to props; cats still stand on home.
-    const support = surface.toyHomeOwner === cat ? cat.home : surface;
-    return mouth.begin(cat,'chew',{toy,s:support,...mouth.point(toy,surface)},t);
-  },
+bite(cat, prop, surface, t) {
+const mouth = window.pixelCatMouthV1;
+if (!prop?.asset.worn || prop.claimedBy !== cat.ownerKey || cat.idle?.pose !== 'eat' ||
+!mouth?.toyContact(cat, prop, surface)) return false;
+const {worn, ...base} = prop.asset;
+prop.asset = {...base, ...worn};
+prop.paintKey = null;
+prop.node.dataset.toyCondition = 'damaged';
+prop.node.dataset.toyVariant = worn.stateKey;
+prop.node.dataset.origin = worn.origin;
+prop.cooldownUntil = cat.propScene.time + 4000;
+const effects = window.pixelCatEffectsV1;
+if (effects) {
+effects.recipes.toyFibres ??= {
+colour:'#d7b585',count:3,probability:1,life:660,gravity:48,drift:9,size:.4,
+};
+effects.emit(cat,'toyFibres',cat.mouthPoint,surface,prop.id+':bite:'+t,prop.scale,{colour:base.biteColour});
+}
+return true;
+},
+afterPounce(cat, toy, surface, point, t, art) {
+if (!toy.asset.worn || toy.householdFadeAt != null || cat.mouthAction || cat.goal || cat.command ||
+cat.route?.length || cat.social?.episode) return false;
+const floor = surface.toyHomeOwner === cat ? cat.home : surface;
+if (cat.support?.id !== floor?.id) return false;
+const mouth = window.pixelCatMouthV1;
+const target = {toy, s:floor, ...point, afterPounce:true};
+const plan = mouth.plan(cat, target, 'eat', art);
+if (!plan || Math.abs(plan.x - cat.x) > 7 * cat.scale ||
+cat.social?.clear?.(floor, plan.x) === false || mouth.random(cat) >= .35) return false;
+cat.cancelPlay(t);
+if (!mouth.begin(cat, 'chew', target, t, art)) return false;
+cat.setAttribute('data-last-toy-pounce', toy.id);
+cat.setAttribute('data-last-toy-pounce-result', 'contact');
+cat.setAttribute('data-last-pounce-followup', 'chew');
+return true;
+},
+offer(cat, t = performance.now()) {
+const mouth = window.pixelCatMouthV1;
+const toy = cat.propScene?.props.find(prop => prop.asset.worn && !prop.claimedBy && !prop.carrier &&
+!prop.flight && !prop.held && !prop.ballMotion && prop.householdFadeAt == null);
+if (!toy || !mouth) return false;
+const surface = mouth.surface(cat,toy);
+if (!surface) return false;
+// The home-toy alias exposes the same floor to props; cats still stand on home.
+const support = surface.toyHomeOwner === cat ? cat.home : surface;
+return mouth.begin(cat,'chew',{toy,s:support,...mouth.point(toy,surface)},t);
+},
 };
 
 const householdToyLimit = 24;
 const householdToyKinds = ['ball', 'toy_mouse', 'toy_fish', 'toy_yarn', 'toy_feather', 'toy_blue_ball', 'toy_crinkle_ball'];
 window.pixelCatHouseholdV1 = {
-  hasButton(config) {
-    return config.show_spawn_toy ?? config.show_controls ?? config.show_home !== false;
-  },
-  putOutToy(cat, t) {
-    if (!cat.active || !cat.support || cat.paused || cat.suspended || cat.userHeld || cat.blocked(t)) return;
-    const scene = cat.ensurePropScene();
-    const requested = cat.config.spawn_toy_kind;
-    const mixed = !householdToyKinds.includes(requested);
-    if (mixed && !scene.toySelection?.length) scene.toySelection = [...householdToyKinds];
-    const index = mixed ? Math.floor(Math.random() * scene.toySelection.length) : -1;
-    const toy = this.spawnTemporary(cat, cat, mixed ? scene.toySelection[index] : requested, t);
-    if (!toy) return;
-    if (mixed) scene.toySelection.splice(index, 1);
-    toy.reflexUntil = scene.toyReflexUntil = scene.time + 4200;
-    return toy;
-  },
-  spawnTemporary(cat, owner, kind, t, placement) {
-    const scene = cat.ensurePropScene();
-    const toys = scene.props.filter(p => p.householdUntil !== undefined);
-    const oldestIdle = toys.length >= householdToyLimit && !placement &&
-      toys.find(p => !p.claimedBy && !p.carrier && !p.held && !p.flight && !p.ballMotion);
-    if (toys.length >= householdToyLimit && !oldestIdle) return;
-    const toy = scene.spawn(cat, kind, placement, true);
-    if (!toy) return;
-    const lifetime = Math.max(1, Math.min(30, Number(owner.config.spawn_toy_minutes) || 5));
-    toy.householdUntil = t + lifetime * 60000;
-    if (oldestIdle) scene.remove(oldestIdle);
-    return toy;
-  },
-  bringMouse(cat, surface, x, t, art) {
-    const toy = this.spawnTemporary(cat, surface.toyHomeOwner, 'toy_mouse', t,
-      {surface, x:x + cat.size / 2, carried:true});
-    if (!toy) return;
-    toy.claimedBy = cat.ownerKey;
-    if (!window.pixelCatMouthV1?.attach(cat, toy, t, art, 'arrival')) {
-      cat.propScene.remove(toy);
-      return;
-    }
-    // The temporary toy belongs to the shared scene after the visitor leaves.
-    toy.homeOwner = null;
-    toy.geometryOwner = surface.toyHomeOwner;
-  },
-  update(cat, states) {
-    const entity = cat.config.attention_entity ?? cat.config.attention_sensor;
-    const button = cat.config.spawn_toy_button;
-    if (!entity && !button) return;
-    const rule = cat.config.attention_rule;
-    const attention = this.attentionState(entity, states, rule);
-    const pressState = /^input_button\.[a-z0-9_]+$/.test(button) ? states?.[button]?.state : undefined;
-    const stamp = pressState === 'unknown' ? 0 : Date.parse(pressState);
-    const previous = cat.household;
-    cat.household = {attention, stamp, cue: previous?.cue, presses: previous?.presses, nextCue: previous?.nextCue};
-    const state = cat.household;
-    if (Object.is(attention, previous?.attention) && Object.is(stamp, previous?.stamp)) return;
-    if (!cat.active || !cat.support || cat.paused || cat.suspended || cat.userHeld || cat.blocked()) {
-      state.cue = state.presses = undefined;
-      return;
-    }
-    const now = performance.now();
-    const last = previous?.attention;
-    const noticed = rule === 'any' ? last !== undefined && attention !== undefined && last !== attention :
-      rule === 'off' ? last === 'on' && attention === 'off' :
-      last === 'off' && attention === 'on' || typeof attention === 'number' && attention > last;
-    if (noticed && now >= (state.nextCue ?? 0) && this.resting(cat, now)) {
-      state.nextCue = now + 30000;
-      const roll = cat.ensureMood().random();
-      const pose = roll < .2 ? 'backRoll' : roll < .65 ? 'yawn' : roll < .85 ? 'look' : null;
-      state.cue = pose ? {pose, until: now + 5000} : undefined;
-    }
-    if (stamp > previous?.stamp) {
-      const presses = state.presses ??= [];
-      if (presses.length < householdToyLimit) presses.push({button, stamp, until: now + 500});
-    }
-  },
-  attentionState(entity, states, rule) {
-    const value = states?.[entity]?.state;
-    if (rule === 'any') return typeof value === 'string' && !['unknown','unavailable'].includes(value) ? value : undefined;
-    if (rule === 'on' || rule === 'off' || /^(light|switch|input_boolean|binary_sensor)\.[a-z0-9_]+$/.test(entity)) {
-      return value === 'on' || value === 'off' ? value : undefined;
-    }
-    if (!/^(button|input_button|event)\.[a-z0-9_]+$/.test(entity)) return undefined;
-    return value === 'unknown' ? 0 : Date.parse(value);
-  },
-  nearbySurface(cat, candidates) {
-    return this.nearbySurfaces(cat, candidates).next().value;
-  },
-  *nearbySurfaces(cat, candidates, nearHome = false) {
-    const from = cat.support, home = cat.home;
-    if (!from || !home) return;
-    const x = nearHome ? (home.left + home.right) / 2 : cat.x;
-    const y = nearHome ? home.top : from.top;
-    const distance = surface => Math.hypot(
-      Math.max((surface.left ?? surface.min) - x, x - (surface.right ?? surface.max), 0), surface.top - y);
-    const ordered = candidates.map(surface => ({surface, distance: distance(surface)}))
-      .sort((a, b) => a.distance - b.distance);
-    const canReach = (start, end) => start.id === end.id ||
-      start.el && start.el === end.el && Math.abs(start.top - end.top) <= 1 ||
-      window.pixelCatSurfaceWorldV1?.knownRoute?.(cat, start, end) || cat.reachable(start, end);
-    for (const {surface} of ordered.slice(0, 8)) {
-      const destination = surface.toyHomeOwner === cat ? home : surface;
-      if (canReach(from, destination) && canReach(destination, home)) yield surface;
-    }
-  },
-  resting(cat, t) {
-    return ['loaf', 'alertLying', 'sit', 'sithead'].includes(cat.idle?.pose) &&
-      !cat.support.narrow && !cat.support.bed && !cat.support.internal && !cat.bedInside && !cat.bedEntry &&
-      !cat.motion && !cat.route?.length && !cat.play && !cat.social?.episode && !cat.goal && !cat.command &&
-      !cat.previewPose && !cat.mouthAction && !cat.carriedToy && !cat.pendingStartle &&
-      !window.pixelCatSettlingV1?.holding(cat, t);
-  },
-  spawn(cat, t) {
-    const state = cat.household;
-    const presses = state?.presses;
-    if (!presses?.length) return;
-    state.presses = undefined;
-    if (cat.blocked(t)) return;
-    const scene = cat.ensurePropScene();
-    scene.householdStamps ??= new Map();
-    for (const press of presses) {
-      if (t > press.until || press.stamp <= (scene.householdStamps.get(press.button) ?? 0)) continue;
-      scene.householdStamps.set(press.button, press.stamp);
-      this.putOutToy(cat, t);
-    }
-  },
-  ready(cat, t) {
-    const state = cat.household;
-    if (!state?.cue) return false;
-    if (t > state.cue.until || !this.resting(cat, t) || cat.blocked(t)) { state.cue = undefined; return false; }
-    return t >= cat.idle.start + (cat.idle.bridgeMs || 0) + 800;
-  },
-  pose(cat, t, choices) {
-    if (!this.ready(cat, t)) return;
-    const {pose} = cat.household.cue;
-    cat.household.cue = undefined;
-    return choices.includes(pose) ? pose : choices.includes('look') ? 'look' : undefined;
-  },
-  retire(scene, toy, t, active) {
-    if (toy.householdUntil === undefined || t < toy.householdUntil || !active.length) return false;
-    if (toy.carrier) {
-      const cat = active.find(actor => actor.ownerKey === toy.carrier);
-      if (cat && !cat.userHeld && !cat.motion && !cat.route?.length && !cat.mouthAction) {
-        window.pixelCatMouthV1?.release(cat, toy, scene, t, true);
-      }
-      return false;
-    }
-    if (toy.claimedBy || toy.ballMotion || toy.flight || toy.held) return false;
-    if (toy.householdFadeAt === undefined) {
-      toy.householdFadeAt = t;
-      toy.moving = false;
-      toy.node.style.pointerEvents = 'none';
-      toy.node.setAttribute('tabindex', '-1');
-      const visual = toy.visual ?? toy.node;
-      visual.style.transition = 'opacity 650ms ease';
-      visual.style.opacity = '0';
-    }
-    return t - toy.householdFadeAt >= 650;
-  }
+hasButton(config) {
+return config.show_spawn_toy ?? config.show_controls ?? config.show_home !== false;
+},
+putOutToy(cat, t) {
+if (!cat.active || !cat.support || cat.paused || cat.suspended || cat.userHeld || cat.blocked(t)) return;
+const scene = cat.ensurePropScene();
+const requested = cat.config.spawn_toy_kind;
+const mixed = !householdToyKinds.includes(requested);
+if (mixed && !scene.toySelection?.length) scene.toySelection = [...householdToyKinds];
+const index = mixed ? Math.floor(Math.random() * scene.toySelection.length) : -1;
+const toy = this.spawnTemporary(cat, cat, mixed ? scene.toySelection[index] : requested, t);
+if (!toy) return;
+if (mixed) scene.toySelection.splice(index, 1);
+toy.reflexUntil = scene.toyReflexUntil = scene.time + 4200;
+return toy;
+},
+spawnTemporary(cat, owner, kind, t, placement) {
+const scene = cat.ensurePropScene();
+const toys = scene.props.filter(p => p.householdUntil !== undefined);
+const oldestIdle = toys.length >= householdToyLimit && !placement &&
+toys.find(p => !p.claimedBy && !p.carrier && !p.held && !p.flight && !p.ballMotion);
+if (toys.length >= householdToyLimit && !oldestIdle) return;
+const toy = scene.spawn(cat, kind, placement, true);
+if (!toy) return;
+const lifetime = Math.max(1, Math.min(30, Number(owner.config.spawn_toy_minutes) || 5));
+toy.householdUntil = t + lifetime * 60000;
+if (oldestIdle) scene.remove(oldestIdle);
+return toy;
+},
+bringMouse(cat, surface, x, t, art) {
+const toy = this.spawnTemporary(cat, surface.toyHomeOwner, 'toy_mouse', t,
+{surface, x:x + cat.size / 2, carried:true});
+if (!toy) return;
+toy.claimedBy = cat.ownerKey;
+if (!window.pixelCatMouthV1?.attach(cat, toy, t, art, 'arrival')) {
+cat.propScene.remove(toy);
+return;
+}
+// The temporary toy belongs to the shared scene after the visitor leaves.
+toy.homeOwner = null;
+toy.geometryOwner = surface.toyHomeOwner;
+},
+update(cat, states) {
+const entity = cat.config.attention_entity ?? cat.config.attention_sensor;
+const button = cat.config.spawn_toy_button;
+if (!entity && !button) return;
+const rule = cat.config.attention_rule;
+const attention = this.attentionState(entity, states, rule);
+const pressState = /^input_button\.[a-z0-9_]+$/.test(button) ? states?.[button]?.state : undefined;
+const stamp = pressState === 'unknown' ? 0 : Date.parse(pressState);
+const previous = cat.household;
+cat.household = {attention, stamp, cue: previous?.cue, presses: previous?.presses, nextCue: previous?.nextCue};
+const state = cat.household;
+if (Object.is(attention, previous?.attention) && Object.is(stamp, previous?.stamp)) return;
+if (!cat.active || !cat.support || cat.paused || cat.suspended || cat.userHeld || cat.blocked()) {
+state.cue = state.presses = undefined;
+return;
+}
+const now = performance.now();
+const last = previous?.attention;
+const noticed = rule === 'any' ? last !== undefined && attention !== undefined && last !== attention :
+rule === 'off' ? last === 'on' && attention === 'off' :
+last === 'off' && attention === 'on' || typeof attention === 'number' && attention > last;
+if (noticed && now >= (state.nextCue ?? 0) && this.resting(cat, now)) {
+state.nextCue = now + 30000;
+const roll = cat.ensureMood().random();
+const pose = roll < .2 ? 'backRoll' : roll < .65 ? 'yawn' : roll < .85 ? 'look' : null;
+state.cue = pose ? {pose, until: now + 5000} : undefined;
+}
+if (stamp > previous?.stamp) {
+const presses = state.presses ??= [];
+if (presses.length < householdToyLimit) presses.push({button, stamp, until: now + 500});
+}
+},
+attentionState(entity, states, rule) {
+const value = states?.[entity]?.state;
+if (rule === 'any') return typeof value === 'string' && !['unknown','unavailable'].includes(value) ? value : undefined;
+if (rule === 'on' || rule === 'off' || /^(light|switch|input_boolean|binary_sensor)\.[a-z0-9_]+$/.test(entity)) {
+return value === 'on' || value === 'off' ? value : undefined;
+}
+if (!/^(button|input_button|event)\.[a-z0-9_]+$/.test(entity)) return undefined;
+return value === 'unknown' ? 0 : Date.parse(value);
+},
+nearbySurface(cat, candidates) {
+return this.nearbySurfaces(cat, candidates).next().value;
+},
+*nearbySurfaces(cat, candidates, nearHome = false) {
+const from = cat.support, home = cat.home;
+if (!from || !home) return;
+const x = nearHome ? (home.left + home.right) / 2 : cat.x;
+const y = nearHome ? home.top : from.top;
+const distance = surface => Math.hypot(
+Math.max((surface.left ?? surface.min) - x, x - (surface.right ?? surface.max), 0), surface.top - y);
+const ordered = candidates.map(surface => ({surface, distance: distance(surface)}))
+.sort((a, b) => a.distance - b.distance);
+const canReach = (start, end) => start.id === end.id ||
+start.el && start.el === end.el && Math.abs(start.top - end.top) <= 1 ||
+window.pixelCatSurfaceWorldV1?.knownRoute?.(cat, start, end) || cat.reachable(start, end);
+for (const {surface} of ordered.slice(0, 8)) {
+const destination = surface.toyHomeOwner === cat ? home : surface;
+if (canReach(from, destination) && canReach(destination, home)) yield surface;
+}
+},
+resting(cat, t) {
+return ['loaf', 'alertLying', 'sit', 'sithead'].includes(cat.idle?.pose) &&
+!cat.support.narrow && !cat.support.bed && !cat.support.internal && !cat.bedInside && !cat.bedEntry &&
+!cat.motion && !cat.route?.length && !cat.play && !cat.social?.episode && !cat.goal && !cat.command &&
+!cat.previewPose && !cat.mouthAction && !cat.carriedToy && !cat.pendingStartle &&
+!window.pixelCatSettlingV1?.holding(cat, t);
+},
+spawn(cat, t) {
+const state = cat.household;
+const presses = state?.presses;
+if (!presses?.length) return;
+state.presses = undefined;
+if (cat.blocked(t)) return;
+const scene = cat.ensurePropScene();
+scene.householdStamps ??= new Map();
+for (const press of presses) {
+if (t > press.until || press.stamp <= (scene.householdStamps.get(press.button) ?? 0)) continue;
+scene.householdStamps.set(press.button, press.stamp);
+this.putOutToy(cat, t);
+}
+},
+ready(cat, t) {
+const state = cat.household;
+if (!state?.cue) return false;
+if (t > state.cue.until || !this.resting(cat, t) || cat.blocked(t)) { state.cue = undefined; return false; }
+return t >= cat.idle.start + (cat.idle.bridgeMs || 0) + 800;
+},
+pose(cat, t, choices) {
+if (!this.ready(cat, t)) return;
+const {pose} = cat.household.cue;
+cat.household.cue = undefined;
+return choices.includes(pose) ? pose : choices.includes('look') ? 'look' : undefined;
+},
+retire(scene, toy, t, active) {
+if (toy.householdUntil === undefined || t < toy.householdUntil || !active.length) return false;
+if (toy.carrier) {
+const cat = active.find(actor => actor.ownerKey === toy.carrier);
+if (cat && !cat.userHeld && !cat.motion && !cat.route?.length && !cat.mouthAction) {
+window.pixelCatMouthV1?.release(cat, toy, scene, t, true);
+}
+return false;
+}
+if (toy.claimedBy || toy.ballMotion || toy.flight || toy.held) return false;
+if (toy.householdFadeAt === undefined) {
+toy.householdFadeAt = t;
+toy.moving = false;
+toy.node.style.pointerEvents = 'none';
+toy.node.setAttribute('tabindex', '-1');
+const visual = toy.visual ?? toy.node;
+visual.style.transition = 'opacity 650ms ease';
+visual.style.opacity = '0';
+}
+return t - toy.householdFadeAt >= 650;
+}
 };
 
 // A local, short-lived cue from a successful player drop. Ordinary gaze still governs pursuit.
 const sameLandingFloor = (a, b) => a && b && (a.el === b.el || a.rectNode && a.rectNode === b.rectNode) &&
-  Math.abs(a.top - b.top) <= 1;
+Math.abs(a.top - b.top) <= 1;
 const placementPoses = {
-  bed: ['loaf', 'sleep', 'alertLying', 'clean'],
-  tree: ['sit', 'perch', 'look', 'lookdown'],
-  toy: ['look', 'sniff'],
-  peer: ['look', 'glance'],
+bed: ['loaf', 'sleep', 'alertLying', 'clean'],
+tree: ['sit', 'perch', 'look', 'lookdown'],
+toy: ['look', 'sniff'],
+peer: ['look', 'glance'],
 };
 window.pixelCatPlacementV1 = {
-  land(cat, surface, x, drop, t) {
-    cat.placementInterest = null;
-    if (cat.paused) return;
-    const scale = cat.scale, centre = x + 12 * scale;
-    let target;
-    if (surface.top - (drop.top + 23 * scale) <= 25 * scale) {
-      const mouth = window.pixelCatMouthV1;
-      let nearest = 15 * scale;
-      for (const toy of cat.propScene?.props ?? []) {
-        if (toy.flight || toy.held || toy.carrier || toy.ballMotion ||
-            toy.householdFadeAt !== undefined || toy.asset.affordance === 'scratch') continue;
-        const floor = mouth?.surface(cat, toy);
-        if (!sameLandingFloor(surface, floor)) continue;
-        const point = mouth.point(toy, floor), distance = Math.abs(point.x - centre);
-        if (distance <= nearest) {
-          nearest = distance;
-          target = {kind: 'toy', id: toy.id, x: point.x};
-        }
-      }
-      for (const peer of cat.social?.peers?.() ?? []) {
-        if (!sameLandingFloor(surface, peer.support)) continue;
-        const peerX = peer.x + 12 * peer.scale, distance = Math.abs(peerX - centre);
-        if (distance < nearest) {
-          nearest = distance;
-          target = {kind: 'peer', id: peer.ownerKey, x: peerX};
-        }
-      }
-    }
-    if (!target && (surface.bed || surface.iglooRoof || drop.box)) target = {kind: 'bed'};
-    if (!target && surface.tree) target = {kind: 'tree'};
-    if (!target) return;
-    cat.placementInterest = {...target, surfaceId: surface.id, until: t + 5000, readyAt: t + 450};
-  },
-  current(cat, t) {
-    const cue = cat.placementInterest;
-    if (cue && (cat.support?.id !== cue.surfaceId || cat.paused || t >= cue.until)) {
-      cat.placementInterest = null;
-      return;
-    }
-    return cue;
-  },
-  weight(cat, pose, t) {
-    const cue = this.current(cat, t);
-    return cue && placementPoses[cue.kind].includes(pose) ? 4 : 1;
-  },
-  face(cat, pose, t) {
-    const cue = this.current(cat, t);
-    if (cue?.x !== undefined && placementPoses[cue.kind].includes(pose)) {
-      cat.facing = cue.x >= cat.x + 12 * cat.scale ? 1 : -1;
-    }
-  },
-  hunt(cat, t, surfaceFor) {
-    if (this.spawnReflex(cat, t, surfaceFor)) return true;
-    const cue = this.current(cat, t);
-    if (cue?.kind !== 'toy' || cue.tried || t < cue.readyAt || cat.toyHuntRequested) return false;
-    const toy = cat.propScene.props.find(prop => prop.id === cue.id);
-    const surface = toy && surfaceFor(cat, toy);
-    if (!sameLandingFloor(cat.support, surface) || !cat.observedToyPoint(toy, surface)) return false;
-    cue.tried = true;
-    const {playfulness, sleepiness} = cat.ensureMood().values;
-    return cat.ensureMood().random() < (.35 + .55 * playfulness) * (1 - .55 * sleepiness) &&
-      cat.beginToyHunt(t, false, toy);
-  },
-  spawnReflex(cat, t, surfaceFor) {
-    const scene = cat.propScene, now = scene.time, floor = cat.support, scale = cat.scale;
-    if (now >= (scene.toyReflexUntil ?? 0) || now < (cat.nextToyReflexAt ?? 0) ||
-        !floor || floor.narrow || cat.bedInside || cat.pendingStartle || cat.toyHuntRequested || cat.playRequested ||
-        !['stand','sit','sithead','perch','look','lookdown','glance','loaf','alertLying'].includes(cat.idle?.pose)) return false;
-    const centre = cat.x + 12 * scale;
-    let nearest = 43 * scale, nearestPop = 27 * scale, choice, pop;
-    for (const toy of scene.props) {
-      if (now >= (toy.reflexUntil ?? 0) || toy.householdFadeAt !== undefined || toy.held ||
-          toy.claimedBy || toy.carrier || toy.ballMotion || toy.cooldownUntil > now) continue;
-      const surface = surfaceFor(cat, toy);
-      if (!sameLandingFloor(floor, surface)) continue;
-      const point = !toy.flight && cat.observedToyPoint(toy, surface);
-      if (!point || Math.abs(point.y - floor.top) > 3 * scale) {
-        // A very close pop can prompt an orienting look. Only real sight of the
-        // landed toy can qualify it for a strike.
-        if (now >= (cat.nextToyNoticeAt ?? 0) && (!toy.flight || toy.flight.reason === 'spawn')) {
-          const source = toy.flight || window.pixelCatMouthV1?.point(toy, surface);
-          const distance = Math.abs((source?.x ?? Infinity) - centre);
-          if (distance < nearestPop) { nearestPop = distance; pop = source; }
-        }
-        continue;
-      }
-      const distance = Math.abs(point.x - centre);
-      if (distance >= nearest) continue;
-      nearest = distance;
-      choice = {toy, point};
-    }
-    if (!choice) {
-      if (!pop) return false;
-      cat.nextToyNoticeAt = now + 5500;
-      return cat.ensureMood().random() < .75 && this.lookAtPop(cat, t, pop.x >= centre ? 1 : -1, 450);
-    }
-    cat.nextToyReflexAt = now + 6000;
-    const {toy, point} = choice, direction = point.x >= centre ? 1 : -1;
-    const mood = cat.ensureMood(), roll = mood.random();
-    const chance = (.46 + .5 * mood.values.playfulness) * (1 - .65 * mood.values.sleepiness);
-    const landing = cat.toyLanding(toy.id, direction), steps = (landing - cat.x) * direction / scale;
-    const pounce = steps >= 6 && steps <= 29 && landing >= floor.min && landing <= floor.max &&
-      cat.social?.clear?.(floor, landing) !== false && cat.social?.corridor?.(floor, landing) !== false;
-    const rolls = toy.asset.rolls || toy.asset.id === 'ball';
-    const bat = rolls && cat.toyApproachFor(toy, surfaceFor(cat, toy), point.x);
-    if (roll < chance && (bat ? Math.abs(bat.approach - cat.x) <= scale : !rolls && pounce)) {
-      const started = bat ? cat.startToyBat(t, toy, bat) : cat.startPlay(t, false, {id:toy.id, direction});
-      if (!started) return false;
-      toy.claimedBy = cat.ownerKey;
-      cat.toyHunt = {id:toy.id, started:t, forced:false, stage:'play'};
-      cat.setAttribute('data-toy-target', toy.id);
-      cat.setAttribute('data-toy-reflex', bat ? 'bat' : 'pounce');
-      if (!bat) {
-        const ready = t + 180 + 140 * mood.random();
-        Object.assign(cat.play, {stage:'reflex', pose:'look', waitUntil:ready});
-        cat.deadline = ready + 1000;
-      }
-      return true;
-    }
-    return roll < Math.min(.9, chance + .25) && this.lookAtPop(cat, t, direction, 800);
-  },
-  lookAtPop(cat, t, direction, duration) {
-    cat.facing = direction;
-    cat.previewPose = 'look';
-    cat.forcedIdleUntil = cat.deadline = t + duration;
-    cat.idle.poseUntil = t;
-    cat.setAttribute('data-toy-reflex', 'look');
-    return true;
-  },
-  peerWeight(cat, peer, t) {
-    const cue = this.current(cat, t);
-    return cue?.kind === 'peer' && cue.id === peer?.ownerKey ? 3 : 1;
-  },
+land(cat, surface, x, drop, t) {
+cat.placementInterest = null;
+if (cat.paused) return;
+const scale = cat.scale, centre = x + 12 * scale;
+let target;
+if (surface.top - (drop.top + 23 * scale) <= 25 * scale) {
+const mouth = window.pixelCatMouthV1;
+let nearest = 15 * scale;
+for (const toy of cat.propScene?.props ?? []) {
+if (toy.flight || toy.held || toy.carrier || toy.ballMotion ||
+toy.householdFadeAt !== undefined || toy.asset.affordance === 'scratch') continue;
+const floor = mouth?.surface(cat, toy);
+if (!sameLandingFloor(surface, floor)) continue;
+const point = mouth.point(toy, floor), distance = Math.abs(point.x - centre);
+if (distance <= nearest) {
+nearest = distance;
+target = {kind: 'toy', id: toy.id, x: point.x};
+}
+}
+for (const peer of cat.social?.peers?.() ?? []) {
+if (!sameLandingFloor(surface, peer.support)) continue;
+const peerX = peer.x + 12 * peer.scale, distance = Math.abs(peerX - centre);
+if (distance < nearest) {
+nearest = distance;
+target = {kind: 'peer', id: peer.ownerKey, x: peerX};
+}
+}
+}
+if (!target && (surface.bed || surface.iglooRoof || drop.box)) target = {kind: 'bed'};
+if (!target && surface.tree) target = {kind: 'tree'};
+if (!target) return;
+cat.placementInterest = {...target, surfaceId: surface.id, until: t + 5000, readyAt: t + 450};
+},
+current(cat, t) {
+const cue = cat.placementInterest;
+if (cue && (cat.support?.id !== cue.surfaceId || cat.paused || t >= cue.until)) {
+cat.placementInterest = null;
+return;
+}
+return cue;
+},
+weight(cat, pose, t) {
+const cue = this.current(cat, t);
+return cue && placementPoses[cue.kind].includes(pose) ? 4 : 1;
+},
+face(cat, pose, t) {
+const cue = this.current(cat, t);
+if (cue?.x !== undefined && placementPoses[cue.kind].includes(pose)) {
+cat.facing = cue.x >= cat.x + 12 * cat.scale ? 1 : -1;
+}
+},
+hunt(cat, t, surfaceFor) {
+if (this.spawnReflex(cat, t, surfaceFor)) return true;
+const cue = this.current(cat, t);
+if (cue?.kind !== 'toy' || cue.tried || t < cue.readyAt || cat.toyHuntRequested) return false;
+const toy = cat.propScene.props.find(prop => prop.id === cue.id);
+const surface = toy && surfaceFor(cat, toy);
+if (!sameLandingFloor(cat.support, surface) || !cat.observedToyPoint(toy, surface)) return false;
+cue.tried = true;
+const {playfulness, sleepiness} = cat.ensureMood().values;
+return cat.ensureMood().random() < (.35 + .55 * playfulness) * (1 - .55 * sleepiness) &&
+cat.beginToyHunt(t, false, toy);
+},
+spawnReflex(cat, t, surfaceFor) {
+const scene = cat.propScene, now = scene.time, floor = cat.support, scale = cat.scale;
+if (now >= (scene.toyReflexUntil ?? 0) || now < (cat.nextToyReflexAt ?? 0) ||
+!floor || floor.narrow || cat.bedInside || cat.pendingStartle || cat.toyHuntRequested || cat.playRequested ||
+!['stand','sit','sithead','perch','look','lookdown','glance','loaf','alertLying'].includes(cat.idle?.pose)) return false;
+const centre = cat.x + 12 * scale;
+let nearest = 43 * scale, nearestPop = 27 * scale, choice, pop;
+for (const toy of scene.props) {
+if (now >= (toy.reflexUntil ?? 0) || toy.householdFadeAt !== undefined || toy.held ||
+toy.claimedBy || toy.carrier || toy.ballMotion || toy.cooldownUntil > now) continue;
+const surface = surfaceFor(cat, toy);
+if (!sameLandingFloor(floor, surface)) continue;
+const point = !toy.flight && cat.observedToyPoint(toy, surface);
+if (!point || Math.abs(point.y - floor.top) > 3 * scale) {
+// A very close pop can prompt an orienting look. Only real sight of the
+// landed toy can qualify it for a strike.
+if (now >= (cat.nextToyNoticeAt ?? 0) && (!toy.flight || toy.flight.reason === 'spawn')) {
+const source = toy.flight || window.pixelCatMouthV1?.point(toy, surface);
+const distance = Math.abs((source?.x ?? Infinity) - centre);
+if (distance < nearestPop) { nearestPop = distance; pop = source; }
+}
+continue;
+}
+const distance = Math.abs(point.x - centre);
+if (distance >= nearest) continue;
+nearest = distance;
+choice = {toy, point};
+}
+if (!choice) {
+if (!pop) return false;
+cat.nextToyNoticeAt = now + 5500;
+return cat.ensureMood().random() < .75 && this.lookAtPop(cat, t, pop.x >= centre ? 1 : -1, 450);
+}
+cat.nextToyReflexAt = now + 6000;
+const {toy, point} = choice, direction = point.x >= centre ? 1 : -1;
+const mood = cat.ensureMood(), roll = mood.random();
+const chance = (.46 + .5 * mood.values.playfulness) * (1 - .65 * mood.values.sleepiness);
+const landing = cat.toyLanding(toy.id, direction), steps = (landing - cat.x) * direction / scale;
+const pounce = steps >= 6 && steps <= 29 && landing >= floor.min && landing <= floor.max &&
+cat.social?.clear?.(floor, landing) !== false && cat.social?.corridor?.(floor, landing) !== false;
+const rolls = toy.asset.rolls || toy.asset.id === 'ball';
+const bat = rolls && cat.toyApproachFor(toy, surfaceFor(cat, toy), point.x);
+if (roll < chance && (bat ? Math.abs(bat.approach - cat.x) <= scale : !rolls && pounce)) {
+const started = bat ? cat.startToyBat(t, toy, bat) : cat.startPlay(t, false, {id:toy.id, direction});
+if (!started) return false;
+toy.claimedBy = cat.ownerKey;
+cat.toyHunt = {id:toy.id, started:t, forced:false, stage:'play'};
+cat.setAttribute('data-toy-target', toy.id);
+cat.setAttribute('data-toy-reflex', bat ? 'bat' : 'pounce');
+if (!bat) {
+const ready = t + 180 + 140 * mood.random();
+Object.assign(cat.play, {stage:'reflex', pose:'look', waitUntil:ready});
+cat.deadline = ready + 1000;
+}
+return true;
+}
+return roll < Math.min(.9, chance + .25) && this.lookAtPop(cat, t, direction, 800);
+},
+lookAtPop(cat, t, direction, duration) {
+cat.facing = direction;
+cat.previewPose = 'look';
+cat.forcedIdleUntil = cat.deadline = t + duration;
+cat.idle.poseUntil = t;
+cat.setAttribute('data-toy-reflex', 'look');
+return true;
+},
+peerWeight(cat, peer, t) {
+const cue = this.current(cat, t);
+return cue?.kind === 'peer' && cue.id === peer?.ownerKey ? 3 : 1;
+},
 };
 
 // Taps offer an existing hunt to one nearby cat. They never force a route or wake a sleeper.
 window.pixelCatToyInvitationV1={
- paint(toy){
-  const {asset, node}=toy;
-  const round=asset.id==='ball'||asset.rolls;
-  const turn=round?((Math.round((toy.spin||0)/(Math.PI/2))%4)+4)%4:0;
-  const feather=toy.flight&&asset.flutter;
-  const lift=toy.flight&&asset.lifted&&(feather?Math.abs(toy.flight.vx)>18*toy.scale:Math.sin(toy.flight.age*12+.6)>0);
-  const frames=asset.rollFrames;
-  const pixels=frames?frames[turn]:lift?asset.lifted.pixels:asset.pixels;
-  const mirror=feather?toy.flight.vx<0:(asset.id==='toy_mouse'||asset.wanders)&&toy.direction!==(asset.facing??-1);
-  const key=mirror+':'+turn+':'+!!lift;
-  if(toy.paintKey===key)return;
-  toy.paintKey=key;
-  const rotation=frames?0:turn;
-  const ctx=node.getContext('2d');
-  ctx.clearRect(0,0,asset.width,asset.height);
-  pixels.forEach((row,y)=>row.forEach((colour,x)=>{
-   if(!colour)return;
-   let px=mirror?asset.width-1-x:x,py=y;
-   for(let i=0;i<rotation;i++)[px,py]=[asset.width-1-py,px];
-   ctx.fillStyle=colour;
-   ctx.fillRect(px,py,1,1);
-  }));
-  node.dataset.facing=String(asset.id==='toy_mouse'?toy.direction:1);
-  if(round||asset.mouseLike||asset.id==='toy_mouse')this.clip(toy,mirror,rotation,pixels);
- },
- bind(toy,scene,pointFor){
-  const node=toy.node,label=toy.asset.id==='ball'?'ball':toy.asset.name||'toy';
-  node.setAttribute('role','button');node.setAttribute('tabindex','0');
-  node.setAttribute('aria-label','Invite a nearby cat to investigate the '+label);
-  node.style.pointerEvents='auto';node.style.cursor='pointer';node.style.touchAction='pan-x pan-y pinch-zoom';
-  let start=null;
-  const offer=event=>{event.stopPropagation();this.invite(toy,scene,pointFor,performance.now());};
-  node.addEventListener?.('pointerdown',event=>{start={id:event.pointerId,x:event.clientX,y:event.clientY};});
-  node.addEventListener?.('pointermove',event=>{if(start?.id===event.pointerId&&Math.hypot(event.clientX-start.x,event.clientY-start.y)>8)start=null;});
-  node.addEventListener?.('pointercancel',()=>{start=null;});
-  node.addEventListener?.('click',event=>{
-   if(event.detail===0||start&&Math.hypot(event.clientX-start.x,event.clientY-start.y)<=8)offer(event);
-   start=null;
-  });
-  node.addEventListener?.('keydown',event=>{
-   if(!event.repeat&&(event.key==='Enter'||event.key===' ')){event.preventDefault();offer(event);}
-  });
-  if(scene.root&&node.addEventListener)window.pixelCatPropGestureV1?.bind(toy,scene);
- },
- clip(toy,mirror,turn,pixels=toy.asset.pixels){
-  const {width}=toy.asset,scale=toy.scale,paths=[];
-  for(let y=0;y<pixels.length;y++)for(let x=0;x<width;x++){
-   if(!pixels[y][x])continue;
-   let px=mirror?width-1-x:x,py=y;
-   for(let i=0;i<turn;i++)[px,py]=[width-1-py,px];
-   paths.push(`M${px*scale} ${py*scale}h${scale}v${scale}h-${scale}Z`);
-  }
-  toy.node.style.clipPath=`path("${paths.join('')}")`;
- },
- invite(toy,scene,pointFor,t){
-  if(!scene.enabled||!scene.props.includes(toy)||toy.householdFadeAt!=null||toy.claimedBy||toy.carrier||toy.held||toy.flight||toy.ballMotion||scene.time<Math.max(toy.cooldownUntil,toy.inviteAfter||0))return false;
-  toy.inviteAfter=scene.time+4000;
-  const choices=[];
-  for(const cat of scene.members){
-   if(cat.root!==scene.root||!cat.isConnected||cat.config.toy_hunting===false||cat.carriedToy||['sleep','loaf'].includes(cat.idle?.pose))continue;
-   const layer=cat.decisionLayer?.();
-   if(!layer?.available(cat)||layer.episode||layer.scene.has(cat))continue;
-   const point=pointFor(cat,toy);
-   if(!point)continue;
-   const distance=Math.hypot(point.x-cat.x-12*cat.scale,point.y-cat.y)/cat.scale;
-   if(distance<=96)choices.push({cat,distance});
-  }
-  choices.sort((a,b)=>a.distance-b.distance);
-  for(const {cat}of choices){
-   const mood=cat.ensureMood(),{playfulness=.5,sleepiness=.5}=mood.values||{};
-   if(mood.random()<(.35+.55*playfulness)*(1-.6*sleepiness)&&cat.beginToyHunt(t,false,toy))return true;
-  }
-  return false;
- }
+paint(toy){
+const {asset, node}=toy;
+const round=asset.id==='ball'||asset.rolls;
+const turn=round?((Math.round((toy.spin||0)/(Math.PI/2))%4)+4)%4:0;
+const feather=toy.flight&&asset.flutter;
+const lift=toy.flight&&asset.lifted&&(feather?Math.abs(toy.flight.vx)>18*toy.scale:Math.sin(toy.flight.age*12+.6)>0);
+const frames=asset.rollFrames;
+const pixels=frames?frames[turn]:lift?asset.lifted.pixels:asset.pixels;
+const mirror=feather?toy.flight.vx<0:(asset.id==='toy_mouse'||asset.wanders)&&toy.direction!==(asset.facing??-1);
+const key=mirror+':'+turn+':'+!!lift;
+if(toy.paintKey===key)return;
+toy.paintKey=key;
+const rotation=frames?0:turn;
+const ctx=node.getContext('2d');
+ctx.clearRect(0,0,asset.width,asset.height);
+pixels.forEach((row,y)=>row.forEach((colour,x)=>{
+if(!colour)return;
+let px=mirror?asset.width-1-x:x,py=y;
+for(let i=0;i<rotation;i++)[px,py]=[asset.width-1-py,px];
+ctx.fillStyle=colour;
+ctx.fillRect(px,py,1,1);
+}));
+node.dataset.facing=String(asset.id==='toy_mouse'?toy.direction:1);
+if(round||asset.mouseLike||asset.id==='toy_mouse')this.clip(toy,mirror,rotation,pixels);
+},
+bind(toy,scene,pointFor){
+const node=toy.node,label=toy.asset.id==='ball'?'ball':toy.asset.name||'toy';
+node.setAttribute('role','button');node.setAttribute('tabindex','0');
+node.setAttribute('aria-label','Invite a nearby cat to investigate the '+label);
+node.style.pointerEvents='auto';node.style.cursor='pointer';node.style.touchAction='pan-x pan-y pinch-zoom';
+let start=null;
+const offer=event=>{event.stopPropagation();this.invite(toy,scene,pointFor,performance.now());};
+node.addEventListener?.('pointerdown',event=>{start={id:event.pointerId,x:event.clientX,y:event.clientY};});
+node.addEventListener?.('pointermove',event=>{if(start?.id===event.pointerId&&Math.hypot(event.clientX-start.x,event.clientY-start.y)>8)start=null;});
+node.addEventListener?.('pointercancel',()=>{start=null;});
+node.addEventListener?.('click',event=>{
+if(event.detail===0||start&&Math.hypot(event.clientX-start.x,event.clientY-start.y)<=8)offer(event);
+start=null;
+});
+node.addEventListener?.('keydown',event=>{
+if(!event.repeat&&(event.key==='Enter'||event.key===' ')){event.preventDefault();offer(event);}
+});
+if(scene.root&&node.addEventListener)window.pixelCatPropGestureV1?.bind(toy,scene);
+},
+clip(toy,mirror,turn,pixels=toy.asset.pixels){
+const {width}=toy.asset,scale=toy.scale,paths=[];
+for(let y=0;y<pixels.length;y++)for(let x=0;x<width;x++){
+if(!pixels[y][x])continue;
+let px=mirror?width-1-x:x,py=y;
+for(let i=0;i<turn;i++)[px,py]=[width-1-py,px];
+paths.push(`M${px*scale} ${py*scale}h${scale}v${scale}h-${scale}Z`);
+}
+toy.node.style.clipPath=`path("${paths.join('')}")`;
+},
+invite(toy,scene,pointFor,t){
+if(!scene.enabled||!scene.props.includes(toy)||toy.householdFadeAt!=null||toy.claimedBy||toy.carrier||toy.held||toy.flight||toy.ballMotion||scene.time<Math.max(toy.cooldownUntil,toy.inviteAfter||0))return false;
+toy.inviteAfter=scene.time+4000;
+const choices=[];
+for(const cat of scene.members){
+if(cat.root!==scene.root||!cat.isConnected||cat.config.toy_hunting===false||cat.carriedToy||['sleep','loaf'].includes(cat.idle?.pose))continue;
+const layer=cat.decisionLayer?.();
+if(!layer?.available(cat)||layer.episode||layer.scene.has(cat))continue;
+const point=pointFor(cat,toy);
+if(!point)continue;
+const distance=Math.hypot(point.x-cat.x-12*cat.scale,point.y-cat.y)/cat.scale;
+if(distance<=96)choices.push({cat,distance});
+}
+choices.sort((a,b)=>a.distance-b.distance);
+for(const {cat}of choices){
+const mood=cat.ensureMood(),{playfulness=.5,sleepiness=.5}=mood.values||{};
+if(mood.random()<(.35+.55*playfulness)*(1-.6*sleepiness)&&cat.beginToyHunt(t,false,toy))return true;
+}
+return false;
+}
 };
 
 window.pixelCatPropControlsV1=function(){
-    const box=document.createElement('div');box.className='dashboard-prop-controls';const label=document.createElement('label'),toggle=document.createElement('input');toggle.type='checkbox';toggle.dataset.propsToggle='';toggle.checked=!!this.config.dashboard_props;toggle.onchange=()=>{this.ensurePropScene().setEnabled(toggle.checked);this.invalidate();};label.append(toggle,document.createTextNode('Dashboard props'));box.append(label);
-    const moving=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.dataset.propsMoving='';input.checked=true;input.onchange=()=>{const scene=this.ensurePropScene();scene.movingMice=input.checked;for(const p of scene.props)if(p.asset.id==='toy_mouse'||p.asset.wanders)p.moving=input.checked;};moving.append(input,document.createTextNode('Moving mice'));box.append(moving);
-    for(const [name,action]of [['Spawn post',()=>this.spawnDashboardProp('scratching_post')],['Spawn mouse',()=>this.spawnDashboardProp('toy_mouse')],['Spawn ball',()=>this.spawnDashboardProp('ball')],['Spawn fish',()=>this.spawnDashboardProp('toy_fish')],['Spawn yarn ball',()=>this.spawnDashboardProp('toy_yarn')],['Spawn feather',()=>this.spawnDashboardProp('toy_feather')],...(this.config.test_cat_tree||this.config.post_type==='tree'?[['Mouse on upper perch',()=>window.pixelCatPropWorldV1?.treeMouse(this)]]:[]),['Offer toy to chew',()=>{if(!window.pixelCatToyWearV1?.offer(this))this.status('No reachable pristine fish or yarn to chew');}],['Bat a ball',()=>{this.toyAssetRequest='ball';this.toyHuntRequested=true;this.paused=false;this.shadowRoot.querySelector('[data-action="pause"]').textContent='Pause';if(!this.propScene?.props.some(p=>p.asset.id==='ball'))this.spawnDashboardProp('ball');}],['Hunt a toy',()=>{this.toyAssetRequest=null;this.toyHuntRequested=true;this.paused=false;this.shadowRoot.querySelector('[data-action="pause"]').textContent='Pause';if(!this.propScene?.props.length)this.spawnDashboardProp('toy_mouse');}],['Clear props',()=>{const scene=this.propScene;if(!scene)return;scene.clear();for(const cat of scene.members){if(cat.play?.toyId)cat.cancelPlay();else cat.cancelToyHunt();cat.invalidate();}}]]){const b=document.createElement('button');b.textContent=name;b.onclick=action;box.append(b);}const status=document.createElement('small');status.className='prop-scene-status';status.style.display='block';box.append(status);this.shadowRoot.querySelector('details').append(box);
+const box=document.createElement('div');box.className='dashboard-prop-controls';const label=document.createElement('label'),toggle=document.createElement('input');toggle.type='checkbox';toggle.dataset.propsToggle='';toggle.checked=!!this.config.dashboard_props;toggle.onchange=()=>{this.ensurePropScene().setEnabled(toggle.checked);this.invalidate();};label.append(toggle,document.createTextNode('Dashboard props'));box.append(label);
+const moving=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.dataset.propsMoving='';input.checked=true;input.onchange=()=>{const scene=this.ensurePropScene();scene.movingMice=input.checked;for(const p of scene.props)if(p.asset.id==='toy_mouse'||p.asset.wanders)p.moving=input.checked;};moving.append(input,document.createTextNode('Moving mice'));box.append(moving);
+for(const [name,action]of [['Spawn post',()=>this.spawnDashboardProp('scratching_post')],['Spawn mouse',()=>this.spawnDashboardProp('toy_mouse')],['Spawn ball',()=>this.spawnDashboardProp('ball')],['Spawn fish',()=>this.spawnDashboardProp('toy_fish')],['Spawn yarn ball',()=>this.spawnDashboardProp('toy_yarn')],['Spawn feather',()=>this.spawnDashboardProp('toy_feather')],...(this.config.test_cat_tree||this.config.post_type==='tree'?[['Mouse on upper perch',()=>window.pixelCatPropWorldV1?.treeMouse(this)]]:[]),['Offer toy to chew',()=>{if(!window.pixelCatToyWearV1?.offer(this))this.status('No reachable pristine fish or yarn to chew');}],['Bat a ball',()=>{this.toyAssetRequest='ball';this.toyHuntRequested=true;this.paused=false;this.shadowRoot.querySelector('[data-action="pause"]').textContent='Pause';if(!this.propScene?.props.some(p=>p.asset.id==='ball'))this.spawnDashboardProp('ball');}],['Hunt a toy',()=>{this.toyAssetRequest=null;this.toyHuntRequested=true;this.paused=false;this.shadowRoot.querySelector('[data-action="pause"]').textContent='Pause';if(!this.propScene?.props.length)this.spawnDashboardProp('toy_mouse');}],['Clear props',()=>{const scene=this.propScene;if(!scene)return;scene.clear();for(const cat of scene.members){if(cat.play?.toyId)cat.cancelPlay();else cat.cancelToyHunt();cat.invalidate();}}]]){const b=document.createElement('button');b.textContent=name;b.onclick=action;box.append(b);}const status=document.createElement('small');status.className='prop-scene-status';status.style.display='block';box.append(status);this.shadowRoot.querySelector('details').append(box);
 };
 
 // Surface overlays are rebuilt only while their debug switches are enabled.
 window.pixelCatSurfaceDebugV1={render({restingPoints,flightPoint,propSurfaceFor,propPosition,travelSpeed}){
-    if(!this.debugSvg||!this.surfaces)return;const enabled=this.debug.surfaces||this.debug.verticalSurfaces||this.debug.paths||this.debug.pois;if(enabled||this.surfaceDebugDrawn)this.debugSvg.replaceChildren();this.surfaceDebugDrawn=!!enabled;if(!enabled&&!window.pixelCatLabelsV1?.visible(this.shadowRoot.querySelector('.diagnostics')))return;
-    const add=(tag,attrs,text)=>{const node=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [key,value]of Object.entries(attrs))node.setAttribute(key,String(value));if(text)node.textContent=text;this.debugSvg.append(node);};
-    if(this.debug.verticalSurfaces||this.debug.surfaces)window.pixelCatCardClimbV1?.debug(this,add);
-    if(this.debug.surfaces)for(const surface of [...this.surfaces,...this.surfaceCandidates||[],...this.rejected||[]]){const rejected=surface.min===undefined&&!surface.candidate,color=surface.candidate?'#c18517':rejected?'#e45159':surface.internal?'#d697ff':'#21bc91';add('line',{x1:surface.left,y1:surface.top,x2:surface.right,y2:surface.top,stroke:color,'stroke-width':3,'stroke-dasharray':rejected||surface.candidate?'4 4':'none'});add('text',{x:surface.left+3,y:surface.top-6,fill:color,'font-size':11,stroke:'#fff','stroke-width':2,'paint-order':'stroke'},surface.label);}
-    if(this.debug.verticalSurfaces){const layer=this.decisionLayer?.()||{actor:this,owners:()=>[[this,{root:this.root}]],world:{clock:0}},api=window.pixelCatVerticalScratchV1,faces=[...api?.faces(layer,false,true)||[],...(window.pixelCatCardClimbV1||this.config.native_vertical_surfaces?[]:this.verticalFaces||[])];for(const f of faces){add('line',{x1:f.x,y1:f.top,x2:f.x,y2:f.bottom,stroke:'#bb49ce','stroke-width':3});add('line',{x1:f.x,y1:(f.top+f.bottom)/2,x2:f.x-f.direction*12,y2:(f.top+f.bottom)/2,stroke:'#bb49ce','stroke-width':2});add('rect',{x:f.origin,y:f.surface.top-24*this.scale,width:24*this.scale,height:24*this.scale,fill:'none',stroke:'#bb49ce','stroke-dasharray':'3 3'});add('text',{x:f.x+4,y:f.top-4,fill:'#902ba1','font-size':10},f.source+' → '+f.surface.label+(f.prop.claimedBy?' · reserved':''));}for(const f of window.pixelCatCardClimbV1?[]:this.verticalRejected||[]){add('line',{x1:f.x,y1:f.top,x2:f.x,y2:f.bottom,stroke:'#d66945','stroke-dasharray':'3 5'});add('text',{x:f.x+3,y:f.bottom,fill:'#b34c2a','font-size':10},f.reason);}}
-    if(this.debug.paths){for(const {a,b}of window.pixelCatSurfaceWorldV1.links(this)){add('line',{x1:(a.left+a.right)/2,y1:a.top,x2:(b.left+b.right)/2,y2:b.top,stroke:'#6187b7','stroke-opacity':.3,'stroke-dasharray':'3 6'});}
-      let previous={x:this.x+this.size/2,y:this.y};for(const stop of [this.motion?.target,...this.route||[]].filter(Boolean)){const s=stop.settle?stop.surface:stop,point={x:stop.settle?stop.x+this.size/2:(s.left+s.right)/2,y:s.top};add('line',{x1:previous.x,y1:previous.y,x2:point.x,y2:point.y,stroke:'#ff9d2c','stroke-width':3});previous=point;}}
-    if(this.debug.paths&&this.motion?.jumpProfile){const flight=this.motion.jumpProfile.flight,points=Array.from({length:25},(_,i)=>{const p=flightPoint(flight,i/24);return `${p.x},${p.y}`;}).join(' ');add('polyline',{points,fill:'none',stroke:'#00a9c6','stroke-width':2});add('text',{x:flight.start.x,y:flight.start.y-10,fill:'#008a9d','font-size':11},`${flight.seconds.toFixed(2)} s · ${(Math.abs(flight.vx)/this.scale).toFixed(0)} cells/s`);}
-    if(this.debug.pois){const drawnTargets=new Set();for(const s of this.surfaces)for(const p of restingPoints(s)){const x=p.x+this.size/2,recent=this.visits?.has(s.id+'/'+p.id),color=p.lookAt?'#008a91':'#547cec';add('circle',{cx:x,cy:s.top,r:5,fill:recent?'#aaa':p.lookAt?color:s.interest?'#ff9d2c':'#547cec',stroke:'#fff','stroke-width':2});add('text',{x:x+8,y:s.top+14,fill:color,'font-size':10,stroke:'#fff','stroke-width':2,'paint-order':'stroke'},s.home?'home':p.lookAt?'look ↑':p.id);if(p.lookAt){const target=p.lookAt;add('line',{x1:x,y1:s.top-5,x2:target.x,y2:target.y,stroke:color,'stroke-opacity':.6,'stroke-dasharray':'2 4'});const key=[target.x,target.y].join(':');if(!drawnTargets.has(key)){drawnTargets.add(key);add('circle',{cx:target.x,cy:target.y,r:6,fill:'none',stroke:color,'stroke-width':2});add('text',{x:target.x+9,y:target.y,fill:color,'font-size':10,stroke:'#fff','stroke-width':2,'paint-order':'stroke'},target.label);}}}}
-    if(this.debug.pois&&this.propScene?.enabled)for(const p of this.propScene.props){const s=propSurfaceFor(this,p);if(!s)continue;const point=propPosition(p,s);add('circle',{cx:point.x,cy:point.y,r:6,fill:'none',stroke:'#e35c99','stroke-width':2});add('text',{x:point.x+8,y:point.y-10,fill:'#b43573','font-size':10},p.asset.name+(p.claimedBy?' · stalking':''));}
-    if(this.debug.pois&&this.actionTarget){const p=this.actionTarget;add('circle',{cx:p.x,cy:p.y,r:4,fill:'none',stroke:'#e15b40','stroke-width':2});add('text',{x:p.x+7,y:p.y-4,fill:'#b53c24','font-size':10},'Preview contact');}
-    const report=this.shadowRoot.querySelector('.diagnostics');if(!window.pixelCatLabelsV1?.visible(report))return;if(report)report.textContent=`${this.surfaces.length} surfaces · ${this.matchedRules||0} matched rules · ${(this.rejected||[]).length} rejected\n${this.urgency||'relaxed'} · ${travelSpeed(this.config,this.urgency)} cells/s · ${this.noPathMessage||'route available'}`;
-    const audit=this.shadowRoot.querySelector('.surface-report');if(audit)audit.textContent=JSON.stringify({foregroundContentBlocksMovement:false,counts:this.surfaceCounts,routes:this.surfaceRouteStats,verticalFaces:this.verticalFaces?.map(f=>({id:f.id,support:f.surface.id,source:f.source})),scratch:this.social?.scratchStats,cards:this.surfaceAudit||[],unverifiedCandidates:(this.surfaceCandidates||[]).length,props:this.propScene?.props.map(p=>({id:p.id,asset:p.asset.id,origin:p.asset.origin,moving:p.moving,claimedBy:p.claimedBy}))||[],inspectionPoints:this.surfaces.flatMap(s=>(s.inspectionPoints||[]).map(p=>({surface:s.id,id:p.id,label:p.label,source:p.lookAt.source})))},null,2);
-  }};
+if(!this.debugSvg||!this.surfaces)return;const enabled=this.debug.surfaces||this.debug.verticalSurfaces||this.debug.paths||this.debug.pois;if(enabled||this.surfaceDebugDrawn)this.debugSvg.replaceChildren();this.surfaceDebugDrawn=!!enabled;if(!enabled&&!window.pixelCatLabelsV1?.visible(this.shadowRoot.querySelector('.diagnostics')))return;
+const add=(tag,attrs,text)=>{const node=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [key,value]of Object.entries(attrs))node.setAttribute(key,String(value));if(text)node.textContent=text;this.debugSvg.append(node);};
+if(this.debug.verticalSurfaces||this.debug.surfaces)window.pixelCatCardClimbV1?.debug(this,add);
+if(this.debug.surfaces)for(const surface of [...this.surfaces,...this.surfaceCandidates||[],...this.rejected||[]]){const rejected=surface.min===undefined&&!surface.candidate,color=surface.candidate?'#c18517':rejected?'#e45159':surface.internal?'#d697ff':'#21bc91';add('line',{x1:surface.left,y1:surface.top,x2:surface.right,y2:surface.top,stroke:color,'stroke-width':3,'stroke-dasharray':rejected||surface.candidate?'4 4':'none'});add('text',{x:surface.left+3,y:surface.top-6,fill:color,'font-size':11,stroke:'#fff','stroke-width':2,'paint-order':'stroke'},surface.label);}
+if(this.debug.verticalSurfaces){const layer=this.decisionLayer?.()||{actor:this,owners:()=>[[this,{root:this.root}]],world:{clock:0}},api=window.pixelCatVerticalScratchV1,faces=[...api?.faces(layer,false,true)||[],...(window.pixelCatCardClimbV1||this.config.native_vertical_surfaces?[]:this.verticalFaces||[])];for(const f of faces){add('line',{x1:f.x,y1:f.top,x2:f.x,y2:f.bottom,stroke:'#bb49ce','stroke-width':3});add('line',{x1:f.x,y1:(f.top+f.bottom)/2,x2:f.x-f.direction*12,y2:(f.top+f.bottom)/2,stroke:'#bb49ce','stroke-width':2});add('rect',{x:f.origin,y:f.surface.top-24*this.scale,width:24*this.scale,height:24*this.scale,fill:'none',stroke:'#bb49ce','stroke-dasharray':'3 3'});add('text',{x:f.x+4,y:f.top-4,fill:'#902ba1','font-size':10},f.source+' → '+f.surface.label+(f.prop.claimedBy?' · reserved':''));}for(const f of window.pixelCatCardClimbV1?[]:this.verticalRejected||[]){add('line',{x1:f.x,y1:f.top,x2:f.x,y2:f.bottom,stroke:'#d66945','stroke-dasharray':'3 5'});add('text',{x:f.x+3,y:f.bottom,fill:'#b34c2a','font-size':10},f.reason);}}
+if(this.debug.paths){for(const {a,b}of window.pixelCatSurfaceWorldV1.links(this)){add('line',{x1:(a.left+a.right)/2,y1:a.top,x2:(b.left+b.right)/2,y2:b.top,stroke:'#6187b7','stroke-opacity':.3,'stroke-dasharray':'3 6'});}
+let previous={x:this.x+this.size/2,y:this.y};for(const stop of [this.motion?.target,...this.route||[]].filter(Boolean)){const s=stop.settle?stop.surface:stop,point={x:stop.settle?stop.x+this.size/2:(s.left+s.right)/2,y:s.top};add('line',{x1:previous.x,y1:previous.y,x2:point.x,y2:point.y,stroke:'#ff9d2c','stroke-width':3});previous=point;}}
+if(this.debug.paths&&this.motion?.jumpProfile){const flight=this.motion.jumpProfile.flight,points=Array.from({length:25},(_,i)=>{const p=flightPoint(flight,i/24);return `${p.x},${p.y}`;}).join(' ');add('polyline',{points,fill:'none',stroke:'#00a9c6','stroke-width':2});add('text',{x:flight.start.x,y:flight.start.y-10,fill:'#008a9d','font-size':11},`${flight.seconds.toFixed(2)} s · ${(Math.abs(flight.vx)/this.scale).toFixed(0)} cells/s`);}
+if(this.debug.pois){const drawnTargets=new Set();for(const s of this.surfaces)for(const p of restingPoints(s)){const x=p.x+this.size/2,recent=this.visits?.has(s.id+'/'+p.id),color=p.lookAt?'#008a91':'#547cec';add('circle',{cx:x,cy:s.top,r:5,fill:recent?'#aaa':p.lookAt?color:s.interest?'#ff9d2c':'#547cec',stroke:'#fff','stroke-width':2});add('text',{x:x+8,y:s.top+14,fill:color,'font-size':10,stroke:'#fff','stroke-width':2,'paint-order':'stroke'},s.home?'home':p.lookAt?'look ↑':p.id);if(p.lookAt){const target=p.lookAt;add('line',{x1:x,y1:s.top-5,x2:target.x,y2:target.y,stroke:color,'stroke-opacity':.6,'stroke-dasharray':'2 4'});const key=[target.x,target.y].join(':');if(!drawnTargets.has(key)){drawnTargets.add(key);add('circle',{cx:target.x,cy:target.y,r:6,fill:'none',stroke:color,'stroke-width':2});add('text',{x:target.x+9,y:target.y,fill:color,'font-size':10,stroke:'#fff','stroke-width':2,'paint-order':'stroke'},target.label);}}}}
+if(this.debug.pois&&this.propScene?.enabled)for(const p of this.propScene.props){const s=propSurfaceFor(this,p);if(!s)continue;const point=propPosition(p,s);add('circle',{cx:point.x,cy:point.y,r:6,fill:'none',stroke:'#e35c99','stroke-width':2});add('text',{x:point.x+8,y:point.y-10,fill:'#b43573','font-size':10},p.asset.name+(p.claimedBy?' · stalking':''));}
+if(this.debug.pois&&this.actionTarget){const p=this.actionTarget;add('circle',{cx:p.x,cy:p.y,r:4,fill:'none',stroke:'#e15b40','stroke-width':2});add('text',{x:p.x+7,y:p.y-4,fill:'#b53c24','font-size':10},'Preview contact');}
+const report=this.shadowRoot.querySelector('.diagnostics');if(!window.pixelCatLabelsV1?.visible(report))return;if(report)report.textContent=`${this.surfaces.length} surfaces · ${this.matchedRules||0} matched rules · ${(this.rejected||[]).length} rejected\n${this.urgency||'relaxed'} · ${travelSpeed(this.config,this.urgency)} cells/s · ${this.noPathMessage||'route available'}`;
+const audit=this.shadowRoot.querySelector('.surface-report');if(audit)audit.textContent=JSON.stringify({foregroundContentBlocksMovement:false,counts:this.surfaceCounts,routes:this.surfaceRouteStats,verticalFaces:this.verticalFaces?.map(f=>({id:f.id,support:f.surface.id,source:f.source})),scratch:this.social?.scratchStats,cards:this.surfaceAudit||[],unverifiedCandidates:(this.surfaceCandidates||[]).length,props:this.propScene?.props.map(p=>({id:p.id,asset:p.asset.id,origin:p.asset.origin,moving:p.moving,claimedBy:p.claimedBy}))||[],inspectionPoints:this.surfaces.flatMap(s=>(s.inspectionPoints||[]).map(p=>({surface:s.id,id:p.id,label:p.label,source:p.lookAt.source})))},null,2);
+}};
 
 (() => {
-  const sessions = new WeakMap();
-  let serial = 0;
-  const frostHold = 440;
-  const entrySpacing = 220;
-  const svgNS = 'http://www.w3.org/2000/svg';
-  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sessions = new WeakMap();
+let serial = 0;
+const approachHold = 320;
+const entrySpacing = 220;
+const svgNS = 'http://www.w3.org/2000/svg';
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function paint(session) {
-    const phases = [...session.guests].map(cat => cat.flapGuest.phase);
-    const phase = phases.some(p => p === 'entering' || p === 'exiting') ? 'open'
-      : session.frostGuest ? 'ajar' : 'closed';
-    if (session.row.dataset.catFlap === phase) return;
-    session.row.dataset.catFlap = phase;
-    const {canvas} = session;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const {pixels} = session.frames[phase];
-    ctx.fillStyle = '#fff';
-    pixels.forEach((row, y) => row.forEach((colour, x) => {
-      if (!colour || (row[x - 1] && row[x + 1] && pixels[y - 1]?.[x] && pixels[y + 1]?.[x])) return;
-      ctx.fillRect(x, y, 1, 1);
-    }));
-    session.outline.style.maskImage = 'url('+canvas.toDataURL()+')';
-  }
+function paint(session) {
+const phases = [...session.guests].map(cat => cat.flapGuest.phase);
+const phase = phases.some(p => p === 'entering' || p === 'exiting') ? 'open'
+: session.approaching ? 'ajar' : 'closed';
+if (session.row.dataset.catFlap === phase) return;
+session.row.dataset.catFlap = phase;
+const {canvas} = session;
+const ctx = canvas.getContext('2d');
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+const {pixels} = session.frames[phase];
+ctx.fillStyle = '#fff';
+pixels.forEach((row, y) => row.forEach((colour, x) => {
+if (!colour || (row[x - 1] && row[x + 1] && pixels[y - 1]?.[x] && pixels[y + 1]?.[x])) return;
+ctx.fillRect(x, y, 1, 1);
+}));
+session.outline.style.maskImage = 'url('+canvas.toDataURL()+')';
+}
 
-  function showThroughPanel(session, cat, art, t) {
-    const rows = art.stand;
-    const {outside} = threshold(cat, session);
-    cat.x = outside;
-    cat.y = cat.home.top;
-    cat.facing = -1;
-    cat.draw(rows);
-    const points = rows.flatMap((row, y) => [...row].flatMap((pixel, x) =>
-      pixel === '.' ? [] : [[23 - x, y]]));
-    const xs = points.map(([x]) => x);
-    const ys = points.map(([, y]) => y);
-    const left = Math.min(...xs), top = Math.min(...ys);
-    const view = document.createElementNS(svgNS, 'svg');
-    view.setAttribute('viewBox', [left, top, Math.max(...xs) - left + 1,
-      Math.max(...ys) - top + 1].join(' '));
-    view.style.color = cat.config.color;
-    view.append(cat.svg.firstElementChild.cloneNode(true));
-    session.frost.replaceChildren(view);
-    session.frostGuest = cat;
-    session.revealAt = t + frostHold;
-    paint(session);
-  }
+const clamp = value => Math.max(0,Math.min(1,value));
 
-  function approach(cat, session, t, art) {
-    cat.layer.style.visibility = 'hidden';
-    cat.flapGuest.crossing = true;
-    if (session.frostGuest && session.frostGuest !== cat) return true;
-    const doorOpen = session.row.dataset.catFlap === 'open';
-    if (!doorOpen && !session.frostGuest) {
-      showThroughPanel(session, cat, art, t);
-      return true;
-    }
-    if (t < (session.frostGuest ? session.revealAt : session.nextEntry || 0)) return true;
-    session.frostGuest = null;
-    session.nextEntry = t + entrySpacing;
-    cross(cat, session, true, t, art);
-    return false;
-  }
+function prepareDrawing(cat, session) {
+const guest = cat.flapGuest;
+const cover = document.createElement('div');
+cover.dataset.flapPaneProjection = '';
+cover.style.cssText = 'position:absolute;overflow:hidden;pointer-events:none;visibility:hidden;opacity:.78';
+const sprite = document.createElementNS(svgNS,'svg');
+sprite.setAttribute('viewBox','0 0 24 24');
+sprite.style.cssText = 'position:absolute;overflow:visible;filter:blur(.85px) drop-shadow(0 0 1px #777)';
+const use = document.createElementNS(svgNS,'use');
+const drawing = cat.svg.firstElementChild;
+drawing.id = cat.localName+'-flap-pose-'+guest.serial;
+use.setAttribute('href','#'+drawing.id);
+sprite.append(use);
+cover.append(sprite);
+cat.layer.append(cover);
+guest.cover = cover;
+const draw = cat.draw;
+cat.draw = function(rows) {
+if (!guest.crossing) return draw.call(this,rows);
+const raised = session.raised && guest.phase !== 'exiting';
+const approaching = guest.phase === 'arriving';
+const motion = this.motion;
+const p = approaching ? 0 : motion ? clamp((guest.time-motion.start)/(motion.duration||1)) : 1;
+const frames = window.pixelCatFlapTrialArtV1;
+const pose = raised && (p<.12?frames[0]:p<.43?frames[1]:p<.55?frames[2]:p<.58?frames[3]:p<.61?frames[4]:p<.65?frames[5]:null);
+const shown = pose?.rows || rows;
+draw.call(this,shown);
+renderCrossing(this,session,shown,p,raised,approaching);
+};
+}
 
-  function invite(host, session) {
-    if (reducedMotion() || !host.active) return;
-    const cat = document.createElement('pixel-cat-home');
-    const trait = () => Math.random();
-    cat.flapGuest = {host, serial: ++serial, phase: 'arriving'};
-    cat.setAttribute('data-flap-guest', '');
-    cat.setConfig({
-      type: 'custom:pixel-cat-home',
-      color: window.pixelCatPolishV1.colour(),
-      temperament: {boldness: trait(), curiosity: trait(), sociability: trait(), patience: trait()},
-      cell_size: host.worldScale,
-      show_home: true, show_controls: false, include_bed: false, include_bowl: false,
-      show_scratching_post: false, home_mouse: false, debug_labels: false,
-      mood_behaviour: true, social_behaviour: true, interaction_behaviour: true,
-    });
-    session.guests.add(cat);
-    session.dock.append(cat);
-    paint(session);
-  }
+const paneApproach = (cat,session) => threshold(cat,session).outside - 5*cat.scale;
 
-  function doorEdge(session) {
-    const rect = session.outline.getBoundingClientRect();
-    return rect.left + rect.width / 2;
-  }
+function renderCrossing(cat, session, rows, progress, raised, approaching) {
+const guest = cat.flapGuest, s = cat.scale, size = cat.size;
+const frame = session.outline.getBoundingClientRect();
+const pane = session.panel.getBoundingClientRect();
+const plane = cat.layer.getBoundingClientRect();
+const door = frame.left+frame.width/2;
+const depth = clamp(progress/.43), ground = cat.home.top;
+const feet = rows.findLastIndex(row=>/[^.]/.test(row))+1;
+const scale = raised ? .8+.2*depth : 1;
+const width = size*scale;
+const step = cat.svg.getBoundingClientRect();
+let x = step.left, top = step.top;
+if (raised) {
+const drift = approaching ? 0 : clamp((progress-.55)/.45);
+const hop = raised && progress<.43 ? (1-depth)*8+Math.sin(Math.PI*depth)*13 : 0;
+x = door-width/2 + ((cat.motion?.x ?? door-width/2)-(door-width/2))*drift;
+top = ground-hop-feet*s*scale;
+cat.svg.style.transformOrigin = 'top left';
+cat.svg.style.transform = `translate(${x}px,${top}px) scale(${scale})`;
+}
+const edge = guest.phase==='entering' ? door-5*s*(1-clamp(progress/.27)) : door;
+const near = approaching ? 0 : raised ? clamp((progress-.05)/.38) : clamp((edge-x)/width);
+const firstInk = raised && near>0 ? rows.findIndex(row=>/[^.]/.test(row))/24 : 0;
+const revealed = firstInk+(1-firstInk)*near;
+const cut = raised ? top+width*revealed : edge;
+const hidden = approaching ? 'inset(0 100% 0 0)' : raised
+? `inset(0 0 ${(1-revealed)*100}% 0)` : `inset(0 ${(1-near)*100}% 0 0)`;
+cat.svg.style.clipPath = hidden;
+const left = Math.max(pane.left,frame.left,raised||approaching ? -Infinity : cut);
+const right = Math.min(pane.right,frame.right);
+const upper = Math.max(pane.top,frame.top,raised&&!approaching ? cut : -Infinity);
+const bottom = Math.min(pane.bottom,frame.bottom);
+const visible = right>left && bottom>upper && near<1;
+guest.cover.style.visibility = visible ? 'visible' : 'hidden';
+if (visible) {
+guest.cover.style.left = (left-plane.left)+'px';
+guest.cover.style.top = (upper-plane.top)+'px';
+guest.cover.style.width = (right-left)+'px';
+guest.cover.style.height = (bottom-upper)+'px';
+const sprite = guest.cover.firstElementChild;
+sprite.style.width = sprite.style.height = width+'px';
+sprite.style.left = (x-left)+'px';
+sprite.style.top = (top-upper)+'px';
+sprite.style.color = cat.svg.style.color;
+}
+// A floor projection has its own receiver and aperture edge.
+const shadowEdge = approaching ? 0 : raised ? x+width*near : edge;
+guest.shadow = {edge:shadowEdge,x,top,scale:s*scale,ground};
+if (raised && !approaching) cat.setAttribute('data-hop-contact',progress<.43?'airborne':progress<.55?'front-paws':progress<.58?'hind-paws':progress<.61?'turn':'side-on');
+}
 
-  function threshold(cat, session) {
-    const outside = Math.min(cat.home.max + cat.size, Math.ceil(doorEdge(session) / cat.scale) * cat.scale);
-    return {outside, inside: Math.max(cat.home.min, Math.min(cat.home.max, outside - cat.size))};
-  }
+function approach(cat, session, t, art) {
+const guest = cat.flapGuest;
+if (t < (session.nextEntry || 0) || session.approaching && session.approaching !== cat) {
+cat.layer.style.visibility = 'hidden';
+return true;
+}
+if (!guest.cover) prepareDrawing(cat,session);
+guest.crossing = true;
+if (!session.approaching && session.row.dataset.catFlap !== 'open' &&
+t >= (session.fallUntil || 0)) {
+session.approaching = cat;
+guest.pushAt = t + approachHold;
+paint(session);
+}
+if (session.approaching === cat && t < guest.pushAt) {
+cat.facing = -1;
+cat.x = session.raised ? threshold(cat,session).outside : paneApproach(cat,session);
+cat.y = cat.home.top;
+cat.layer.style.visibility = 'visible';
+cat.draw(session.raised ? window.pixelCatFlapTrialArtV1[0].rows : art.stand);
+return true;
+}
+session.approaching = null;
+session.nextEntry = t + entrySpacing;
+cross(cat, session, true, t, art);
+return false;
+}
 
-  function cross(cat, session, entering, t, art) {
-    const {inside, outside} = threshold(cat, session);
-    cat.flapGuest.phase = entering ? 'entering' : 'exiting';
-    cat.flapGuest.crossing = true;
-    cat.idle = null;
-    cat.route = [];
-    cat.command = cat.goal = null;
-    cat.finishing = false;
-    if (entering) {
-      cat.x = outside;
-      cat.y = cat.home.top;
-      cat.facing = -1;
-      if (Math.random() < .12) {
-        const floor = cat.surfaces.find(surface => surface.toyHomeOwner === session.host);
-        if (floor && !floor.narrow) window.pixelCatHouseholdV1?.bringMouse(cat, floor, inside, t, art);
-      }
-    }
-    cat.urgency = 'relaxed';
-    cat.deadline = t + 2500;
-    cat.moveTo(entering ? inside : outside, cat.home.top, 0, 'walk', cat.home, t);
-    paint(session);
-  }
+function invite(host, session) {
+if (reducedMotion() || !host.active) return;
+const cat = document.createElement('pixel-cat-home');
+const trait = () => Math.random();
+cat.flapGuest = {host, serial: ++serial, phase: 'arriving'};
+cat.setAttribute('data-flap-guest', '');
+cat.setConfig({
+type: 'custom:pixel-cat-home',
+color: window.pixelCatPolishV1.colour(),
+temperament: {boldness: trait(), curiosity: trait(), sociability: trait(), patience: trait()},
+cell_size: host.worldScale,
+show_home: true, show_controls: false, include_bed: false, include_bowl: false,
+show_scratching_post: false, home_mouse: false, debug_labels: false,
+mood_behaviour: true, social_behaviour: true, interaction_behaviour: true,
+});
+session.guests.add(cat);
+session.dock.append(cat);
+paint(session);
+}
 
-  window.pixelCatFlapV1 = {
-    mount(host) {
-      if (host.config.cat_flap !== true || host.config.show_home === false || sessions.has(host)) return;
-      const frames = window.pixelCatFlapArtV1;
-      const dock = host.shadowRoot.querySelector('.dock');
-      if (!frames || !dock) return;
-      const row = document.createElement('div');
-      const button = document.createElement('button');
-      const canvas = document.createElement('canvas');
-      const outline = document.createElement('span');
-      const panel = document.createElement('span');
-      const frost = document.createElement('span');
-      const style = document.createElement('style');
-      style.textContent = `
-        .flap-art {position:relative;display:block;pointer-events:none;perspective:72px}
-        .flap-outline {position:absolute;inset:0;image-rendering:pixelated;background:currentColor;
-          opacity:.42;mask-size:100% 100%}
-        .flap-panel {position:absolute;left:21.43%;right:21.43%;top:20%;bottom:13.33%;
-          box-sizing:border-box;overflow:hidden;border:1px solid color-mix(in srgb,currentColor 30%,transparent);
-          border-top-color:color-mix(in srgb,currentColor 65%,transparent);border-radius:2px 2px 1px 1px;
-          background:linear-gradient(165deg,color-mix(in srgb,currentColor 7%,transparent),
-            color-mix(in srgb,currentColor 21%,transparent));transform-origin:center top;
-          transition:transform 260ms cubic-bezier(.22,.66,.32,1),background-color 160ms}
-        [data-cat-flap="open"] .flap-panel {transform:rotateX(76deg)}
-        .flap-frost {position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity 100ms}
-        [data-cat-flap="ajar"] .flap-frost {opacity:.78}
-        .flap-frost svg {position:absolute;inset:auto 0 0;width:100%;height:92%;
-          filter:blur(.85px) drop-shadow(0 0 1px color-mix(in srgb,var(--primary-text-color,#222) 75%,transparent))}
-        @media(prefers-reduced-motion:reduce) {
-          .flap-panel,.flap-frost {transition:none}
-        }
-      `;
-      const scale = Math.max(1, Math.min(2, host.worldScale || host.scale || 2));
-      row.style.cssText = 'position:absolute;inset:0;pointer-events:none';
-      button.type = 'button';
-      button.setAttribute('aria-label', 'Invite a guest through the cat flap');
-      button.title = 'Invite a guest through the cat flap';
-      button.style.cssText = 'position:absolute;right:calc(var(--test-tree-width, 0px) + 3px);bottom:0;width:max(44px, '+24*scale+'px);max-width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;display:grid;place-items:end center;cursor:pointer;pointer-events:auto';
-      canvas.width = frames.closed.width;
-      canvas.height = frames.closed.height;
-      const art = document.createElement('span');
-      art.className = 'flap-art';
-      art.style.cssText = 'max-width:100%;width:'+canvas.width*scale+'px;height:'+canvas.height*scale+'px';
-      outline.className = 'flap-outline';
-      panel.className = 'flap-panel';
-      frost.className = 'flap-frost';
-      panel.append(frost);
-      art.append(outline,panel);
-      art.setAttribute('aria-hidden','true');
-      button.append(art);
-      row.append(style);
-      row.append(button);
-      dock.prepend(row);
-      const session = {host, dock, row, button, canvas, outline, frost, frames, guests: new Set(), visibleTime: 0};
-      sessions.set(host, session);
-      button.onclick = event => {
-        event.stopPropagation();
-        invite(host, session);
-      };
-      paint(session);
-    },
+function doorEdge(session) {
+const rect = session.outline.getBoundingClientRect();
+return rect.left + rect.width / 2;
+}
 
-    unmount(cat) {
-      if (cat.flapGuest) {
-        const session = sessions.get(cat.flapGuest.host);
-        if (session?.guests.delete(cat)) {
-          if (session.frostGuest === cat) {
-            session.frostGuest = null;
-            session.frost.replaceChildren();
-          }
-          paint(session);
-        }
-        return;
-      }
-      const session = sessions.get(cat);
-      if (!session) return;
-      sessions.delete(cat);
-      session.button.onclick = null;
-      for (const guest of session.guests) guest.remove();
-      session.guests.clear();
-      session.row.remove();
-    },
+function threshold(cat, session) {
+const outside = Math.min(cat.home.max + cat.size, Math.ceil(doorEdge(session) / cat.scale) * cat.scale);
+return {outside, inside: Math.max(cat.home.min, Math.min(cat.home.max, outside - cat.size))};
+}
 
-    dock(cat) {
-      return cat.flapGuest && sessions.get(cat.flapGuest.host)?.dock;
-    },
+function cross(cat, session, entering, t, art) {
+const {inside, outside} = threshold(cat, session);
+cat.flapGuest.phase = entering ? 'entering' : 'exiting';
+cat.flapGuest.crossing = true;
+cat.idle = null;
+cat.route = [];
+cat.command = cat.goal = null;
+cat.finishing = false;
+if (entering) {
+cat.x = session.raised ? outside : paneApproach(cat,session);
+cat.y = cat.home.top;
+cat.facing = -1;
+if (Math.random() < .12) {
+const floor = cat.surfaces.find(surface => surface.toyHomeOwner === session.host);
+if (floor && !floor.narrow) window.pixelCatHouseholdV1?.bringMouse(cat, floor, inside, t, art);
+}
+}
+cat.urgency = 'relaxed';
+cat.deadline = t + 2500;
+cat.moveTo(entering ? inside : outside, cat.home.top, 0, 'walk', cat.home, t);
+paint(session);
+}
 
-    surfaces(cat) {
-      const host = cat.flapGuest?.host;
-      if (!host || cat.surfaces.some(surface => surface.toyHomeOwner === host)) return;
-      window.pixelCatHomeLifeV1?.toyFloor(cat, host, cat.home);
-    },
+window.pixelCatFlapV1 = {
+mount(host) {
+if (host.config.cat_flap !== true || host.config.show_home === false || sessions.has(host)) return;
+const frames = window.pixelCatFlapArtV1;
+const dock = host.shadowRoot.querySelector('.dock');
+if (!frames || !dock) return;
+const raised = host.config.cat_flap_trial === 'raised' && !!window.pixelCatFlapTrialArtV1;
+const row = document.createElement('div');
+const button = document.createElement('button');
+const canvas = document.createElement('canvas');
+const outline = document.createElement('span');
+const panel = document.createElement('span');
+const style = document.createElement('style');
+style.textContent = `
+.flap-art {position:relative;display:block;pointer-events:none;perspective:72px}
+.flap-outline {position:absolute;inset:0;image-rendering:pixelated;background:currentColor;
+opacity:.42;mask-size:100% 100%}
+.flap-panel {position:absolute;left:21.43%;right:21.43%;top:20%;bottom:13.33%;
+box-sizing:border-box;overflow:hidden;border:1px solid color-mix(in srgb,currentColor 30%,transparent);
+border-top-color:color-mix(in srgb,currentColor 65%,transparent);border-radius:2px 2px 1px 1px;
+background:linear-gradient(165deg,color-mix(in srgb,currentColor 7%,transparent),
+color-mix(in srgb,currentColor 21%,transparent));transform-origin:center top;
+transition:transform 260ms cubic-bezier(.22,.66,.32,1),background-color 160ms}
+[data-cat-flap="open"] .flap-panel {transform:rotateX(76deg)}
+.flap-art.raised {bottom:8px}
+.flap-art.raised::after {content:'';position:absolute;inset:auto -2px -2px;height:2px;background:currentColor;opacity:.24}
+@media(prefers-reduced-motion:reduce) {
+.flap-panel {transition:none}
+}
+`;
+const scale = Math.max(1, Math.min(2, host.worldScale || host.scale || 2));
+row.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+button.type = 'button';
+button.setAttribute('aria-label', 'Invite a guest through the cat flap');
+button.title = 'Invite a guest through the cat flap';
+button.style.cssText = 'position:absolute;right:calc(var(--test-tree-width, 0px) + 3px);bottom:0;width:max(44px, '+24*scale+'px);max-width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;display:grid;place-items:end center;cursor:pointer;pointer-events:auto';
+canvas.width = frames.closed.width;
+canvas.height = frames.closed.height;
+const art = document.createElement('span');
+art.className = raised ? 'flap-art raised' : 'flap-art';
+art.style.cssText = 'max-width:100%;width:'+canvas.width*scale+'px;height:'+canvas.height*scale+'px';
+outline.className = 'flap-outline';
+panel.className = 'flap-panel';
+art.append(outline,panel);
+art.setAttribute('aria-hidden','true');
+button.append(art);
+row.append(style);
+row.append(button);
+dock.prepend(row);
+const session = {host, dock, row, button, canvas, outline, panel, raised, frames, guests: new Set(), visibleTime: 0};
+sessions.set(host, session);
+button.onclick = event => {
+event.stopPropagation();
+invite(host, session);
+};
+paint(session);
+},
 
-    visit(host, t, gap) {
-      const session = sessions.get(host);
-      if (!session || gap <= 0 || gap > 1000 || reducedMotion()) return;
-      // Check geometry only once per interval, without accruing time off screen.
-      if (t < (session.checkAt || 0)) return;
-      session.checkAt = t + 1000;
-      if (session.guests.size || document.hidden || host.suspended || host.stranded || !host.support || host.blocked(t)) return;
-      const rect = session.outline.getBoundingClientRect();
-      if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.right <= 0 || rect.left >= window.innerWidth) return;
-      session.visibleTime += 1000;
-      session.nextVisit ??= 900000 + Math.random() * 900000;
-      if (session.visibleTime < session.nextVisit) return;
-      session.visibleTime = 0;
-      session.nextVisit = undefined;
-      invite(host, session);
-    },
+unmount(cat) {
+if (cat.flapGuest) {
+const session = sessions.get(cat.flapGuest.host);
+if (session?.guests.delete(cat)) {
+if (session.approaching === cat) session.approaching = null;
+paint(session);
+}
+return;
+}
+const session = sessions.get(cat);
+if (!session) return;
+sessions.delete(cat);
+session.button.onclick = null;
+for (const guest of session.guests) guest.remove();
+session.guests.clear();
+session.row.remove();
+},
 
-    tick(cat, t, art) {
-      const guest = cat.flapGuest;
-      if (!guest) return;
-      const session = sessions.get(guest.host);
-      if (!session) { cat.remove(); return true; }
-      if (guest.phase === 'arriving' && approach(cat, session, t, art)) return true;
-      if (guest.phase === 'entering' && !cat.motion) {
-        guest.phase = 'visiting';
-        guest.crossing = false;
-        guest.expires = t + 300000 + Math.random() * 300000;
-        cat.layer.style.clipPath = '';
-        paint(session);
-        if (session.row.dataset.catFlap === 'closed') session.frost.replaceChildren();
-      }
-      if (guest.phase === 'visiting' && t >= guest.expires && !cat.motion && !cat.userHeld && !cat.climb && !cat.mouthAction) {
-        guest.phase = 'returning';
-        guest.retryAt = 0;
-      }
-      if (guest.phase === 'returning' && !cat.motion && !cat.userHeld && !cat.climb) {
-        const {inside} = threshold(cat, session);
-        if (cat.support?.home && Math.abs(cat.x - inside) <= 2 * cat.scale) cross(cat, session, false, t);
-        else if (!cat.route.length && t >= guest.retryAt) {
-          cat.requestVisit('home::click', 'prompted', {id:'click', x:inside});
-          guest.retryAt = t + 5000;
-        }
-      }
-      if (guest.phase === 'exiting' && !cat.motion) { cat.remove(); return true; }
-      if (guest.phase === 'entering' || guest.phase === 'exiting') {
-        const right = cat.layer.getBoundingClientRect().right;
-        cat.layer.style.clipPath = 'inset(0 '+Math.max(0, right - doorEdge(session))+'px 0 0)';
-      }
-      return false;
-    },
-  };
+dock(cat) {
+return cat.flapGuest && sessions.get(cat.flapGuest.host)?.dock;
+},
+
+surfaces(cat) {
+const host = cat.flapGuest?.host;
+if (!host || cat.surfaces.some(surface => surface.toyHomeOwner === host)) return;
+window.pixelCatHomeLifeV1?.toyFloor(cat, host, cat.home);
+},
+
+visit(host, t, gap) {
+const session = sessions.get(host);
+if (!session || gap <= 0 || gap > 1000 || reducedMotion()) return;
+// Check geometry only once per interval, without accruing time off screen.
+if (t < (session.checkAt || 0)) return;
+session.checkAt = t + 1000;
+if (session.guests.size || document.hidden || host.suspended || host.stranded || !host.support || host.blocked(t)) return;
+const rect = session.outline.getBoundingClientRect();
+if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.right <= 0 || rect.left >= window.innerWidth) return;
+session.visibleTime += 1000;
+session.nextVisit ??= 900000 + Math.random() * 900000;
+if (session.visibleTime < session.nextVisit) return;
+session.visibleTime = 0;
+session.nextVisit = undefined;
+invite(host, session);
+},
+
+tick(cat, t, art) {
+const guest = cat.flapGuest;
+if (!guest) return;
+const session = sessions.get(guest.host);
+if (!session) { cat.remove(); return true; }
+guest.time = t;
+if (guest.phase === 'arriving' && approach(cat, session, t, art)) return true;
+if (guest.phase === 'entering' && !cat.motion) {
+guest.phase = 'visiting';
+guest.crossing = false;
+guest.expires = t + 300000 + Math.random() * 300000;
+cat.svg.style.clipPath = '';
+guest.cover.style.visibility = 'hidden';
+guest.shadow = null;
+if (![...session.guests].some(other=>other.flapGuest.crossing && other.flapGuest.phase !== 'arriving')) session.fallUntil = t + 260;
+paint(session);
+}
+if (guest.phase === 'visiting' && t >= guest.expires && !cat.motion && !cat.userHeld && !cat.climb && !cat.mouthAction) {
+guest.phase = 'returning';
+guest.retryAt = 0;
+}
+if (guest.phase === 'returning' && !cat.motion && !cat.userHeld && !cat.climb) {
+const {inside} = threshold(cat, session);
+if (cat.support?.home && Math.abs(cat.x - inside) <= 2 * cat.scale) cross(cat, session, false, t);
+else if (!cat.route.length && t >= guest.retryAt) {
+cat.requestVisit('home::click', 'prompted', {id:'click', x:inside});
+guest.retryAt = t + 5000;
+}
+}
+if (guest.phase === 'exiting' && !cat.motion) {
+session.fallUntil = t + 260;
+cat.remove();
+return true;
+}
+return false;
+},
+};
 })();
 
 window.pixelCatFlapArtV1=(()=>{const d=["cat-flap-first-pass"];const decode=v=>typeof v==="string"?(v[0]!=="~"?v:v[1]==="~"?v.slice(1):d[parseInt(v.slice(1),36)]):Array.isArray(v)?v.map(decode):v&&typeof v==="object"?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,decode(x)])):v;return decode({"closed":{"pixels":[[null,null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null,null],[null,"#503526","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#503526",null],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#a49084","#a49084","#a49084","#a49084","#a49084","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#e1ba79","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],[null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null]],"origin":"ai","source":{"proposal":"~0"},"galleryId":"cat-flap-closed","galleryRevision":1,"width":14,"height":16,"stateKey":"closed"},"ajar":{"pixels":[[null,null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null,null],[null,"#503526","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#503526",null],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#a49084","#a49084","#a49084","#a49084","#a49084","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],[null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null]],"origin":"ai","source":{"proposal":"~0"},"galleryId":"cat-flap-ajar","galleryRevision":1,"width":14,"height":16,"stateKey":"ajar"},"open":{"pixels":[[null,null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null,null],[null,"#503526","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#503526",null],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#a49084","#a49084","#a49084","#a49084","#a49084","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],[null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null]],"origin":"ai","source":{"proposal":"~0"},"galleryId":"cat-flap-open","galleryRevision":1,"width":14,"height":16,"stateKey":"open"}});})();
@@ -6304,12 +6375,24 @@ window.pixelCatFloorShadowV1={
   }
  },
  paint(a,entry){
-  const {group}=entry,rows=a.drawnRows,s=a.scale;
+  const {group}=entry,rows=a.drawnRows,s=a.flapGuest?.shadow?.scale||a.scale;
+  const doorway=a.flapGuest?.shadow;
+  if(doorway&&!entry.doorClip){
+   const clip=shadowSvg('clipPath'),rect=shadowSvg('rect');
+   clip.id='pixel-cat-shadow-door-'+(++catShadowSerial);
+   clip.append(rect);entry.view.layer.firstElementChild.append(clip);
+   entry.doorClip=clip;entry.doorRect=rect;
+  }
+  if(doorway){
+   entry.doorRect.setAttribute('width',Math.max(0,doorway.edge));
+   entry.doorRect.setAttribute('height',window.innerHeight);
+   group.setAttribute('clip-path','url(#'+entry.doorClip.id+')');
+  }else if(group.hasAttribute('clip-path'))group.removeAttribute('clip-path');
   const transform=/^translate\(([-\d.]+)px,\s*([-\d.]+)px\)$/.exec(a.svg.style.transform);
-  const visible=!!(rows&&transform&&a.layer.style.visibility==='visible'&&!a.userHeld&&!a.climb&&!a.bedInside&&!a.svg.firstElementChild?.hasAttribute('clip-path'));
+  const visible=!!(rows&&(doorway||transform)&&a.layer.style.visibility==='visible'&&!a.userHeld&&!a.climb&&!a.bedInside&&!a.svg.firstElementChild?.hasAttribute('clip-path'));
   if(group.style.visibility!==(visible?'visible':'hidden'))group.style.visibility=visible?'visible':'hidden';
   if(!visible)return;
-  const x=Number(transform[1]),top=Number(transform[2]),facing=a.drawnFacing,contact=contactRow(rows);
+  const x=doorway?.x??Number(transform[1]),top=doorway?.top??Number(transform[2]),facing=a.drawnFacing,contact=contactRow(rows);
   const motion=a.motion,flight=motion?.kind==='jump'||motion?.kind==='startle';
   const frame=flight?Number(a.getAttribute('data-frame')?.split('-').at(-1)):0;
   const split=flight?(motion.kind==='startle'?frame>=3&&frame<=5:frame===3):!!(motion?.gallopTimeline&&contact<23);
@@ -6347,7 +6430,7 @@ window.pixelCatFloorShadowV1={
  },
  remove(a){
   const entry=catShadowActors.get(a);if(!entry)return;
-  entry.observer?.disconnect();entry.group?.remove();catShadowActors.delete(a);
+  entry.observer?.disconnect();entry.group?.remove();entry.doorClip?.remove();catShadowActors.delete(a);
   const {view}=entry;view.actors.delete(a);view.dirty=true;
   if(!view.actors.size){window.pixelCatScrollOverlayV1?.unmount(view.layer);view.layer.remove();catShadowViews.delete(entry.root);}
  }
@@ -6557,7 +6640,7 @@ window.pixelCatDashboardChaseV1={
 
 })();
 
-window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"da5de9598fd2ea7f84a6f835c460570b0447000b129c468f1d5bbd598e7e1395"});
+window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"33320fa9b86126aa828f65b487c22039c9576771942d7cdde1b8542dd66babb4"});
 const card=window.customCards?.find(c=>c.type==='pixel-cat-home');if(card){card.name='Pixel Cat Card';card.documentationURL='https://github.com/Future-Surfer/Pixel-Cat-Card#readme';}
 console.info('Pixel Cat Card',"1.2.1");
 })();
