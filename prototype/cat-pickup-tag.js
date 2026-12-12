@@ -40,7 +40,7 @@ window.pixelCatPickupTagV1 = (() => {
 }`;
         overlay.append(style, svg, plate);
         document.body.append(overlay);
-        view = {overlay, plate, line, side: 1};
+        view = {overlay, plate, line, side: -1};
         views.set(cat, view);
       }
 

@@ -2292,7 +2292,7 @@ clip-path: polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 2px,100% 2px,100% c
 }`;
 overlay.append(style, svg, plate);
 document.body.append(overlay);
-view = {overlay, plate, line, side: 1};
+view = {overlay, plate, line, side: -1};
 views.set(cat, view);
 }
 
@@ -7006,7 +7006,7 @@ if(!customElements.get('pixel-cat-home-editor'))customElements.define('pixel-cat
 
 })();
 
-window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"93a8094fe17d8a81e1b4fc76a9455befcedfe0740e8c54b0317ab7e8b749e849"});
+window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"27c47c9a96b16482221d3617a373705003d08bf338316b8c1e54f328200ff71d"});
 const card=window.customCards?.find(c=>c.type==='pixel-cat-home');if(card){card.name='Pixel Cat Card';card.documentationURL='https://github.com/Future-Surfer/Pixel-Cat-Card#readme';}
 console.info('Pixel Cat Card',"1.2.1");
 })();

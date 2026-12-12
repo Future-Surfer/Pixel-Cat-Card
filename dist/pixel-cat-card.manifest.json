@@ -2,11 +2,11 @@
   "schema": 1,
   "name": "Pixel Cat Card",
   "version": "1.2.1",
-  "sourceHash": "93a8094fe17d8a81e1b4fc76a9455befcedfe0740e8c54b0317ab7e8b749e849",
+  "sourceHash": "27c47c9a96b16482221d3617a373705003d08bf338316b8c1e54f328200ff71d",
   "artifact": {
     "file": "pixel-cat-card.js",
-    "bytes": 905060,
-    "sha256": "796153c559c2464a37bf23d6b1181113b7a27820934c591356e3dd9d8ead36e9"
+    "bytes": 905061,
+    "sha256": "eaf55430b81be0e6d975411729720651a8ef9cac4d8702cff102d3550251690c"
   },
   "modules": [
     {
@@ -23,7 +23,7 @@
     },
     {
       "file": "pixel-cat-behaviours.js",
-      "sha256": "6bbe5167fae55d43e233eefc515eb0fd79a8ef7b8f63edb603b49a6b3a9bfcba"
+      "sha256": "886759aaa2a836a4fa07f549e85a8bcc2e988ecc0875b754ba8b54a907bbd8c5"
     },
     {
       "file": "pixel-cat-roaming.js",
