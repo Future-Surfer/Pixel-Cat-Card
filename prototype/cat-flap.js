@@ -13,8 +13,8 @@
 
   function paint(session) {
     const phases = [...session.guests].map(cat => cat.flapGuest.phase);
-    const phase = phases.some(p => p === 'entering' || p === 'exiting') ? 'open'
-      : session.approaching ? 'ajar' : 'closed';
+    const phase = session.studioCat?.flapGuest.studioStage?.door ?? (phases.some(p => p === 'entering' || p === 'exiting') ? 'open'
+      : session.approaching ? 'ajar' : 'closed');
     if (session.row.dataset.catFlap === phase) return;
     session.row.dataset.catFlap = phase;
     const {canvas} = session;
@@ -50,6 +50,12 @@
     const draw = cat.draw;
     cat.draw = function(rows) {
       if (!guest.crossing) return draw.call(this,rows);
+      if (guest.studioStage) {
+        const stage=guest.studioStage;
+        draw.call(this,stage.rows);
+        renderCrossing(this,session,stage.rows,0,false,false,stage);
+        return;
+      }
       const raised = session.raised && guest.phase !== 'exiting';
       const approaching = guest.phase === 'arriving';
       const motion = this.motion;
@@ -101,7 +107,7 @@
     return path ? `path(evenodd, "${path}")` : 'path("M0 0Z")';
   }
 
-  function renderCrossing(cat, session, rows, progress, raised, approaching) {
+  function renderCrossing(cat, session, rows, progress, raised, approaching, stage) {
     const guest = cat.flapGuest, s = cat.scale, size = cat.size;
     const frame = session.outline.getBoundingClientRect();
     const plane = cat.layer.getBoundingClientRect();
@@ -130,12 +136,12 @@
       return [point.left,point.top];
     });
     const glass=opening.map(rect=>clipToRect(pane,rect));
-    const grounded = raised && depth>=1;
-    const rightward = guest.phase==='entering' && guest.arrivalRoute?.direction===1;
+    const grounded = stage ? stage.layer==='front' : raised && depth>=1;
+    const rightward = stage ? guest.studioDirection===1 : guest.phase==='entering' && guest.arrivalRoute?.direction===1;
     const jamb = rightward ? opening.at(-1)[2] : opening[0][0];
     const foregroundLeft = rightward ? Math.max(x,jamb) : x;
     const foregroundRight = rightward ? x+width : Math.min(jamb,x+width);
-    const foreground = !approaching && !raised && foregroundRight>foregroundLeft
+    const foreground = !approaching && !raised && stage?.layer!=='behind' && foregroundRight>foregroundLeft
       ? [rectPath(foregroundLeft,top,foregroundRight,top+width)] : [];
     // Behind the jamb, only the uncovered part of the aperture is sharp.
     const sharp = approaching ? [] : [...foreground,...opening.map(rect=>rectPath(...rect)),...glass];
@@ -155,16 +161,58 @@
       sprite.style.color = cat.svg.style.color;
     }
     const sill=opening.at(-1)[3];
-    const shadowOpacity = approaching ? 0 : raised
+    const shadowOpacity = stage ? stage.layer==='behind'?0:1 : approaching ? 0 : raised
       ? depth<.5 ? 0 : clamp((top+feet*s*scale-sill)/Math.max(1,ground-sill)) : 1;
-    guest.shadow = {edge:raised ? window.innerWidth : jamb,
-      rightward:rightward&&!raised,x,top,scale:s*scale,opacity:shadowOpacity};
+    guest.shadow = {edge:raised||grounded ? window.innerWidth : jamb,
+      rightward:rightward&&!raised&&!grounded,x,top,scale:s*scale,opacity:shadowOpacity};
     if (raised && !approaching) cat.setAttribute('data-hop-contact',progress<.43?'airborne':progress<.55?'front-paws':progress<.58?'hind-paws':progress<.61?'turn':'side-on');
+  }
+
+  function studioX(stage,cat,session,direction) {
+    const centre=Math.round(doorEdge(session)/cat.scale)*cat.scale;
+    return centre+(direction===1?stage.x:-stage.x-24)*cat.scale;
+  }
+
+  function playStudio(cat,session,t) {
+    const guest=cat.flapGuest;
+    if (!guest.studioDirection) {
+      const last=session.studio.stages.at(-1);
+      const route=arrivalRoutes(cat,session).filter(({direction})=>{
+        const x=studioX(last,cat,session,direction);
+        return x>=cat.home.min && x<=cat.home.max;
+      }).find(({direction})=>direction===guest.arrivalRoute?.direction);
+      if (!route) return false;
+      guest.studioDirection=route.direction;
+      guest.studioTime=0;
+      guest.phase='entering';
+      guest.crossing=true;
+      session.studioCat=cat;
+    }
+    const elapsed=guest.studioTime+=Math.min(80,Math.max(0,t-(guest.studioTick??t)));
+    guest.studioTick=t;
+    const stage=session.studio.stages.find(frame=>elapsed<frame.until);
+    if (!stage) {
+      guest.studioStage=null;
+      session.studioCat=null;
+      session.nextEntry=t+entrySpacing;
+      cat.setAttribute('data-flap-studio-stage','complete');
+      cat.deadline=t+1000;
+      return false;
+    }
+    guest.studioStage=stage;
+    cat.x=studioX(stage,cat,session,guest.studioDirection);
+    cat.y=cat.home.top-stage.lift*cat.scale;
+    cat.facing=guest.studioDirection;
+    cat.layer.style.visibility='visible';
+    cat.setAttribute('data-flap-studio-stage',stage.id);
+    paint(session);
+    cat.draw(stage.rows);
+    return true;
   }
 
   function approach(cat, session, t, art) {
     const guest = cat.flapGuest;
-    if (t < (session.nextEntry || 0) || session.approaching && session.approaching !== cat) {
+    if (t < (session.nextEntry || 0) || session.studioCat || session.approaching && session.approaching !== cat) {
       cat.layer.style.visibility = 'hidden';
       return true;
     }
@@ -172,6 +220,7 @@
       prepareDrawing(cat,session);
       chooseArrival(cat,session,t);
     }
+    if (session.studio && playStudio(cat,session,t)) return true;
     guest.crossing = true;
     if (!session.approaching && session.row.dataset.catFlap !== 'open' &&
         t >= (session.fallUntil || 0)) {
@@ -329,6 +378,7 @@
       const dock = host.shadowRoot.querySelector('.dock');
       if (!frames || !dock) return;
       const raised = host.config.cat_flap_trial === 'raised' && !!window.pixelCatFlapTrialArtV1;
+      const studio=host.config.cat_flap_studio_trial===true && window.pixelCatFlapStudioTrialsV1?.[host.config.cat_flap_trial];
       const row = document.createElement('div');
       const button = document.createElement('button');
       const canvas = document.createElement('canvas');
@@ -369,6 +419,7 @@
       const art = document.createElement('span');
       art.className = raised ? 'flap-art raised' : 'flap-art';
       art.style.cssText = 'max-width:100%;width:'+canvas.width*scale+'px;height:'+canvas.height*scale+'px';
+      if (studio) art.style.bottom=studio.height*scale+'px';
       outline.className = 'flap-outline';
       panel.className = 'flap-panel';
       // Zero-area markers follow the exact CSS perspective, including mid-fall reversal.
@@ -386,7 +437,7 @@
       dock.prepend(row);
       const visit = visits.get(host) || {path:location.pathname,started:false,remaining:0};
       visits.set(host,visit);
-      const session = {host,root:host.root,dock,row,button,canvas,outline,paneCorners,raised,frames,visit,preview,
+      const session = {host,root:host.root,dock,row,button,canvas,outline,paneCorners,raised,frames,visit,preview,studio,
         live:only&&!preview,guests:new Set(),visibleTime:0,pending:0};
       const feedback=document.createElement('span');
       feedback.setAttribute('role','status');
@@ -413,6 +464,7 @@
         if (session?.guests.delete(cat)) {
           guestsByView.set(session.root,Math.max(0,(guestsByView.get(session.root)||0)-1));
           if (session.approaching === cat) session.approaching = null;
+          if (session.studioCat === cat) session.studioCat = null;
           paint(session);
         }
         return;
@@ -462,6 +514,7 @@
       const session = sessions.get(guest.host);
       if (!session) { cat.remove(); return true; }
       guest.time = t;
+      if (session.studioCat===cat && playStudio(cat,session,t)) return true;
       if (guest.phase === 'arriving' && approach(cat, session, t, art)) return true;
       if (guest.phase === 'entering' && !cat.motion) {
         guest.phase = 'visiting';

@@ -14,7 +14,8 @@ const modules = runtimeFiles.map(file => {
     .replace(/\bpixel-cat-(?!dev-)/g, 'pixel-cat-dev-')
     .replace(/(\.dataset\.)pixelCat/g, '$1pixelCatDev')}\n})();`;
 }).join('\n');
-const build = createHash('sha256').update(modules).digest('hex').slice(0, 16);
+const studio = readFileSync('prototype/cat-flap-studio-trials.json','utf8');
+const build = createHash('sha256').update(modules).update(studio).digest('hex').slice(0, 16);
 const trial = JSON.parse(readFileSync('prototype/cat-flap-raised-poses.json','utf8')).frames;
 const code = `// Pixel Cat Card development build ${build} | MIT
 (() => {
@@ -22,6 +23,7 @@ const code = `// Pixel Cat Card development build ${build} | MIT
   if (customElements.get('pixel-cat-dev-home')) return;
   const runtime = Object.create(null);
   runtime.pixelCatFlapTrialArtV1 = ${JSON.stringify(trial.map(({rows})=>({rows})))};
+  runtime.pixelCatFlapStudioTrialsV1 = ${JSON.stringify(JSON.parse(studio))};
   ${modules}
   const card = window.customCards.find(entry => entry.type === 'pixel-cat-dev-home');
   card.name = 'Pixel Cat Card (Dev)';
