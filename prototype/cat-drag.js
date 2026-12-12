@@ -29,7 +29,7 @@ const catDrag={
    if(!art.lifted)return;
    e.preventDefault();e.stopPropagation();
    const t=performance.now(),s=a.support;
-   a.dragState={pointer:e.pointerId,phase:'held',returnId:s.id,returnOffset:a.x-s.left,paused:a.paused,clientX:e.clientX,clientY:e.clientY,faceX:e.clientX,last:t};
+   a.dragState={pointer:e.pointerId,touch:e.pointerType==='touch',phase:'held',returnId:s.id,returnOffset:a.x-s.left,paused:a.paused,clientX:e.clientX,clientY:e.clientY,faceX:e.clientX,last:t};
    a.userHeld=true;a.placementInterest=null;window.pixelCatBoxV1?.cancel(a);window.pixelCatPostRestV1?.interrupt(a);
    window.pixelCatMouthV1?.startled?.(a,t);
    a.social?.finish('picked up');a.cancelPlay(t);
@@ -61,9 +61,11 @@ const catDrag={
   a.x=d.x;a.y=d.top+23*s;a.draw(clip.rows);a.svg.style.transform=`translate(${d.x}px,${d.top}px)`;
   a.svg.style.filter=`drop-shadow(${3*s}px ${4*s}px ${1.5*s}px rgba(0,0,0,.24))`;
   a.setAttribute('data-activity','held');a.setAttribute('data-pose','lifted');a.setAttribute('data-frame','lifted-1');a.setAttribute('data-sequence-id',clip.sequenceId);
+  window.pixelCatPickupTagV1?.paint(a,d,anchor);
   d.target=this.target(a,d.x,d.top,art);this.preview(a,d.target);a.renderMoodDebug?.(performance.now());a.status('Picked up · release above a surface; Escape cancels');
  },
  release(a,t,art){
+  window.pixelCatPickupTagV1?.clear(a);
   const d=a.dragState;if(!d?.target){this.restore(a);return false;}
   const target=d.target;d.phase='fall';d.box=!!target.owner;d.targetId=target.surface.id;d.offset=target.x-target.surface.left;d.surfaceLeft=target.surface.left;d.surfaceTop=target.surface.top;d.fromX=d.x;d.fromTop=Math.min(d.top,target.surface.top-this.bottom(art.lifted.rows)*a.scale);d.elapsed=0;d.last=t;
   const bottom=this.bottom(art.across.at(-1));d.height=Math.max(0,target.surface.top-bottom*a.scale-d.top);d.duration=Math.max(100,Math.min(1800,1000*Math.sqrt(2*d.height/(900*a.scale))));
@@ -77,6 +79,7 @@ const catDrag={
   a.dragState=null;a.userHeld=false;a.svg.style.filter='';a.svg.style.cursor='grab';a.dragMarker?.remove();a.dragMarker=null;a.signature=null;a.setAttribute('data-drag-state','released');a.setAttribute('data-activity',a.paused?'paused':s.home?'home':'perch');a.setAttribute('data-pose','landed');a.needsMeasure=true;
  },
  restore(a){
+  window.pixelCatPickupTagV1?.clear(a);
   const d=a.dragState;if(!d)return;
   const s=a.surfaces?.find(s=>s.id===d.returnId&&s.el?.isConnected!==false)||a.surfaces?.find(s=>!s.narrow&&s.el?.isConnected!==false);
   if(s){this.finish(a,s,Math.max(s.min,Math.min(s.max,s.left+d.returnOffset)),performance.now());const rows=a.dragBinding.art.stand;a.draw(rows);a.setAttribute('data-pose','stand');a.setAttribute('data-activity','perch');a.setAttribute('data-frame-origin','human');}
@@ -107,6 +110,7 @@ const catDrag={
   return true;
  },
  uninstall(a){
+  window.pixelCatPickupTagV1?.clear(a);
   const b=a.dragBinding;if(!b)return;
   a.userHeld=false;a.dragState=null;
   for(const [event,fn]of [['pointerdown',b.down],['pointermove',b.move],['pointerup',b.up],['pointercancel',b.cancel],['lostpointercapture',b.cancel],['click',b.click],['contextmenu',b.menu]])b.svg.removeEventListener(event,fn);

@@ -281,7 +281,7 @@
     guestsByView.set(session.root,(guestsByView.get(session.root)||0)+1);
     const cat = document.createElement('pixel-cat-home');
     const trait = () => Math.random();
-    cat.flapGuest = {host, serial: ++serial, phase: 'arriving'};
+    cat.flapGuest = {host, serial: ++serial, phase: 'arriving', name: window.pixelCatPolishV1.name()};
     cat.setAttribute('data-flap-guest', '');
     cat.setConfig({
       type: 'custom:pixel-cat-home',

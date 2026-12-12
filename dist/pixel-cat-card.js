@@ -1142,7 +1142,7 @@ if(a.config.draggable===false||a.flapGuest?.crossing||e.button!==0||e.isPrimary=
 if(!art.lifted)return;
 e.preventDefault();e.stopPropagation();
 const t=performance.now(),s=a.support;
-a.dragState={pointer:e.pointerId,phase:'held',returnId:s.id,returnOffset:a.x-s.left,paused:a.paused,clientX:e.clientX,clientY:e.clientY,faceX:e.clientX,last:t};
+a.dragState={pointer:e.pointerId,touch:e.pointerType==='touch',phase:'held',returnId:s.id,returnOffset:a.x-s.left,paused:a.paused,clientX:e.clientX,clientY:e.clientY,faceX:e.clientX,last:t};
 a.userHeld=true;a.placementInterest=null;window.pixelCatBoxV1?.cancel(a);window.pixelCatPostRestV1?.interrupt(a);
 window.pixelCatMouthV1?.startled?.(a,t);
 a.social?.finish('picked up');a.cancelPlay(t);
@@ -1174,9 +1174,11 @@ d.x=d.clientX-anchor[0]*s;d.top=d.clientY-anchor[1]*s;
 a.x=d.x;a.y=d.top+23*s;a.draw(clip.rows);a.svg.style.transform=`translate(${d.x}px,${d.top}px)`;
 a.svg.style.filter=`drop-shadow(${3*s}px ${4*s}px ${1.5*s}px rgba(0,0,0,.24))`;
 a.setAttribute('data-activity','held');a.setAttribute('data-pose','lifted');a.setAttribute('data-frame','lifted-1');a.setAttribute('data-sequence-id',clip.sequenceId);
+window.pixelCatPickupTagV1?.paint(a,d,anchor);
 d.target=this.target(a,d.x,d.top,art);this.preview(a,d.target);a.renderMoodDebug?.(performance.now());a.status('Picked up · release above a surface; Escape cancels');
 },
 release(a,t,art){
+window.pixelCatPickupTagV1?.clear(a);
 const d=a.dragState;if(!d?.target){this.restore(a);return false;}
 const target=d.target;d.phase='fall';d.box=!!target.owner;d.targetId=target.surface.id;d.offset=target.x-target.surface.left;d.surfaceLeft=target.surface.left;d.surfaceTop=target.surface.top;d.fromX=d.x;d.fromTop=Math.min(d.top,target.surface.top-this.bottom(art.lifted.rows)*a.scale);d.elapsed=0;d.last=t;
 const bottom=this.bottom(art.across.at(-1));d.height=Math.max(0,target.surface.top-bottom*a.scale-d.top);d.duration=Math.max(100,Math.min(1800,1000*Math.sqrt(2*d.height/(900*a.scale))));
@@ -1190,6 +1192,7 @@ const d=a.dragState;a.support=s;a.x=x;a.y=s.top;a.motion=null;a.route=[];a.idle=
 a.dragState=null;a.userHeld=false;a.svg.style.filter='';a.svg.style.cursor='grab';a.dragMarker?.remove();a.dragMarker=null;a.signature=null;a.setAttribute('data-drag-state','released');a.setAttribute('data-activity',a.paused?'paused':s.home?'home':'perch');a.setAttribute('data-pose','landed');a.needsMeasure=true;
 },
 restore(a){
+window.pixelCatPickupTagV1?.clear(a);
 const d=a.dragState;if(!d)return;
 const s=a.surfaces?.find(s=>s.id===d.returnId&&s.el?.isConnected!==false)||a.surfaces?.find(s=>!s.narrow&&s.el?.isConnected!==false);
 if(s){this.finish(a,s,Math.max(s.min,Math.min(s.max,s.left+d.returnOffset)),performance.now());const rows=a.dragBinding.art.stand;a.draw(rows);a.setAttribute('data-pose','stand');a.setAttribute('data-activity','perch');a.setAttribute('data-frame-origin','human');}
@@ -1220,6 +1223,7 @@ window.pixelCatPlacementV1?.land(a,s,landingX,d,t);
 return true;
 },
 uninstall(a){
+window.pixelCatPickupTagV1?.clear(a);
 const b=a.dragBinding;if(!b)return;
 a.userHeld=false;a.dragState=null;
 for(const [event,fn]of [['pointerdown',b.down],['pointermove',b.move],['pointerup',b.up],['pointercancel',b.cancel],['lostpointercapture',b.cancel],['click',b.click],['contextmenu',b.menu]])b.svg.removeEventListener(event,fn);
@@ -2246,6 +2250,95 @@ const decisions=this.shadowRoot?.querySelector('.decision-readout');if(decisions
 };
 
 })();
+(() => {
+const svgNS = 'http://www.w3.org/2000/svg';
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+
+window.pixelCatPickupTagV1 = (() => {
+const views = new WeakMap();
+let reducedMotion;
+return {
+paint(cat, drag, grip) {
+if (!window.innerWidth || !document.body) return;
+const left = 5;
+const right = window.innerWidth - 5;
+const top = 5;
+const bottom = window.innerHeight - 5;
+if (right <= left || bottom - top < 22) {
+this.clear(cat);
+return;
+}
+
+let view = views.get(cat);
+if (!view) {
+const overlay = document.createElement('div');
+overlay.className = 'pickup-overlay';
+overlay.setAttribute('aria-hidden', 'true');
+const svg = document.createElementNS(svgNS, 'svg');
+const line = document.createElementNS(svgNS, 'polyline');
+svg.append(line);
+const plate = document.createElement('span');
+plate.className = 'pickup-name';
+plate.textContent = cat.config.name || cat.flapGuest?.name || 'Cat';
+const style = document.createElement('style');
+style.textContent = `.pickup-overlay { position: fixed; inset: 0; z-index: 10000; pointer-events: none; }
+.pickup-overlay svg { width: 100%; height: 100%; overflow: visible; }
+.pickup-overlay polyline { fill: none; stroke: #42362d; stroke-width: 2; shape-rendering: crispEdges; }
+.pickup-name {
+position: absolute; top: 0; left: 0; box-sizing: border-box; width: max-content; height: 22px;
+padding: 3px 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+color: #fff7df; background: #42362d; font: 700 12px/16px ui-monospace, monospace;
+clip-path: polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 2px,100% 2px,100% calc(100% - 2px),calc(100% - 4px) calc(100% - 2px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 2px),0 calc(100% - 2px),0 2px,4px 2px);
+}`;
+overlay.append(style, svg, plate);
+document.body.append(overlay);
+view = {overlay, plate, line, side: 1};
+views.set(cat, view);
+}
+
+const maxWidth = Math.min(140, right - left);
+if (maxWidth !== view.maxWidth) {
+view.plate.style.maxWidth = maxWidth + 'px';
+view.maxWidth = maxWidth;
+view.width = view.plate.offsetWidth;
+}
+
+const x = drag.x + grip[0] * cat.scale;
+const y = drag.top + grip[1] * cat.scale;
+const gap = drag.touch ? 36 : 23;
+const roomRight = right - x;
+const roomLeft = x - left;
+const desired = gap + view.width;
+if (view.side === 1 && roomRight < desired && roomLeft > roomRight + 14) view.side = -1;
+if (view.side === -1 && roomLeft < desired && roomRight > roomLeft + 14) view.side = 1;
+
+const goalX = clamp(x + (view.side === 1 ? gap : -gap - view.width), left, right - view.width);
+const goalY = clamp(y - (drag.touch ? 46 : 31), top, bottom - 22);
+const now = performance.now();
+reducedMotion ??= matchMedia('(prefers-reduced-motion: reduce)');
+const pinned = reducedMotion.matches;
+const alpha = pinned ? 1 : 1 - Math.exp(-Math.min(50, now - (view.time ?? now)) / 55);
+view.x = clamp(goalX + clamp(((view.x ?? goalX) - goalX) * (1 - alpha), -8, 8), left, right - view.width);
+view.y = clamp(goalY + clamp(((view.y ?? goalY) - goalY) * (1 - alpha), -6, 6), top, bottom - 22);
+view.time = now;
+
+const plateX = Math.round(view.x);
+const plateY = Math.round(view.y);
+const endX = view.side === 1 ? plateX : plateX + view.width;
+const endY = plateY + 11;
+const elbowX = endX - view.side * 7;
+const elbowY = endY;
+view.plate.style.transform = 'translate(' + plateX + 'px,' + plateY + 'px)';
+view.line.setAttribute('points', x + ',' + y + ' ' + elbowX + ',' + elbowY + ' ' + endX + ',' + endY);
+},
+clear(cat) {
+views.get(cat)?.overlay.remove();
+views.delete(cat);
+}
+};
+})();
+})();
+
 window.pixelCatLabApproachV1 = (climb,a,report,mode) => {
 const g=climb.reconcile(a),from=a.support,world=window.pixelCatSurfaceWorldV1;
 if(!g?.tops.length)return false;
@@ -6058,8 +6151,8 @@ window.pixelCatDashboardChaseV1={
 
   function paint(session) {
     const phases = [...session.guests].map(cat => cat.flapGuest.phase);
-    const phase = phases.some(p => p === 'entering' || p === 'exiting') ? 'open'
-      : session.approaching ? 'ajar' : 'closed';
+    const phase = session.studioCat?.flapGuest.studioStage?.door ?? (phases.some(p => p === 'entering' || p === 'exiting') ? 'open'
+      : session.approaching ? 'ajar' : 'closed');
     if (session.row.dataset.catFlap === phase) return;
     session.row.dataset.catFlap = phase;
     const {canvas} = session;
@@ -6095,6 +6188,12 @@ window.pixelCatDashboardChaseV1={
     const draw = cat.draw;
     cat.draw = function(rows) {
       if (!guest.crossing) return draw.call(this,rows);
+      if (guest.studioStage) {
+        const stage=guest.studioStage;
+        draw.call(this,stage.rows);
+        renderCrossing(this,session,stage.rows,0,false,false,stage);
+        return;
+      }
       const raised = session.raised && guest.phase !== 'exiting';
       const approaching = guest.phase === 'arriving';
       const motion = this.motion;
@@ -6146,7 +6245,7 @@ window.pixelCatDashboardChaseV1={
     return path ? `path(evenodd, "${path}")` : 'path("M0 0Z")';
   }
 
-  function renderCrossing(cat, session, rows, progress, raised, approaching) {
+  function renderCrossing(cat, session, rows, progress, raised, approaching, stage) {
     const guest = cat.flapGuest, s = cat.scale, size = cat.size;
     const frame = session.outline.getBoundingClientRect();
     const plane = cat.layer.getBoundingClientRect();
@@ -6175,12 +6274,12 @@ window.pixelCatDashboardChaseV1={
       return [point.left,point.top];
     });
     const glass=opening.map(rect=>clipToRect(pane,rect));
-    const grounded = raised && depth>=1;
-    const rightward = guest.phase==='entering' && guest.arrivalRoute?.direction===1;
+    const grounded = stage ? stage.layer==='front' : raised && depth>=1;
+    const rightward = stage ? guest.studioDirection===1 : guest.phase==='entering' && guest.arrivalRoute?.direction===1;
     const jamb = rightward ? opening.at(-1)[2] : opening[0][0];
     const foregroundLeft = rightward ? Math.max(x,jamb) : x;
     const foregroundRight = rightward ? x+width : Math.min(jamb,x+width);
-    const foreground = !approaching && !raised && foregroundRight>foregroundLeft
+    const foreground = !approaching && !raised && stage?.layer!=='behind' && foregroundRight>foregroundLeft
       ? [rectPath(foregroundLeft,top,foregroundRight,top+width)] : [];
     // Behind the jamb, only the uncovered part of the aperture is sharp.
     const sharp = approaching ? [] : [...foreground,...opening.map(rect=>rectPath(...rect)),...glass];
@@ -6200,22 +6299,99 @@ window.pixelCatDashboardChaseV1={
       sprite.style.color = cat.svg.style.color;
     }
     const sill=opening.at(-1)[3];
-    const shadowOpacity = approaching ? 0 : raised
+    const shadowOpacity = stage ? stage.layer==='behind'?0:1 : approaching ? 0 : raised
       ? depth<.5 ? 0 : clamp((top+feet*s*scale-sill)/Math.max(1,ground-sill)) : 1;
-    guest.shadow = {edge:raised ? window.innerWidth : jamb,
-      rightward:rightward&&!raised,x,top,scale:s*scale,opacity:shadowOpacity};
+    guest.shadow = {edge:raised||grounded ? window.innerWidth : jamb,
+      rightward:rightward&&!raised&&!grounded,x,top,scale:s*scale,opacity:shadowOpacity};
     if (raised && !approaching) cat.setAttribute('data-hop-contact',progress<.43?'airborne':progress<.55?'front-paws':progress<.58?'hind-paws':progress<.61?'turn':'side-on');
+  }
+
+  function studioTimeline(session) {
+    const {stages}=session.studio;
+    const first=stages[0];
+    const gait=window.pixelCatFlapStudioTrialsV1.step.stages.slice(0,4);
+    const hop=session.raised;
+    const approach=[];
+    let elapsed=0,contact=false;
+    // The original walk advances one cell between consecutive poses and
+    // two at the loop seam. The approach ends on the preceding gait pose.
+    for (let cycle=4;cycle>0;cycle--) for (const [index,frame] of gait.entries()) {
+      const x=first.x-5*cycle+index+(hop?2:0);
+      const nose=Math.max(...frame.rows.map(row=>row.search(/[^.][.]*$/)));
+      contact ||= !hop && x+nose>=4;
+      elapsed+=cycle===1?130:105;
+      approach.push({id:'approach-'+approach.length,rows:frame.rows,x,lift:first.lift,
+        door:contact?'ajar':'closed',layer:contact?'crossing':'behind',until:elapsed});
+    }
+    const crossing=stages.map(frame=>({...frame,until:elapsed+frame.until}));
+    if (hop) {
+      // Spend part of the authored pre-push hold turning into its frontal
+      // first pose. The front contact stays at the same floor coordinate.
+      const turn=window.pixelCatFlapStudioTurnV1;
+      const hold=Math.min(125,Math.floor(first.until/3));
+      approach.push({...first,id:'approach-turn-1',rows:turn[0],until:elapsed+hold},
+        {...first,id:'approach-turn-2',rows:turn[1],x:first.x-1,until:elapsed+2*hold});
+    }
+    return [...approach,...crossing];
+  }
+
+  function studioX(stage,cat,session,direction) {
+    const centre=Math.round(doorEdge(session)/cat.scale)*cat.scale;
+    return centre+(direction===1?stage.x:-stage.x-24)*cat.scale;
+  }
+
+  function playStudio(cat,session,t) {
+    const guest=cat.flapGuest;
+    if (!guest.studioDirection) {
+      const last=session.studio.stages.at(-1);
+      const route=arrivalRoutes(cat,session).filter(({direction})=>{
+        const x=studioX(last,cat,session,direction);
+        return x>=cat.home.min && x<=cat.home.max;
+      }).find(({direction})=>direction===guest.arrivalRoute?.direction);
+      if (!route) return false;
+      guest.studioDirection=route.direction;
+      guest.studioTime=0;
+      guest.studioTimeline=studioTimeline(session);
+      guest.phase='entering';
+      guest.crossing=true;
+      session.studioCat=cat;
+    }
+    const elapsed=guest.studioTime+=Math.min(80,Math.max(0,t-(guest.studioTick??t)));
+    guest.studioTick=t;
+    const stage=guest.studioTimeline.find(frame=>elapsed<frame.until);
+    if (!stage) {
+      guest.studioStage=null;
+      guest.studioTimeline=null;
+      session.studioCat=null;
+      session.nextEntry=t+entrySpacing;
+      cat.setAttribute('data-flap-studio-stage','complete');
+      cat.deadline=t+1000;
+      return false;
+    }
+    guest.studioStage=stage;
+    cat.x=studioX(stage,cat,session,guest.studioDirection);
+    cat.y=cat.home.top-stage.lift*cat.scale;
+    cat.facing=guest.studioDirection;
+    cat.layer.style.visibility='visible';
+    cat.setAttribute('data-flap-studio-stage',stage.id);
+    paint(session);
+    cat.draw(stage.rows);
+    return true;
   }
 
   function approach(cat, session, t, art) {
     const guest = cat.flapGuest;
-    if (t < (session.nextEntry || 0) || session.approaching && session.approaching !== cat) {
+    if (t < (session.nextEntry || 0) || session.studioCat || session.approaching && session.approaching !== cat) {
       cat.layer.style.visibility = 'hidden';
       return true;
     }
     if (!guest.cover) {
       prepareDrawing(cat,session);
       chooseArrival(cat,session,t);
+    }
+    if (session.studio) {
+      if ([...session.guests].some(other=>other.flapGuest.phase==='exiting')) return true;
+      if (playStudio(cat,session,t)) return true;
     }
     guest.crossing = true;
     if (!session.approaching && session.row.dataset.catFlap !== 'open' &&
@@ -6243,7 +6419,7 @@ window.pixelCatDashboardChaseV1={
     guestsByView.set(session.root,(guestsByView.get(session.root)||0)+1);
     const cat = document.createElement('pixel-cat-home');
     const trait = () => Math.random();
-    cat.flapGuest = {host, serial: ++serial, phase: 'arriving'};
+    cat.flapGuest = {host, serial: ++serial, phase: 'arriving', name: window.pixelCatPolishV1.name()};
     cat.setAttribute('data-flap-guest', '');
     cat.setConfig({
       type: 'custom:pixel-cat-home',
@@ -6374,6 +6550,7 @@ window.pixelCatDashboardChaseV1={
       const dock = host.shadowRoot.querySelector('.dock');
       if (!frames || !dock) return;
       const raised = host.config.cat_flap_trial === 'raised' && !!window.pixelCatFlapTrialArtV1;
+      const studio=host.config.cat_flap_studio_trial===true && window.pixelCatFlapStudioTrialsV1?.[host.config.cat_flap_trial];
       const row = document.createElement('div');
       const button = document.createElement('button');
       const canvas = document.createElement('canvas');
@@ -6393,6 +6570,7 @@ window.pixelCatDashboardChaseV1={
           clip-path:polygon(0 0,87.5% 0,100% 9.09%,100% 100%,0 100%);
           transition:transform 260ms cubic-bezier(.22,.66,.32,1),background-color 160ms}
         [data-cat-flap="open"] .flap-panel {transform:rotateX(76deg)}
+        [data-cat-flap-studio][data-cat-flap="ajar"] .flap-panel {transform:rotateX(33deg)}
         .flap-art.raised {bottom:8px}
         .flap-art.raised::after {content:'';position:absolute;inset:auto -2px -2px;height:2px;background:currentColor;opacity:.24}
         @media(prefers-reduced-motion:reduce) {
@@ -6401,6 +6579,7 @@ window.pixelCatDashboardChaseV1={
       `;
       const scale = Math.max(1, Math.min(2, host.worldScale || host.scale || 2));
       row.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+      if (studio) row.dataset.catFlapStudio='';
       button.type = 'button';
       button.setAttribute('aria-label', 'Invite a guest through the cat flap');
       button.title = 'Invite a guest through the cat flap';
@@ -6414,6 +6593,7 @@ window.pixelCatDashboardChaseV1={
       const art = document.createElement('span');
       art.className = raised ? 'flap-art raised' : 'flap-art';
       art.style.cssText = 'max-width:100%;width:'+canvas.width*scale+'px;height:'+canvas.height*scale+'px';
+      if (studio) art.style.bottom=studio.height*scale+'px';
       outline.className = 'flap-outline';
       panel.className = 'flap-panel';
       // Zero-area markers follow the exact CSS perspective, including mid-fall reversal.
@@ -6431,7 +6611,7 @@ window.pixelCatDashboardChaseV1={
       dock.prepend(row);
       const visit = visits.get(host) || {path:location.pathname,started:false,remaining:0};
       visits.set(host,visit);
-      const session = {host,root:host.root,dock,row,button,canvas,outline,paneCorners,raised,frames,visit,preview,
+      const session = {host,root:host.root,dock,row,button,canvas,outline,paneCorners,raised,frames,visit,preview,studio,
         live:only&&!preview,guests:new Set(),visibleTime:0,pending:0};
       const feedback=document.createElement('span');
       feedback.setAttribute('role','status');
@@ -6458,6 +6638,7 @@ window.pixelCatDashboardChaseV1={
         if (session?.guests.delete(cat)) {
           guestsByView.set(session.root,Math.max(0,(guestsByView.get(session.root)||0)-1));
           if (session.approaching === cat) session.approaching = null;
+          if (session.studioCat === cat) session.studioCat = null;
           paint(session);
         }
         return;
@@ -6507,6 +6688,7 @@ window.pixelCatDashboardChaseV1={
       const session = sessions.get(guest.host);
       if (!session) { cat.remove(); return true; }
       guest.time = t;
+      if (session.studioCat===cat && playStudio(cat,session,t)) return true;
       if (guest.phase === 'arriving' && approach(cat, session, t, art)) return true;
       if (guest.phase === 'entering' && !cat.motion) {
         guest.phase = 'visiting';
@@ -6525,7 +6707,9 @@ window.pixelCatDashboardChaseV1={
       }
       if (guest.phase === 'returning' && !cat.motion && !cat.userHeld && !cat.climb) {
         const {inside} = threshold(cat, session);
-        if (cat.support?.home && Math.abs(cat.x - inside) <= 2 * cat.scale) cross(cat, session, false, t);
+        if (cat.support?.home && Math.abs(cat.x - inside) <= 2 * cat.scale) {
+          if (!session.studioCat) cross(cat, session, false, t);
+        }
         else if (!cat.route.length && t >= guest.retryAt) {
           cat.requestVisit('home::click', 'prompted', {id:'click', x:inside});
           guest.retryAt = t + 5000;
@@ -6822,7 +7006,7 @@ if(!customElements.get('pixel-cat-home-editor'))customElements.define('pixel-cat
 
 })();
 
-window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"70f2273df928c53f9c641e094c4bb3d6900557c8f3d5961eb32de196365906df"});
+window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"93a8094fe17d8a81e1b4fc76a9455befcedfe0740e8c54b0317ab7e8b749e849"});
 const card=window.customCards?.find(c=>c.type==='pixel-cat-home');if(card){card.name='Pixel Cat Card';card.documentationURL='https://github.com/Future-Surfer/Pixel-Cat-Card#readme';}
 console.info('Pixel Cat Card',"1.2.1");
 })();
