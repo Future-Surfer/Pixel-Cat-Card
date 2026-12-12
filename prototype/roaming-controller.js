@@ -250,10 +250,12 @@ class PixelCatHome extends HTMLElement {
   setConfig(config) {
     this.household=undefined;
     this.creationColour||=window.pixelCatPolishV1?.colour()||'#222';this.config = {interaction_behaviour:true,prop_reactions:true,landing_reactions:true,startle_followups:true,...config,color:config.color||this.creationColour,show_controls:config.show_controls??config.show_home!==false,use_surface_candidates:config.use_surface_candidates!==false,card_climbing:config.card_climbing!==false,native_vertical_surfaces:config.native_vertical_surfaces!==false}; this.worldScale = Math.max(1,Math.min(6,Math.round(config.cell_size || 2)));this.lifeStage=['kitten','adult','senior'].includes(config.life_stage)?config.life_stage:'adult';this.scale=this.worldScale*(this.lifeStage==='kitten'?.5:1);
-    if (this.isConnected) { this.disconnectedCallback(); this.connectedCallback(); }
+    if (this.isConnected) {
+      this.disconnectedCallback(true); this.connectedCallback();
+    }
   }
   set hass(value) { this._hass = value;window.pixelCatHouseholdV1?.update(this,value?.states);if(this.monitorCard)this.monitorCard.hass=value; }
-  getCardSize() { return this.config.mode==='monitor'?4:this.config.show_home===false&&this.config.show_controls!==true&&!window.pixelCatHouseholdV1?.hasButton(this.config)?0:2; }
+  getCardSize() { return this.config.layout==='flap-only'&&!['monitor','behaviour-lab'].includes(this.config.mode)?1:this.config.mode==='monitor'?4:this.config.show_home===false&&this.config.show_controls!==true&&!window.pixelCatHouseholdV1?.hasButton(this.config)?0:2; }
   getGridOptions() { return {columns:['monitor','behaviour-lab'].includes(this.config.mode)||(this.worldScale||this.scale)>3?12:6,rows:'auto',min_columns:3}; }
   paintHome() {
     this.primaryFlag=null;this.primaryAt=0;this.debugOrganized=false;this.homeArtReady=false;
@@ -291,6 +293,11 @@ class PixelCatHome extends HTMLElement {
       customElements.whenDefined('pixel-cat-'+mode).then(()=>{
         if(this.isConnected&&this.config.mode===mode&&!this.monitorCard)window.pixelCatSetupV1?.connect(this);
       });
+      return;
+    }
+    if(this.config.layout==='flap-only'&&!this.flapGuest){
+      this.root=this.worldRoot();this.href=location.pathname;
+      window.pixelCatFlapV1?.connectOnly(this,!this.root||editorPreviewFor(this)||this.hasAttribute('data-cat-flap-preview'));
       return;
     }
     this.boxArrivalChecked=false;window.pixelCatBoxV1?.cancel(this);this.bedEntryManaged=true;this.waitingForSurface=false;this.surfaceRetryAt=0;
@@ -332,8 +339,9 @@ class PixelCatHome extends HTMLElement {
     this.observer=new ResizeObserver(layout);
     this.observer.observe(dock);
   }
-  disconnectedCallback() {
-    window.pixelCatFlapV1?.unmount(this);
+  disconnectedCallback(reconfigure=false) {
+    window.pixelCatFlapV1?.unmount(this,reconfigure);
+    if(this.flapOnlyConnected){this.flapOnlyConnected=false;return;}
     this.household=undefined;
     this.observer?.disconnect();window.pixelCatBoxV1?.cancel(this);
     if(this.worldReadyHandler){window.removeEventListener('pixel-cat-world-ready',this.worldReadyHandler);this.worldReadyHandler=null;}

@@ -482,3 +482,50 @@ test('a narrow walk-in keeps a kitten on its viable side and the raised trial ad
     }))).toEqual({age:option==='a'?'kitten':'adult',direction:'left',phase:'visiting',floor:true});
   }
 });
+
+
+test('flap-only starts one visible group and admits keyboard guests without a resident', async ({page}) => {
+  await page.clock.install();
+  await page.goto('/prototype/cat-flap-lab.html');
+  const card = page.locator('#pip');
+  await card.evaluate(host => host.setConfig({...host.config, layout:'flap-only', show_home:false,
+    show_controls:true, flap_open_visitors:2, flap_visit_minutes:2}));
+  await expect(knock(card)).toBeEnabled();
+  await expect(card).not.toHaveAttribute('data-cat-id', /./);
+  await expect(card.getByRole('button', {name:'Add toy'})).toHaveCount(0);
+  await page.clock.runFor(3500);
+  await expect(guests(card)).toHaveCount(2);
+  expect(await card.evaluate(host => !host.active && !host.svg)).toBe(true);
+  await page.setViewportSize({width:380,height:850});
+  await card.evaluate(host => host.setConfig({...host.config,flap_auto_interval:0}));
+  await page.clock.runFor(2500);
+  await expect(guests(card)).toHaveCount(0);
+  await knock(card).focus();
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(4500);
+  await expect(guests(card)).toHaveCount(1);
+  expect(await guests(card).evaluate(cat => cat.flapGuest.expires-performance.now())).toBeGreaterThan(110000);
+});
+
+test('the editor round-trips resident settings through a guest-free flap preview', async ({page}) => {
+  await page.goto('/prototype/cat-flap-lab.html');
+  const config={type:'custom:pixel-cat-home',name:'Saved cat',life_stage:'kitten',show_home:false,unknown_key:{keep:true}};
+  await page.evaluate(config => {
+    const editor=document.createElement('pixel-cat-home-editor');
+    editor.id='layout-editor';
+    editor.changes=[];
+    editor.addEventListener('config-changed', event => editor.changes.push(event.detail.config));
+    editor.setConfig(config);
+    document.body.append(editor);
+  },config);
+  const editor=page.locator('#layout-editor');
+  const layout=editor.getByLabel('Layout',{exact:true});
+  await expect(layout).toHaveValue('resident');
+  expect(await editor.evaluate(el => el.changes)).toEqual([]);
+  await layout.selectOption('flap-only');
+  await expect(knock(editor)).toBeDisabled();
+  await expect(guests(editor)).toHaveCount(0);
+  await expect(editor.getByLabel('Visitors on open')).toHaveValue('0');
+  await layout.selectOption('resident');
+  expect(await editor.evaluate(el => el.changes)).toEqual([{...config,layout:'flap-only'},config]);
+});

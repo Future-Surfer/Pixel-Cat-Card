@@ -1,5 +1,10 @@
 (() => {
-  const sessions = new WeakMap();
+  const sessions = new WeakMap(), visits = new WeakMap(), guestsByView = new WeakMap();
+  const activeLimit = 24, flapLimit = 8, queueLimit = 24;
+  const setting = (value,fallback,min,max) => Number.isFinite(Number(value))&&value!==null&&value!==''
+    ? Math.max(min,Math.min(max,Math.round(Number(value)))) : fallback;
+  const hasRoom = session => session.guests.size<flapLimit && (guestsByView.get(session.root)||0)<activeLimit;
+  const maxAutomatic = host => setting(host.config.flap_auto_max,4,1,4);
   let serial = 0;
   const approachHold = 320;
   const entrySpacing = 220;
@@ -189,7 +194,8 @@
   }
 
   function invite(host, session) {
-    if (reducedMotion() || !host.active) return;
+    if (reducedMotion() || !(host.active||session.live) || !hasRoom(session)) return false;
+    guestsByView.set(session.root,(guestsByView.get(session.root)||0)+1);
     const cat = document.createElement('pixel-cat-home');
     const trait = () => Math.random();
     cat.flapGuest = {host, serial: ++serial, phase: 'arriving'};
@@ -208,6 +214,33 @@
     session.guests.add(cat);
     session.dock.append(cat);
     paint(session);
+    return true;
+  }
+
+  function visible(session) {
+    const {host} = session;
+    if (session.preview || document.hidden || !host.isConnected || host.blocked()) return false;
+    const rect = session.outline.getBoundingClientRect();
+    return rect.width>0 && rect.bottom>0 && rect.top<window.innerHeight &&
+      rect.right>0 && rect.left<window.innerWidth;
+  }
+
+  function service(session) {
+    const {host,visit} = session;
+    if (location.pathname!==visit.path) {
+      visit.path=location.pathname;
+      visit.started=false;
+      visit.remaining=0;
+    }
+    if (!session.live&&!session.pending&&!visit.remaining&&(visit.started||!host.config.flap_open_visitors)) return;
+    if (!visible(session)) return;
+    if (!visit.started) {
+      visit.started=true;
+      visit.remaining=setting(host.config.flap_open_visitors,0,0,4);
+    }
+    if (session.pending && invite(host,session)) session.pending--;
+    else if (visit.remaining && session.guests.size<maxAutomatic(host) && invite(host,session)) visit.remaining--;
+    if (session.live) window.pixelCatFlapV1.visit(host,performance.now(),250);
   }
 
   function doorEdge(session) {
@@ -281,8 +314,17 @@
   }
 
   window.pixelCatFlapV1 = {
-    mount(host) {
-      if (host.config.cat_flap !== true || host.config.show_home === false || sessions.has(host)) return;
+    connectOnly(host,preview) {
+      host.active=false;host.flapOnlyConnected=true;host.style.display='';
+      host.home=null;host.support=null;host.layer=null;host.svg=null;
+      host.removeAttribute('data-cat-id');
+      host.ownerKey=host.config.cat_id || 'flap-only-'+(++serial);
+      host.shadowRoot.innerHTML='<style>:host{display:block}ha-card{display:block;color:var(--primary-text-color,#222);padding:5px 12px}.dock{position:relative;min-height:48px}</style><ha-card><div class="dock"></div></ha-card>';
+      this.mount(host,{only:true,preview});
+    },
+
+    mount(host,{only=false,preview=false}={}) {
+      if ((!only&&(host.config.cat_flap !== true || host.config.show_home === false)) || sessions.has(host)) return;
       const frames = window.pixelCatFlapArtV1;
       const dock = host.shadowRoot.querySelector('.dock');
       if (!frames || !dock) return;
@@ -318,6 +360,10 @@
       button.setAttribute('aria-label', 'Invite a guest through the cat flap');
       button.title = 'Invite a guest through the cat flap';
       button.style.cssText = 'position:absolute;right:calc(var(--test-tree-width, 0px) + 3px);bottom:0;width:max(44px, '+24*scale+'px);max-width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;display:grid;place-items:end center;cursor:pointer;pointer-events:auto';
+      if(only){
+        button.style.right='50%';button.style.transform='translateX(50%)';
+        dock.style.minHeight=Math.max(48,frames.closed.height*scale+2)+'px';
+      }
       canvas.width = frames.closed.width;
       canvas.height = frames.closed.height;
       const art = document.createElement('span');
@@ -338,29 +384,46 @@
       row.append(style);
       row.append(button);
       dock.prepend(row);
-      const session = {host, dock, row, button, canvas, outline, paneCorners, raised, frames, guests: new Set(), visibleTime: 0};
+      const visit = visits.get(host) || {path:location.pathname,started:false,remaining:0};
+      visits.set(host,visit);
+      const session = {host,root:host.root,dock,row,button,canvas,outline,paneCorners,raised,frames,visit,preview,
+        live:only&&!preview,guests:new Set(),visibleTime:0,pending:0};
+      const feedback=document.createElement('span');
+      feedback.setAttribute('role','status');
+      feedback.style.cssText='position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden';
+      row.append(feedback);
       sessions.set(host, session);
       button.onclick = event => {
         event.stopPropagation();
-        invite(host, session);
+        if (preview) return;
+        feedback.textContent='';
+        if (reducedMotion()) {feedback.textContent='Visits are off while reduced motion is enabled.';return;}
+        if (!session.pending && invite(host,session)) return;
+        if(session.pending<queueLimit){session.pending++;feedback.textContent='Guest queued.';}
+        else feedback.textContent='The visitor queue is full. Try again after a guest arrives.';
       };
+      button.disabled=preview;
+      if(!preview) session.timer=setInterval(()=>service(session),250);
       paint(session);
     },
 
-    unmount(cat) {
+    unmount(cat,reconfigure=false) {
       if (cat.flapGuest) {
         const session = sessions.get(cat.flapGuest.host);
         if (session?.guests.delete(cat)) {
+          guestsByView.set(session.root,Math.max(0,(guestsByView.get(session.root)||0)-1));
           if (session.approaching === cat) session.approaching = null;
           paint(session);
         }
         return;
       }
       const session = sessions.get(cat);
+      if (!reconfigure) visits.delete(cat);
       if (!session) return;
+      clearInterval(session.timer);
+      for (const guest of [...session.guests]) guest.remove();
       sessions.delete(cat);
       session.button.onclick = null;
-      for (const guest of session.guests) guest.remove();
       session.guests.clear();
       session.row.remove();
     },
@@ -381,11 +444,12 @@
       // Check geometry only once per interval, without accruing time off screen.
       if (t < (session.checkAt || 0)) return;
       session.checkAt = t + 1000;
-      if (session.guests.size || document.hidden || host.suspended || host.stranded || !host.support || host.blocked(t)) return;
-      const rect = session.outline.getBoundingClientRect();
-      if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.right <= 0 || rect.left >= window.innerWidth) return;
+      const interval=setting(host.config.flap_auto_interval,session.live?0:null,0,120);
+      if(interval===0 || session.pending || session.visit.remaining || !hasRoom(session) ||
+         session.guests.size >= (interval===null?setting(host.config.flap_auto_max,1,1,4):maxAutomatic(host)) ||
+         host.suspended || host.stranded || (!host.support&&!session.live) || !visible(session)) return;
       session.visibleTime += 1000;
-      session.nextVisit ??= 900000 + Math.random() * 900000;
+      session.nextVisit ??= interval===null ? 900000 + Math.random()*900000 : interval*60000;
       if (session.visibleTime < session.nextVisit) return;
       session.visibleTime = 0;
       session.nextVisit = undefined;
@@ -402,7 +466,8 @@
       if (guest.phase === 'entering' && !cat.motion) {
         guest.phase = 'visiting';
         guest.crossing = false;
-        guest.expires = t + 300000 + Math.random() * 300000;
+        const minutes=setting(guest.host.config.flap_visit_minutes,null,1,30);
+        guest.expires = t + (minutes===null ? 300000+Math.random()*300000 : minutes*60000);
         cat.svg.style.clipPath = '';
         guest.cover.style.visibility = 'hidden';
         guest.shadow = null;

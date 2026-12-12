@@ -153,254 +153,6 @@ return stroke==='none'?'':`<path d="${this.path(rows,facing)}" fill="none" strok
 }
 };
 
-if(typeof HTMLElement!=="undefined"){// Dependency-free Lovelace editor. Unknown YAML settings are retained, and
-const catEditorGroups=[
-{title:'Your cat',open:true,fields:[
-['name','Name','text',null,'What would you like to call them?'],
-['color','Fur colour','color','#222222','Pick a colour or try a swatch.'],
-['outline','Fur outline','select','auto','Automatic outlines help very light or dark fur stand out.'],
-['life_stage','Age','select','adult','Kittens are smaller and tend to move and play a little more.'],
-['mood_preset','Mood','select','natural','Give their changing mood a nudge.']
-]},
-{title:'Personality',fields:[
-['boldness','Boldness','range',3,'Bolder cats are less easily startled.'],
-['sociability','Sociability','range',3,'How much they seek out other cats.'],
-['curiosity','Curiosity','range',3,'How readily they investigate nearby activity.'],
-['patience','Patience','range',3,'How long they give an interaction to play out.']
-]},
-{title:'Daily rhythm',fields:[
-['settling_mode','Activity & settling','select','default','Choose how long your cat settles in for a nap.'],
-['settle_after_minutes','Settle after (minutes)','number',5,'How long before they may take a longer nap.',0,1440],
-['settled_rest_min_minutes','Minimum settled rest (minutes)','number',5,'The shortest a long nap can be.',1,1440],
-['settled_rest_max_minutes','Maximum settled rest (minutes)','number',10,'The longest a long nap can be.',1,1440]
-]},
-{title:'Make them at home',fields:[
-['include_bed','Include a bed','checkbox',true,'Give your cat a place to curl up.'],
-['bed_style','Bed style','select','igloo','Choose a place to curl up.'],
-['bed_primary_color','Bed primary colour','color','#aa6627','Pick a colour for the outside of the bed.'],
-['bed_secondary_color','Bed secondary colour','color','#55312a','Pick a colour for the inside of the bed.'],
-['include_bowl','Include a food bowl','checkbox',true,'Let cats stop by for a bite.'],
-['bowl_primary_color','Bowl primary colour','color','#f5ad68','Pick a colour for the bowl.'],
-['bowl_secondary_color','Bowl secondary colour','color','#c95e4b','Pick a colour for the rim.'],
-['show_scratching_post','Include a scratching post','checkbox',true,'Give your cat somewhere to scratch.'],
-['post_type','Post type','select','post','A tree gives your cat extra places to climb.'],
-['tree_levels','Tree levels','select','2','Choose the height of the climbing tree.'],
-['cat_flap','Cat flap','checkbox',false,'Tap the flap to invite a visiting cat.'],
-['show_spawn_toy','Show Add toy on the card','checkbox',false,'Add a button to put out a temporary toy.'],
-['spawn_toy_style','Add toy button style','select','text','Choose how the button looks on this card.'],
-['spawn_toy_kind','Toy','select','mixed','Choose which toy appears on a button press.'],
-['spawn_toy_minutes','Toy lifetime (minutes)','number',5,'Unused button toys fade out. Cats can finish playing first.',1,30]
-]},
-{title:'Home & appearance',fields:[
-['cell_size','Pixel scale','number',2,'Higher numbers make cats, toys, and furniture bigger.',1,6],
-['card_color','Card colour','color','#ffffff','Choose the card background.'],
-['card_background_transparency','Background transparency','percent',0,'Solid at 0%, clear at 100%.',0,100],
-['card_border_color','Border colour','color','#dddddd','Choose the card border.'],
-['card_radius','Corner rounding','number',12,'The corner radius in pixels.',0,40],
-['floor_shadow','Floor shadow','checkbox',true,'Show a soft shadow underneath your cat.'],
-['scratch_debris','Debris size','select','small','Choose the bits that appear when scratching and climbing.']
-]},
-{title:'Behaviour & toys',fields:[
-['quiet_company','Quiet company','checkbox',true,'A cat may settle beside a resting cat without waking it.'],
-['chasing','Chasing','checkbox',true,'Cats may chase or follow motion they see.'],
-['dashboard_props','Shared dashboard toys','checkbox',false,'Put toys on the dashboard for cats to share.'],
-['toy_mice','Add mice','number',1,'How many shared mice to put out.',0,6],
-['toy_balls','Add balls','number',1,'How many shared balls to put out.',0,6],
-['click_attention','Follow dashboard clicks','checkbox',true,'The nearest eligible cat can investigate the clicked surface.']
-]},
-{title:'Household interactions',fields:[
-['attention_entity','What gets your cat’s attention?','entity','','Pick a light, switch, remote button or sensor. The cat only reads its state.'],
-['attention_rule','When to notice','select','auto','Automatic uses a fresh button press or an entity turning on. Choose any state change for other entities.'],
-['spawn_toy_button','Toy button helper','entity','','Use a Home Assistant Button helper to put out the same temporary toy. Choose the toy and lifetime under Make them at home.']
-]},
-{title:'Advanced settings',fields:[
-['show_controls','Show on-card controls','checkbox',false,'Show Pause, Come home, and diagnostics.'],
-['draggable','Pick up and drag cats','checkbox',true,'Pick up your cat and set them down somewhere clear. Press Escape to cancel.']
-]},
-{title:'Labels & diagnostics',fields:[
-['debug_names','Above cat: name','checkbox',false,'Show the cat’s name above them.'],
-['debug_action_above','Above cat: activity','checkbox',false,'Show their current activity above them.'],
-['debug_name_below','Below cat: name','checkbox',true,'Show the cat’s name below them.'],
-['debug_action_below','Below cat: activity','checkbox',true,'Show their current activity below them.'],
-['debug_mood','Mood glow','checkbox',false,'Show a coloured glow around the cat.'],
-['debug_vertical_surfaces','Show card outlines & climbing faces','checkbox',false,'Show card borders, grip areas, usable tops and rejection reasons.'],
-['debug_surfaces','Show walking surfaces','checkbox',false,'Draw discovered supports on the dashboard.'],
-['debug_paths','Show routes & jump arcs','checkbox',false,'Draw where your cat plans to walk and jump.'],
-['debug_pois','Show points of interest','checkbox',false,'Mark potential destinations and resting points.']
-]}
-];
-const catEditorFields=new Map(catEditorGroups.flatMap(g=>g.fields.map(f=>[f[0],f])));
-const catEditorOptions={spawn_toy_style:[['icon','Icon only'],['text','Icon and text']],attention_rule:[['auto','Automatic'],['on','Turns on'],['off','Turns off'],['any','Any state change']],spawn_toy_kind:[['ball','Ball'],['toy_mouse','Mouse'],['toy_fish','Fish'],['toy_yarn','Yarn ball'],['toy_feather','Feather'],['toy_blue_ball','Blue ball'],['toy_crinkle_ball','Crinkle ball'],['mixed','Surprise me']],mood_preset:[['natural','Natural'],['playful','Playful'],['relaxed','Relaxed'],['alert','Alert']],post_type:[['post','Post'],['tree','Tree']],tree_levels:[['1','One level'],['2','Two levels']],scratch_debris:[['small','Small bits'],['pixel','Pixel-sized bits'],['none','No bits']],outline:[['auto','Automatic'],['none','None'],['black','Black'],['white','White']],life_stage:[['kitten','Kitten'],['adult','Adult'],['senior','Senior']],bed_style:[['igloo','Igloo'],['simple','Simple bed'],['box','Cardboard box']],settling_mode:[['active','Always active'],['default','Default settle periods (5–10 min)'],['extended','Extended settle periods (15–30 min)'],['custom','Custom']]};
-const catEditorValue=(config,key)=>{
-if(key==='spawn_toy_style')return config[key]==='icon'?'icon':'text';
-if(key==='settling_mode')return catEditorOptions.settling_mode.some(([v])=>v===config[key])?config[key]:'default';
-if(config[key]!==undefined)return config[key];
-if(key==='bed_primary_color')return config.igloo_color||'#aa6627';
-if(key==='show_scratching_post')return config.scratching_posts!==false;
-if(key==='show_controls')return config.show_home!==false;
-if(key==='show_spawn_toy')return catEditorValue(config,'show_controls');
-if(catEditorFields.get(key)?.[2]==='range')return 1+Math.round(4*(window.pixelCatTemperamentV1?.(config.cat_id||'cat',config.temperament)[key]??.5));
-if(key==='post_type')return config.test_cat_tree?'tree':'post';
-if(key==='scratch_debris')return config.full_pixel_scratch_debris?'pixel':'small';
-if(key==='quiet_company'||key==='chasing')return !!config.social_behaviour;
-if(key==='debug_name_below'||key==='debug_action_below')return config.debug_labels!==false;
-return catEditorFields.get(key)?.[3];
-};
-const catEditorChange=(config,key,raw)=>{
-const field=catEditorFields.get(key);if(!field)throw Error('Unknown editor field');
-const next={...config},kind=field[2];
-if(kind==='checkbox')next[key]=!!raw;
-else if(raw==='')delete next[key];
-else if(kind==='number'||kind==='percent'){
-const value=Number(raw);if(!Number.isFinite(value)||value<field[5]||value>field[6]||!Number.isInteger(value))throw Error('Invalid numeric value');next[key]=value;
-}else {if(kind==='select'&&!catEditorOptions[key]?.some(([v])=>v===raw))throw Error('Invalid selection');next[key]=String(raw);}
-if(kind==='range'){delete next[key];next.temperament={...config.temperament,[key]:(Number(raw)-1)/4};}
-if((key==='quiet_company'||key==='chasing')&&next[key]){const other=key==='chasing'?'quiet_company':'chasing';next[other]??=!!config.social_behaviour;next.social_behaviour=true;}
-if(key==='mood_preset')next.mood_behaviour=true;
-return next;
-};
-class PixelCatHomeEditor extends HTMLElement{
-constructor(){super();this.attachShadow({mode:'open'});this.config={};this.timers=new Map();}
-set hass(value){
-this._hass=value;
-for(const picker of this.shadowRoot.querySelectorAll?.('ha-selector[data-key]')||[])this.updateEntityPicker(picker);
-}
-updateEntityPicker(picker){
-picker.hass=this._hass;
-const entity=picker.value,state=this._hass?.states?.[entity]?.state;
-if(picker.nextElementSibling)picker.nextElementSibling.hidden=!entity||!this._hass||!!state&&state!=='unavailable';
-}
-addEntityField(fields,key,title,help){
-const row=document.createElement('div'),picker=document.createElement('ha-selector'),warning=document.createElement('small');
-const attention=key==='attention_entity';
-const previous=this.config[key]??(attention?this.config.attention_sensor:undefined)??'';
-row.className='row';picker.dataset.key=key;picker.label=title;picker.helper=help;picker.value=previous;picker.required=false;
-picker.setAttribute('aria-label',title);
-picker.selector={entity:attention?{}:{filter:[{domain:'input_button'}]}};
-warning.textContent='This entity is unavailable.';warning.hidden=true;row.append(picker,warning);fields.append(row);this.updateEntityPicker(picker);
-picker.addEventListener('value-changed',event=>{
-const value=event.detail?.value??'',pattern=attention?/^[a-z0-9_]+\.[a-z0-9_]+$/:/^input_button\.[a-z0-9_]+$/;
-if(typeof value!=='string'||value&&!pattern.test(value)||previous===value)return;
-this.config=catEditorChange(this.config,key,value);
-if(attention)delete this.config.attention_sensor;
-this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{...this.config}},bubbles:true,composed:true}));
-this.render();
-});
-}
-setConfig(config){if(this.rendered&&JSON.stringify(config)===JSON.stringify(this.config))return;this.clearPending();this.config={...config};this.render();}
-clearPending(){for(const timer of this.timers.values())clearTimeout(timer);this.timers.clear();}
-connectedCallback(){if(this.rendered&&!this.catPreview&&!['monitor','behaviour-lab'].includes(this.config.mode))this.render();}
-disconnectedCallback(){this.clearPending();clearTimeout(this.previewTimer);this.catPreview=null;}
-updatePreview(){
-if(!this.catPreview)return;
-this.catPreview.style.color=catEditorValue(this.config,'color');
-this.catPreview.dataset.age=catEditorValue(this.config,'life_stage');
-this.catPreview.firstElementChild.setAttribute('stroke',window.pixelCatOutlineV1.colour(this.config));
-}
-makePreview(){
-const art=window.pixelCatRoamingArtV2?.idleSequences,extras=window.pixelCatRoamingExtrasV1?.idleSequences;
-const outline=window.pixelCatOutlineV1;
-if(!art?.sit||!outline||!document.createElementNS)return;
-const ns='http://www.w3.org/2000/svg',cat=document.createElementNS(ns,'svg'),ink=document.createElementNS(ns,'path'),edge=document.createElementNS(ns,'path');
-cat.setAttribute('viewBox','0 0 24 24');cat.setAttribute('aria-hidden','true');cat.setAttribute('class','patient-cat');
-edge.setAttribute('fill','none');edge.setAttribute('stroke-width',outline.width);edge.setAttribute('stroke-linecap','round');edge.setAttribute('shape-rendering','geometricPrecision');
-ink.setAttribute('fill','currentColor');cat.append(edge,ink);this.catPreview=cat;this.updatePreview();
-const seat=art.sit.frames[0],clip=(sequence,name)=>sequence?.frames.map((rows,i)=>[rows,window.pixelCatPolishV1.hold(name,sequence,i)])||[];
-const actions=[clip(art.clean,'clean'),clip(extras?.scratch||art.scratch,'scratch'),clip(extras?.yawn,'yawn')].filter(action=>action.length);
-let last=actions[Math.floor(Math.random()*actions.length)],pending=[...last||[]];
-const reduced=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
-const draw=()=>{
-if(this.catPreview!==cat)return;
-if(document.hidden){this.previewTimer=setTimeout(draw,500);return;}
-const still=reduced?.matches;
-const [rows,hold]=still?[seat,0]:pending.shift()||[seat,1300+Math.random()*1400];
-if(!still&&rows===seat&&!pending.length&&actions.length){
-const choices=actions.filter(action=>action!==last||actions.length===1);
-last=choices[Math.floor(Math.random()*choices.length)];
-pending=[...last];
-}
-ink.setAttribute('d',rows.map((row,y)=>[...row].map((v,x)=>v==='.'?'':`M${x} ${y}h1v1h-1Z`).join('')).join(''));
-edge.setAttribute('d',outline.path(rows));
-if(!still)this.previewTimer=setTimeout(draw,hold);
-};
-draw();return cat;
-}
-render(){
-clearTimeout(this.previewTimer);this.catPreview=null;
-const expanded=new Map([...this.shadowRoot.querySelectorAll('details')].map(el=>[el.dataset.group,el.open]));
-const focusedKey=this.shadowRoot.activeElement?.dataset.key;
-this.shadowRoot.innerHTML=`<style>
-:host{display:block;color:var(--primary-text-color,#202b33);font:14px var(--paper-font-body1_-_font-family,system-ui)}
-p{color:var(--secondary-text-color,#64717d);line-height:1.5;margin:0 0 16px}details{border:1px solid var(--divider-color,#dce3e8);border-radius:12px;margin:12px 0;overflow:hidden}summary{cursor:pointer;padding:16px;font-weight:650;background:var(--secondary-background-color,#f5f7f9)}.fields{padding:0 16px}.field{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,42%);align-items:center;gap:8px 16px;padding:13px 0}.row{border-bottom:1px solid var(--divider-color,#e4e8ec)}.row:last-child{border:0}.field small{display:block;color:var(--secondary-text-color,#667482);font-size:12px;line-height:1.4;margin-top:5px}.field input{box-sizing:border-box;width:100%;padding:9px 10px;border:1px solid var(--divider-color,#bdcbd5);border-radius:7px;font:inherit;background:var(--card-background-color,#fff);color:inherit;min-width:0}.field input[type=checkbox]{width:20px;height:20px;justify-self:end;accent-color:var(--primary-color,#189b87);cursor:pointer}.note{font-size:12px;margin-top:14px}@media(max-width:360px){.field{gap:8px}.fields{padding:0 12px}}
-.purpose{display:grid;gap:8px;margin:12px 0 16px}.purpose select{padding:12px;font:inherit;color:inherit;background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#aaa);border-radius:8px}.swatches{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 16px}.swatches button{width:30px;height:30px;border:2px solid var(--divider-color,#aaa);border-radius:50%;cursor:pointer}
-.welcome{display:flex;align-items:center;gap:16px}.welcome p{margin:0}.patient-cat{width:72px;height:72px;flex:none;shape-rendering:crispEdges;overflow:visible;transform-origin:center bottom}.patient-cat[data-age=kitten]{transform:scale(.5)}
-.field select{box-sizing:border-box;width:100%;min-width:0;padding:9px 6px;font:inherit;color:inherit;background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#bdcbd5);border-radius:7px}
-.field:has(select[data-key=settling_mode]){grid-template-columns:1fr}
-:is(summary,input,select,button):focus-visible{outline:2px solid var(--primary-color,#006b78);outline-offset:2px}
-summary:focus-visible{outline-offset:-3px}
-@media(pointer:coarse){.swatches button{width:44px;height:44px}}
-</style>`;
-const lab=this.config.mode==='behaviour-lab',monitor=this.config.mode==='monitor',utility=lab||monitor,purpose=document.createElement('label');purpose.className='purpose';purpose.textContent='Card purpose';purpose.title='Choose a companion, performance monitor or Behaviour Lab.';
-const select=document.createElement('select');select.setAttribute('aria-label','Card purpose');select.dataset.key='mode';
-for(const [value,label]of [['companion','Cat companion'],['monitor','Performance monitor · no cat'],['behaviour-lab','Behaviour Lab · no cat']]){const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option);}select.value=utility?this.config.mode:'companion';
-select.addEventListener('change',()=>{for(const input of this.shadowRoot.querySelectorAll('input'))if(this.timers.has(input.dataset.key))input.dispatchEvent(new Event('change'));this.config={...this.config,mode:select.value};this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{...this.config}},bubbles:true,composed:true}));this.render();});purpose.append(select);
-const welcome=document.createElement('div'),intro=document.createElement('p');welcome.className='welcome';intro.textContent=lab?'Temporarily favour a behaviour for cats on this view.':monitor?'Give your monitor a name. It tracks how this dashboard is running.':'It’s time to meet your new friend. Give them a name, choose their fur colour and age, and make them feel at home.';welcome.append(intro);const cat=utility?null:this.makePreview();if(cat)welcome.append(cat);this.shadowRoot.append(welcome);
-const groups=lab?[{title:'Behaviour Lab',open:true,fields:[]}]:monitor?[{title:'Performance monitor',open:true,fields:[['title','Monitor title','text','Cat performance','Saved title for this page’s shared performance monitor.']]}]:catEditorGroups;
-for(const group of groups){
-const section=document.createElement('details');section.dataset.group=group.title;const hasPurpose=utility||group.title==='Advanced settings';section.open=(hasPurpose&&focusedKey==='mode')||(expanded.get(group.title)??!!group.open);
-const summary=document.createElement('summary');summary.textContent=group.title;section.append(summary);
-const fields=document.createElement('div');fields.className='fields';
-for(const [key,title,kind,,help,min,max]of group.fields){
-if(key.startsWith('bed_')&&(this.config.include_bed===false||this.config.show_home===false)||key.startsWith('bowl_')&&this.config.include_bowl===false||key==='post_type'&&!catEditorValue(this.config,'show_scratching_post')||key==='tree_levels'&&(!catEditorValue(this.config,'show_scratching_post')||catEditorValue(this.config,'post_type')!=='tree')||key.startsWith('toy_')&&!this.config.dashboard_props)continue;
-if(['settle_after_minutes','settled_rest_min_minutes','settled_rest_max_minutes'].includes(key)&&catEditorValue(this.config,'settling_mode')!=='custom')continue;
-if(key==='attention_rule'&&!this.config.attention_entity&&!this.config.attention_sensor)continue;
-if(key==='cat_flap'&&this.config.show_home===false)continue;
-if(key==='spawn_toy_style'&&!catEditorValue(this.config,'show_spawn_toy'))continue;
-if((key==='spawn_toy_kind'||key==='spawn_toy_minutes')&&!this.config.spawn_toy_button&&!catEditorValue(this.config,'show_spawn_toy'))continue;
-if(kind==='entity'){this.addEntityField(fields,key,title,help);continue;}
-const label=document.createElement('label');label.className='field';const copy=document.createElement('span');copy.textContent=title;
-const hint=document.createElement('small');hint.id='hint-'+key;hint.textContent=help;copy.append(hint);
-const input=document.createElement(kind==='select'?'select':'input');if(kind!=='select')input.type=kind==='percent'?'range':kind;else for(const [value,text]of catEditorOptions[key]){const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option);}input.dataset.key=key;input.setAttribute('aria-label',title);input.setAttribute('aria-describedby',hint.id);
-const value=key==='title'?(this.config.title??'Cat performance'):catEditorValue(this.config,key);if(kind==='checkbox'){input.checked=!!value;}else input.value=kind==='color'&&/^#[0-9a-f]{3}$/i.test(value)?'#'+[...value.slice(1)].map(x=>x+x).join(''):kind==='color'&&!/^#[0-9a-f]{6}$/i.test(value)?catEditorFields.get(key)[3]:value??'';
-if(kind==='range'){input.min=1;input.max=5;input.step=1;}
-if(kind==='number'||kind==='percent'){input.min=min;input.max=max;input.step=1;}
-const commit=(reset=false)=>{
-clearTimeout(this.timers.get(key));this.timers.delete(key);
-input.setCustomValidity?.('');
-if((kind==='number'||kind==='percent')&&!input.checkValidity())return;
-if(key==='settling_mode')for(const pending of this.shadowRoot.querySelectorAll('input'))if(this.timers.has(pending.dataset.key))pending.dispatchEvent(new Event('change'));
-if(key==='settled_rest_min_minutes'||key==='settled_rest_max_minutes'){
-const other=key==='settled_rest_min_minutes'?'settled_rest_max_minutes':'settled_rest_min_minutes',value=input.value===''?catEditorFields.get(key)[3]:Number(input.value),bound=Number(catEditorValue(this.config,other)),invalid=key==='settled_rest_min_minutes'?value>bound:value<bound;
-input.setCustomValidity?.(invalid?'Maximum rest must be at least the minimum.':'');if(invalid){input.reportValidity();return;}
-}
-const next=key==='title'?{...this.config,title:input.value}:catEditorChange(this.config,key,reset===true?'':kind==='checkbox'?input.checked:input.value);
-if(JSON.stringify(next)===JSON.stringify(this.config))return;
-this.config=next;
-this.updatePreview();
-this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{...this.config}},bubbles:true,composed:true}));
-if(['settling_mode','include_bed','include_bowl','show_scratching_post','post_type','dashboard_props','show_controls','show_spawn_toy','cat_flap'].includes(key))this.render();
-};
-input.addEventListener('change',commit);
-if(kind!=='checkbox'&&kind!=='select')input.addEventListener('input',()=>{input.setCustomValidity?.('');clearTimeout(this.timers.get(key));this.timers.set(key,setTimeout(commit,200));});
-const row=document.createElement('div');row.className='row';label.append(copy,input);row.append(label);fields.append(row);
-if(kind==='color'&&key!=='color'&&this.config[key]!==undefined){const reset=document.createElement('button');reset.type='button';reset.textContent='Reset '+title.toLowerCase();reset.onclick=()=>{commit(true);this.render();};row.append(reset);}
-if(key==='color'||key==='bed_primary_color'||key==='bed_secondary_color'){
-const cat=key==='color',swatches=document.createElement('div');swatches.className='swatches';swatches.setAttribute('aria-label',cat?'Cat colour presets':title+' presets');
-const palette=cat?[['Charcoal','#222222'],['Ginger','#ad6c2d'],['Cream','#e7cf9c'],['Grey','#70818d'],['Light grey','#c6cbd0'],['White','#eeeeee']]:[['Brown','#aa6627'],['Slate','#70818d'],['Blue','#4e86ae'],['Green','#518d70'],['Rose','#b77f91']];
-for(const [name,colour]of palette){const button=document.createElement('button');button.type='button';button.style.background=colour;button.setAttribute('aria-label',name+(cat?' cat':' '+title.toLowerCase()));button.title=name;button.addEventListener('click',()=>{input.value=colour;input.dispatchEvent(new Event('change'));});swatches.append(button);}row.append(swatches);
-}
-}
-if(hasPurpose)fields.append(purpose);
-section.append(fields);this.shadowRoot.append(section);
-
-}
-
-if(focusedKey)[...this.shadowRoot.querySelectorAll('[data-key]')].find(control=>control.dataset.key===focusedKey)?.focus();
-const note=document.createElement('p');note.className='note';note.textContent=lab?'Save to add Behaviour Lab.':monitor?'Save to add your monitor.':'When you’re ready, save to welcome your cat to the dashboard.';this.shadowRoot.append(note);this.rendered=true;
-}
-}
-if(!customElements.get('pixel-cat-home-editor'))customElements.define('pixel-cat-home-editor',PixelCatHomeEditor);
-}
 const catSettling={
 settings(config={}){
 const mode=['active','extended','custom'].includes(config.settling_mode)?config.settling_mode:'default';
@@ -681,14 +433,13 @@ window.pixelCatEffectsV1={
  inspect(root){const s=catEffectViews.get(root);return s?s.pool.filter(p=>p.active).map(p=>({recipe:p.recipe,colour:p.colour,colourSource:p.colourSource,x:p.x,y:p.y,depth:'foreground'})):[];},
  report(root){const s=catEffectViews.get(root);return s?{active:s.live,capacity:32,emitted:s.emitted,dropped:s.dropped,lastEmission:s.lastEmission?{...s.lastEmission}:null}:null;}
 };
-// Home affordances reuse routes, contact playback and shared prop ownership.
 window.pixelCatHomeLifeV1={
 states:new WeakMap(),
 occupants(owner){return [...window.pixelCatMouthV1?.homes||[]].filter(a=>a.bedInside===owner);},
 auditFlight(a,t){if(a.motion?.kind!=='jump'||t<(a.flightAuditAt||0))return false;a.flightAuditAt=t+200;return this.launchChanged(a,a.motion.target);},
 launchChanged(a,target){const measure=s=>{const owner=s.iglooRoof||s.toyHomeOwner||s.bedOwner,node=s.rectNode||(s.home?a.shadowRoot?.querySelector?.('.dock'):owner?.shadowRoot?.querySelector?.('.dock')||s.el);if(!s.rectSnapshot||!node?.getBoundingClientRect)return null;const r=window.pixelCatSurfaceWorldV1.rect(a.root,node),o=s.rectSnapshot;return {x:r.left-o.left,y:r.top-o.top,size:Math.abs(r.width-o.width)>1||Math.abs(r.height-o.height)>1};};const from=a.support&&measure(a.support),to=target&&measure(target);if(from&&to&&(from.size||to.size||Math.abs(from.x-to.x)>1||Math.abs(from.y-to.y)>1)){window.pixelCatLayoutV1?.notify(a,{type:'resize',source:'launch geometry'});a.invalidate?.();return true;}return false;},
 state(a,t){let q=this.states.get(a);if(!q){q={clock:0,last:t,next:20000};this.states.set(a,q);}const dt=t-q.last;q.last=t;if(dt<1000&&!a.paused&&!a.suspended&&!a.layoutPaused)q.clock+=Math.max(0,dt);return q;},
-toyFloor(a,owner,floor){if(owner.config.cat_flap===true||owner.config.spawn_toy_button||window.pixelCatHouseholdV1?.hasButton(owner.config)||owner.config.dashboard_props&&owner.config.home_mouse!==false)a.surfaces.push({...floor,id:'home-toys:'+owner.ownerKey,el:owner.home?.el??floor.el,home:false,internal:true,toyHomeOwner:owner,label:'Home toy floor'});},
+toyFloor(a,owner,floor){if(owner.config.layout==='flap-only'||owner.config.cat_flap===true||owner.config.spawn_toy_button||window.pixelCatHouseholdV1?.hasButton(owner.config)||owner.config.dashboard_props&&owner.config.home_mouse!==false)a.surfaces.push({...floor,id:'home-toys:'+owner.ownerKey,el:owner.home?.el??floor.el,home:false,internal:true,toyHomeOwner:owner,label:'Home toy floor'});},
 surfaces(a,owner,floor){
 const h=owner.home,s=(owner.worldScale||owner.scale);this.toyFloor(a,owner,floor);
 if(['simple','box'].includes(owner.config.bed_style)||owner.config.igloo_interactions===false)return;
@@ -2743,7 +2494,6 @@ q.level=Math.min(1,q.level+Math.min(.35,m.kind==='jump'?.05+distance/350+Math.ab
 },
 weight(a,kind){return 1+this.strength(a)*(this.weights[kind]||0);}
 };
-
 const DASHBOARD_PROP_SCENES=new WeakMap();
 const propSurfaceSuffix=s=>s.id.slice(s.id.indexOf(':'));
 const propSurfaceMaps=new WeakMap();
@@ -2870,10 +2620,8 @@ window.pixelCatInteractionsV1?.propTick(this,p,s,b,point,active.length?dt:0,t,ac
 if(!p.flight&&!airborne&&!p.held)this.contact(p,s,b,point,t,active);
 for(const member of this.members){const own=propSurfaceFor(member,p);if(!own||p.ballMotion||p.flight||p.held)continue;this.propSurfaces.add(own);(own.propPoints||=[]).push({id:p.id,x:cellSnap(Math.max(own.min,Math.min(own.max,point.x-12*member.scale)),member.scale),weight:1.3,propId:p.id,label:p.asset.name});}
 }
-
 }
 }
-
 window.pixelCatCardTravelV1={
 destinationWeight(a,target){
 const rise=(a.support.top-target.top)/a.scale;
@@ -2894,7 +2642,6 @@ const quick=roll<.15&&climb.route(a,target,from,false,roll<.025?'card-cross-wall
 return quick||climb.route(a,target,from,false,'card-rise');
 },
 };
-
 const catSequenceSources=()=>[window.pixelCatRoamingArtV2?.idleSequences,window.pixelCatRoamingExtrasV1?.idleSequences,window.pixelCatRoamingExtensionsV1?.idleSequences];
 const catSequenceDescriptor=key=>{const sources=catSequenceSources();for(let i=sources.length-1;i>=0;i--){const d=sources[i]&&Object.getOwnPropertyDescriptor(sources[i],key);if(d?.enumerable)return {...d,configurable:true};}};
 const catSequences=new Proxy({},{has:(target,key)=>!!catSequenceDescriptor(key)||Reflect.has(target,key),get:(target,key)=>{const d=catSequenceDescriptor(key);return d?'value'in d?d.value:d.get?.call(catSequenceSources().findLast(s=>s&&Object.prototype.propertyIsEnumerable.call(s,key))):Reflect.get(target,key);},ownKeys:()=>[...new Set(catSequenceSources().flatMap(s=>s?Reflect.ownKeys(s).filter(k=>Object.prototype.propertyIsEnumerable.call(s,k)):[]))],getOwnPropertyDescriptor:(_,key)=>catSequenceDescriptor(key)});
@@ -3020,7 +2767,7 @@ const movementFacing = (fromX,toX,scale,current,kind) => Math.abs(toX-fromX)<(ki
 const sequenceFrame = (progress,holds) => {
 const total=holds.reduce((a,b)=>a+b,0), beat=Math.min(total-1e-6,Math.max(0,progress)*total);
 let start=0;
-for(let frame=0;frame<holds.length;frame++) {if(beat<start+holds[frame]) return {frame,phase:(beat-start)/holds[frame]};start+=holds[frame];}
+for(let frame=0;frame<holds.length;frame++){if(beat<start+holds[frame]) return {frame,phase:(beat-start)/holds[frame]};start+=holds[frame];}
 };
 const batRecipe=(value=Math.random())=>value<.3?['pat']:value<.5?['pat','pat']:value<.7?['bat']:value<.9?['pat','bat']:['pat','pat','bat'];
 const GENTLE_BAT_CLIPS=new WeakMap();
@@ -3036,7 +2783,7 @@ const clips=art.idle;if(!clips)return {rows:pose==='loaf'?art.loaf:art.sit,frame
 const ms=Math.max(80,Number(config.idle_frame_ms)||250),tick=Math.floor(Math.max(0,elapsed)/ms);
 const steps=(key,fallback)=>Math.max(1,Math.round(Number(config[key])||fallback));
 let rows,frame;
-if(pose==='sit'||pose==='stand') {const prefix=pose==='sit'?'sit':'stand_pause',body=Math.floor(tick/steps(prefix+'_breath_steps',4))%2,tail=Math.floor(tick/steps(prefix+'_tail_steps',3))%2;rows=clips[pose][body][tail];frame=body*2+tail;}
+if(pose==='sit'||pose==='stand'){const prefix=pose==='sit'?'sit':'stand_pause',body=Math.floor(tick/steps(prefix+'_breath_steps',4))%2,tail=Math.floor(tick/steps(prefix+'_tail_steps',3))%2;rows=clips[pose][body][tail];frame=body*2+tail;}
 else if(pose==='loaf'){const low=steps('loaf_low_head_steps',12),alert=steps('loaf_alert_steps',1);frame=tick%(low+alert)<low?0:1;rows=clips.loaf[frame];}
 else if(pose==='stretch'){const total=clips.stretchHolds.reduce((a,b)=>a+b,0);if(tick>total)return idleSample(art,'stand',elapsed-(total+1)*ms,config);frame=sequenceFrame(Math.min(1,tick/total),clips.stretchHolds).frame;rows=clips.stretch[frame];}
 else {const frames=clips[pose]||clips.sit.flat();frame=Math.floor(tick/(pose==='perch'?3:1))%frames.length;rows=frames[frame];}
@@ -3078,7 +2825,7 @@ const loafBridge = (...args) => window.pixelCatPolishV1.restBridge(...args);
 const deepElements = (root, predicate) => {
 const result = [];
 const visit = node => {
-for (const el of node.children || []) {
+for (const el of node.children || []){
 if (predicate(el)) result.push(el);
 if (el.shadowRoot) visit(el.shadowRoot);
 visit(el);
@@ -3123,16 +2870,18 @@ const bounds={left,right,top,bottom};CAT_BOUNDS.set(rows,bounds);return bounds;
 class PixelCatHome extends HTMLElement {
 static getStubConfig(){return {type:'custom:pixel-cat-home',life_stage:'adult',cat_id:globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2),name:window.pixelCatPolishV1?.name(),color:window.pixelCatPolishV1?.colour(),primary_home:window.pixelCatPrimaryV1?.defaultPrimary()??true,bed_style:Math.random()<.5?'igloo':'simple',arrival:'igloo',show_controls:false,debug_labels:false,mood_behaviour:true,social_behaviour:true,interaction_behaviour:true,dashboard_props:true,prop_reactions:true,landing_reactions:true,startle_followups:true};}
 static async getConfigElement(){await customElements.whenDefined('pixel-cat-home-editor');return document.createElement('pixel-cat-home-editor');}
-constructor() { super(); this.attachShadow({mode:'open'}); this.config = {}; this.facing=1;this.onLayout = e => {if(window.pixelCatScrollV1?.entityDialogScroll(e))return;window.pixelCatLayoutV1?.notify(this,e);window.pixelCatScrollV1?.mark(this,e);this.invalidate();}; this.onCardClick=event=>this.attractToClick(event); }
-setConfig(config) {
+constructor(){ super(); this.attachShadow({mode:'open'}); this.config = {}; this.facing=1;this.onLayout = e => {if(window.pixelCatScrollV1?.entityDialogScroll(e))return;window.pixelCatLayoutV1?.notify(this,e);window.pixelCatScrollV1?.mark(this,e);this.invalidate();}; this.onCardClick=event=>this.attractToClick(event); }
+setConfig(config){
 this.household=undefined;
 this.creationColour||=window.pixelCatPolishV1?.colour()||'#222';this.config = {interaction_behaviour:true,prop_reactions:true,landing_reactions:true,startle_followups:true,...config,color:config.color||this.creationColour,show_controls:config.show_controls??config.show_home!==false,use_surface_candidates:config.use_surface_candidates!==false,card_climbing:config.card_climbing!==false,native_vertical_surfaces:config.native_vertical_surfaces!==false}; this.worldScale = Math.max(1,Math.min(6,Math.round(config.cell_size || 2)));this.lifeStage=['kitten','adult','senior'].includes(config.life_stage)?config.life_stage:'adult';this.scale=this.worldScale*(this.lifeStage==='kitten'?.5:1);
-if (this.isConnected) { this.disconnectedCallback(); this.connectedCallback(); }
+if (this.isConnected){
+this.disconnectedCallback(true); this.connectedCallback();
 }
-set hass(value) { this._hass = value;window.pixelCatHouseholdV1?.update(this,value?.states);if(this.monitorCard)this.monitorCard.hass=value; }
-getCardSize() { return this.config.mode==='monitor'?4:this.config.show_home===false&&this.config.show_controls!==true&&!window.pixelCatHouseholdV1?.hasButton(this.config)?0:2; }
-getGridOptions() { return {columns:['monitor','behaviour-lab'].includes(this.config.mode)||(this.worldScale||this.scale)>3?12:6,rows:'auto',min_columns:3}; }
-paintHome() {
+}
+set hass(value){ this._hass = value;window.pixelCatHouseholdV1?.update(this,value?.states);if(this.monitorCard)this.monitorCard.hass=value; }
+getCardSize(){ return this.config.layout==='flap-only'&&!['monitor','behaviour-lab'].includes(this.config.mode)?1:this.config.mode==='monitor'?4:this.config.show_home===false&&this.config.show_controls!==true&&!window.pixelCatHouseholdV1?.hasButton(this.config)?0:2; }
+getGridOptions(){ return {columns:['monitor','behaviour-lab'].includes(this.config.mode)||(this.worldScale||this.scale)>3?12:6,rows:'auto',min_columns:3}; }
+paintHome(){
 this.primaryFlag=null;this.primaryAt=0;this.debugOrganized=false;this.homeArtReady=false;
 this.shadowRoot.innerHTML = window.pixelCatHomeMarkupV1(this);
 window.pixelCatCommandsV1.bind(this,()=>CAT_OWNERS);
@@ -3160,7 +2909,7 @@ this.shadowRoot.querySelector('[data-action="pause"]').onclick = () => {
 this.social?.finish('pause');this.paused = !this.paused; this.shadowRoot.querySelector('[data-action="pause"]').textContent = this.paused ? 'Resume' : 'Pause';
 };
 }
-connectedCallback() {
+connectedCallback(){
 window.pixelCatHouseholdV1?.update(this,this._hass?.states);
 if(this.active) return;
 const mode=this.config.mode;
@@ -3168,6 +2917,11 @@ if(mode==='monitor'||mode==='behaviour-lab'){
 customElements.whenDefined('pixel-cat-'+mode).then(()=>{
 if(this.isConnected&&this.config.mode===mode&&!this.monitorCard)window.pixelCatSetupV1?.connect(this);
 });
+return;
+}
+if(this.config.layout==='flap-only'&&!this.flapGuest){
+this.root=this.worldRoot();this.href=location.pathname;
+window.pixelCatFlapV1?.connectOnly(this,!this.root||editorPreviewFor(this)||this.hasAttribute('data-cat-flap-preview'));
 return;
 }
 this.boxArrivalChecked=false;window.pixelCatBoxV1?.cancel(this);this.bedEntryManaged=true;this.waitingForSurface=false;this.surfaceRetryAt=0;
@@ -3208,8 +2962,9 @@ layout();
 this.observer=new ResizeObserver(layout);
 this.observer.observe(dock);
 }
-disconnectedCallback() {
-window.pixelCatFlapV1?.unmount(this);
+disconnectedCallback(reconfigure=false){
+window.pixelCatFlapV1?.unmount(this,reconfigure);
+if(this.flapOnlyConnected){this.flapOnlyConnected=false;return;}
 this.household=undefined;
 this.observer?.disconnect();window.pixelCatBoxV1?.cancel(this);
 if(this.worldReadyHandler){window.removeEventListener('pixel-cat-world-ready',this.worldReadyHandler);this.worldReadyHandler=null;}
@@ -3321,9 +3076,9 @@ if(kind!=='settle'&&cells>=6&&Math.abs(x-this.x)>=6*this.scale&&clear){this.urge
 if(result==='settle'){this.deadline=t+2000;if(this.idle)this.idle.poseUntil=t;}
 this.setAttribute('data-startle-followup',result);this.social?.log('startle follow-up',{requested:kind,result});
 }
-status(text) { const el=this.shadowRoot.querySelector('.status');if(!el)return;const action=el.firstElementChild,count=el.lastElementChild;if(!action||action===count){if(el.textContent!==text)el.textContent=text;return;}const value=String(text).replace(/\s*·\s*\d+ surfaces$/,'');if(action.textContent!==value){action.textContent=value;action.title=value;}const surfaces=this.surfaces?Math.max(0,this.surfaces.length-1)+' surfaces':'— surfaces';if(count.textContent!==surfaces)count.textContent=surfaces; }
+status(text){ const el=this.shadowRoot.querySelector('.status');if(!el)return;const action=el.firstElementChild,count=el.lastElementChild;if(!action||action===count){if(el.textContent!==text)el.textContent=text;return;}const value=String(text).replace(/\s*·\s*\d+ surfaces$/,'');if(action.textContent!==value){action.textContent=value;action.title=value;}const surfaces=this.surfaces?Math.max(0,this.surfaces.length-1)+' surfaces':'— surfaces';if(count.textContent!==surfaces)count.textContent=surfaces; }
 cancelPlay(t=performance.now()){window.pixelCatMouthV1?.cancel?.(this);this.startleAfter=null;this.pendingStartle=null;this.cancelToyHunt(t);this.play=null;this.previewPose=null;this.actionTarget=null;this.playRequested=false;this.nextPlayAt=t+45000+Math.random()*45000;this.removeAttribute?.('data-play-stage');}
-requestStartle(stimulus,t=performance.now()) {
+requestStartle(stimulus,t=performance.now()){
 if(this.userHeld||this.paused||this.suspended||this.stranded||this.motion&&this.motion.kind!=='walk'||window.pixelCatReactionsV1?.airborne(this,t)||t<(this.nextStartleAt||0)||!Number.isFinite(stimulus?.x))return false;
 const clip=CAT_ART.startle;if(!clip)return false;
 const anchor=clip.anchors[0],bearing=this.facing<0?23-anchor[0]:anchor[0],x=this.motion?.kind==='walk'?walkSample(this.motion,t-this.motion.start,this.scale,CAT_ART.walk).x:this.idle?cellSnap(this.idle.contactX-bearing*this.scale,this.scale):this.x;
@@ -3336,7 +3091,7 @@ this.cancelPlay(t);this.toyHuntRequested=false;this.toyAssetRequest=null;this.re
 this.x=x;this.y=plan.fromY;this.motion={...plan,start:t};this.deadline=t+plan.duration+1000;this.nextStartleAt=t+plan.duration+2500;
 this.setAttribute('data-startle-direction',plan.away===this.facing?'forward':'backward');this.setAttribute('data-startle-source-x',String(stimulus.x));return true;
 }
-prepareActionPreview(pose,now) {
+prepareActionPreview(pose,now){
 window.pixelCatPostRestV1?.interrupt(this);
 this.social?.finish('preview');
 if(this.needsMeasure||!this.support)this.measure();
@@ -3427,19 +3182,19 @@ else if(p.stage==='settle'){if(p.forced||Math.random()<.8)wait('groom','clean',2
 else {this.cancelPlay(t);this.deadline=t+3000+Math.random()*3000;}
 if(this.play){this.setAttribute('data-play-stage',p.stage);if(this.playHistory?.at(-1)!==p.stage){this.playHistory.push(p.stage);this.setAttribute('data-last-play-stages',this.playHistory.join(','));}}
 }
-requestVisit(id,urgency='prompted',point=null) {this.manualStartle=this.manualWallJump=null;window.pixelCatSettlingV1?.wake(this,performance.now());window.pixelCatPolishV1?.cancelDeparture(this);window.pixelCatPostRestV1?.interrupt(this);this.social?.finish('user command');this.cancelPlay();this.toyHuntRequested=false;this.toyAssetRequest=null;this.requestedPoint=point;this.paused=false;this.finishing=false;this.noPathMessage='';this.urgency=urgency;this.goal=id;this.command=id==='home'?'home':'explore';if(this.motion){this.recallPending=true;const m=this.motion;if(m.gallopTimeline){let i=walkSample(m,performance.now()-m.start,this.scale,CAT_ART.walk).step;while(i<m.gallopTimeline.length-1&&!m.gallopTimeline[i].grounded)i++;m.gallopTimeline=m.gallopTimeline.slice(0,i+1);m.cells=m.gallopTimeline.at(-1).offset;m.x=m.fromX+m.direction*m.cells*this.scale;m.duration=m.gallopTimeline.at(-1).until;}if(m.kind==='walk'&&!m.sneakTimeline&&!m.gallopTimeline&&m.cumulativeMs){const cells=Math.min(m.cells,walkSample(m,performance.now()-m.start,this.scale,CAT_ART.walk).step+1);m.cells=cells;m.x=m.fromX+m.direction*cells*this.scale;m.cumulativeMs=m.cumulativeMs.slice(0,cells);m.headOffsets=m.headOffsets?.slice(0,cells+1);m.duration=m.cumulativeMs.at(-1)||0;}}else this.route=[];this.deadline=0;this.shadowRoot.querySelector('[data-action="pause"]').textContent='Pause';}
+requestVisit(id,urgency='prompted',point=null){this.manualStartle=this.manualWallJump=null;window.pixelCatSettlingV1?.wake(this,performance.now());window.pixelCatPolishV1?.cancelDeparture(this);window.pixelCatPostRestV1?.interrupt(this);this.social?.finish('user command');this.cancelPlay();this.toyHuntRequested=false;this.toyAssetRequest=null;this.requestedPoint=point;this.paused=false;this.finishing=false;this.noPathMessage='';this.urgency=urgency;this.goal=id;this.command=id==='home'?'home':'explore';if(this.motion){this.recallPending=true;const m=this.motion;if(m.gallopTimeline){let i=walkSample(m,performance.now()-m.start,this.scale,CAT_ART.walk).step;while(i<m.gallopTimeline.length-1&&!m.gallopTimeline[i].grounded)i++;m.gallopTimeline=m.gallopTimeline.slice(0,i+1);m.cells=m.gallopTimeline.at(-1).offset;m.x=m.fromX+m.direction*m.cells*this.scale;m.duration=m.gallopTimeline.at(-1).until;}if(m.kind==='walk'&&!m.sneakTimeline&&!m.gallopTimeline&&m.cumulativeMs){const cells=Math.min(m.cells,walkSample(m,performance.now()-m.start,this.scale,CAT_ART.walk).step+1);m.cells=cells;m.x=m.fromX+m.direction*cells*this.scale;m.cumulativeMs=m.cumulativeMs.slice(0,cells);m.headOffsets=m.headOffsets?.slice(0,cells+1);m.duration=m.cumulativeMs.at(-1)||0;}}else this.route=[];this.deadline=0;this.shadowRoot.querySelector('[data-action="pause"]').textContent='Pause';}
 attractToClick(event){return window.pixelCatCardAttentionV1?.call(this,event,{cardOwnerFor,clickDestination,attentionWinner,CAT_OWNERS});}
 surfaceId(el,suffix='top'){const owner=cardOwnerFor(el);if(!this.surfaceIds.has(owner))this.surfaceIds.set(owner,`card-${++this.nextSurfaceId}`);return `${this.surfaceIds.get(owner)}:${suffix}`;}
-invalidate() { this.needsMeasure = true;window.pixelCatSurfaceWorldV1?.invalidate(this); }
-worldRoot() {
+invalidate(){ this.needsMeasure = true;window.pixelCatSurfaceWorldV1?.invalidate(this); }
+worldRoot(){
 let el = this;
-while(el) {
+while(el){
 if(el.matches?.('[data-cat-world],hui-sections-view,hui-masonry-view')) return el;
 el = el.parentElement || el.getRootNode()?.host;
 }
 return null;
 }
-measure() {
+measure(){
 if(window.pixelCatScrollV1?.shift(this))return;
 const oldSupport=this.support,oldSurfaces=this.surfaces||[],oldById=new Map(oldSurfaces.map(s=>[s.id,s]));
 this.root = this.worldRoot();
@@ -3453,8 +3208,8 @@ this.worldRect = rootRect || d;
 const candidates = this.root ? window.pixelCatSurfaceWorldV1.cards(this.root,()=>deepElements(this.root,el => el.localName === 'ha-card' || el.hasAttribute('data-cat-surface'))) : [];
 const isBlankSpacer = el => {
 let host=el;
-while(host) {
-if(host.localName==='hui-markdown-card') {
+while(host){
+if(host.localName==='hui-markdown-card'){
 const content=host.config?.content ?? host._config?.content;
 return typeof content==='string' && content.trim()==='';
 }
@@ -3470,7 +3225,7 @@ this.verticalCardRects=rects;const seen = new Set();
 this.rejected=[];this.surfaceCandidates=[];this.surfaceAudit=[];this.matchedRules=0;
 this.surfaces = this.config.show_home===false?[]:[this.home];
 window.pixelCatSetupV1?.surfaces?.(this);
-for(const {el,r} of rects) {
+for(const {el,r} of rects){
 const key = el;
 if(seen.has(key)) continue; seen.add(key);
 const top = r.top, left=r.left+10, right=r.right-10;
@@ -3492,7 +3247,7 @@ this.surfaces.push(measured);audit.accepted.push({id:measured.id,source:surface.
 }
 }
 window.pixelCatFlapV1?.surfaces(this);window.pixelCatMouthV1?.surfaces?.(this);
-for(const surface of this.surfaces) {surface.narrow=surface.right-surface.left<this.size;surface.min=Math.ceil((surface.left-(surface.narrow?6*s:0))/s)*s;surface.max=Math.floor((surface.right-(surface.narrow?18*s:this.size))/s)*s;if(surface.narrow)surface.poses=['perch','lookdown'];const previous=oldById.get(surface.id);surface.roamFractions=previous?.roamFractions||[.1+Math.random()*.8,.1+Math.random()*.8,.1+Math.random()*.8];surface.roamPoints=surface.home||surface.narrow||surface.max-surface.min<12*s?[]:surface.roamFractions.map((u,i)=>({id:'roam-'+i,x:cellSnap(surface.min+(surface.max-surface.min)*u,s),weight:1,label:'Wander '+(i+1)}));surface.propPoints=previous?.propPoints||[];surface.inspectionPoints=inspectionPointsFor(surface,surface.inspectionTargets||[],s);if(surface.bed){surface.narrow=false;surface.min=surface.max=cellSnap((surface.left+surface.right-this.size)/2,s);surface.poses=['alertLying','sit','sithead','loaf','sleep','clean','scratch','yawn'];}surface.points=restingPoints(surface);}
+for(const surface of this.surfaces){surface.narrow=surface.right-surface.left<this.size;surface.min=Math.ceil((surface.left-(surface.narrow?6*s:0))/s)*s;surface.max=Math.floor((surface.right-(surface.narrow?18*s:this.size))/s)*s;if(surface.narrow)surface.poses=['perch','lookdown'];const previous=oldById.get(surface.id);surface.roamFractions=previous?.roamFractions||[.1+Math.random()*.8,.1+Math.random()*.8,.1+Math.random()*.8];surface.roamPoints=surface.home||surface.narrow||surface.max-surface.min<12*s?[]:surface.roamFractions.map((u,i)=>({id:'roam-'+i,x:cellSnap(surface.min+(surface.max-surface.min)*u,s),weight:1,label:'Wander '+(i+1)}));surface.propPoints=previous?.propPoints||[];surface.inspectionPoints=inspectionPointsFor(surface,surface.inspectionTargets||[],s);if(surface.bed){surface.narrow=false;surface.min=surface.max=cellSnap((surface.left+surface.right-this.size)/2,s);surface.poses=['alertLying','sit','sithead','loaf','sleep','clean','scratch','yawn'];}surface.points=restingPoints(surface);}
 window.pixelCatHomeLifeV1?.fitRoofs(this,CAT_ART);this.surfaces=this.surfaces.filter(s=>s.max>=s.min);if(!this.surfaces.includes(this.bedSurface))this.bedSurface=null;this.surfaceCounts={eligible:this.surfaces.length,candidates:this.surfaceCandidates.length,rejected:this.rejected.length};window.pixelCatVerticalScratchV1?.reconcile(this);
 if(this.config.show_home===false){this.home=null;this.waitingForSurface=true;window.pixelCatHiddenHomeV1?.select(this);}
 this.needsMeasure = false;
@@ -3502,7 +3257,7 @@ window.pixelCatSurfaceWorldV1.destinations(this,this.shadowRoot.querySelector('.
 this.renderDebug();
 this.setAttribute('data-ledges',String(this.surfaces.length-(this.config.show_home===false?0:1)));
 }
-reconcileLayout(oldSupport,oldSurfaces,now,uniformScroll=false) {
+reconcileLayout(oldSupport,oldSurfaces,now,uniformScroll=false){
 if(window.pixelCatLayoutV1?.repair(this,oldSupport,now))return;
 if(this.config?.show_home===false&&!this.home){this.stranded=true;this.noPathMessage='Waiting for a suitable dashboard surface';return;}
 if(!oldSupport){this.support=this.home;this.x=Math.min(this.home.max,this.home.min+20*(this.home.scale||this.scale));this.y=this.home.top;this.motion=null;this.route=[];this.finishing=false;this.idle=null;this.deadline=now+restDuration(this.config,true,this);this.stranded=false;return;}
@@ -3514,7 +3269,7 @@ if(this.motion){const m=this.motion,tx=target.left-m.target.left,ty=target.top-m
 else {this.x=Math.max(next.min,Math.min(next.max,this.x));this.y=next.top;}
 const route=[];for(const stop of this.route||[]){const old=stop.settle?stop.surface:stop,updated=this.surfaces.find(s=>s.id===old.id);if(!updated){this.route=[];if(!this.command)this.goal=this.destinationId;if(this.motion)this.recallPending=true;this.deadline=0;return;}route.push(stop.pointRoute?window.pixelCatPointRoutesV1.reconcile(this,stop,updated):stop.settle?{...stop,surface:updated,x:Math.max(updated.min,Math.min(updated.max,stop.x+updated.left-old.left))}:updated);}this.route=route;this.noPathMessage='';window.pixelCatEffectsV1?.reconcile(this);
 }
-reachable(a,b) {
+reachable(a,b){
 if(window.pixelCatShallowV1?.edge(this,a,b))return true;
 const gap = Math.max(0,a.min-b.max,b.min-a.max), dy = Math.abs(a.top-b.top);
 if(gap>150*this.scale||dy>90*this.scale)return false;
@@ -3524,7 +3279,7 @@ return !!buildJumpPlan({fromX,fromY:a.top,x,y:b.top,direction,jumpKind:jumpKindF
 routeSpeed(){return travelSpeed(this.config,this.urgency);}
 routeJump(from,to,fromX,x){const direction=movementFacing(fromX,x,this.scale,this.facing,'jump');return this.planJump({fromX,fromY:from.top,x,y:to.top,direction,jumpKind:jumpKindFor(from.top,to.top,this.scale,x-fromX)});}
 pathTo(target,origin=this.support){return window.pixelCatSurfaceWorldV1.route(this,target,origin)??window.pixelCatClimbV1?.fallback(this,target,origin)??null;}
-plan() {
+plan(){
 const requested=!!this.command||!!this.goal;this.casualWander=false;
 const now=performance.now();if(!requested&&window.pixelCatClimbV1?.offer(this,now))return;this.visits||=new Map();if(window.pixelCatPostRestV1?.beforePlan(this,now,requested))return;
 if(!requested&&(this.config.mood_behaviour||this.config.social_behaviour)&&this.decisionLayer()?.decide(now))return;
@@ -3543,8 +3298,8 @@ this.destinationPoint=point.id;this.requestedPoint=null;
 this.route.push({settle:true,surface:target,x:point.x});window.pixelCatReactionsV1?.wander(this,requested);
 this.renderDebug();
 }
-recordVisit(t) {this.inspectionPending=this.support.inspectionPoints?.find(p=>p.id===this.destinationPoint)||null;this.visits||=new Map();for(const id of [this.support.id,this.support.id+'/'+(this.destinationPoint||'arrival')]){const previous=this.visits.get(id);this.visits.delete(id);this.visits.set(id,{at:t,count:Math.min(8,(previous?.count||0)+1)});}while(this.visits.size>128)this.visits.delete(this.visits.keys().next().value);}
-moveTo(x,y,duration,kind,target,t,gait=null) {
+recordVisit(t){this.inspectionPending=this.support.inspectionPoints?.find(p=>p.id===this.destinationPoint)||null;this.visits||=new Map();for(const id of [this.support.id,this.support.id+'/'+(this.destinationPoint||'arrival')]){const previous=this.visits.get(id);this.visits.delete(id);this.visits.set(id,{at:t,count:Math.min(8,(previous?.count||0)+1)});}while(this.visits.size>128)this.visits.delete(this.visits.keys().next().value);}
+moveTo(x,y,duration,kind,target,t,gait=null){
 if(kind==='jump'&&window.pixelCatHomeLifeV1?.launchChanged(this,target))return false;
 window.pixelCatBedEntryV1?.moving(this);window.pixelCatPostRestV1?.departure(this,kind,gait);
 if(kind==='walk'&&!gait&&this.casualWander&&this.urgency==='relaxed'&&!this.play&&!this.toyHunt&&!this.social?.episode)this.urgency='casual';
@@ -3554,7 +3309,7 @@ const desiredFacing=movementFacing(this.x,x,this.scale,this.facing,kind),intentD
 const continuation=gait==='sneak'&&oldIdle?.sneakExit&&this.sneakState?.direction===desiredFacing?this.sneakState:null;
 const turn=kind==='walk'&&!gait&&!gallop&&!fast&&window.pixelCatPolishV1?.turnaround(this,CAT_ART,x,y,target,desiredFacing,CAT_ART.walk[(this.walkSteps+1)%CAT_ART.walk.length]);
 if(turn)this.x=turn.start;
-else if(this.idle&&!continuation) {
+else if(this.idle&&!continuation){
 const direction=desiredFacing,next=gallop?gallop.frames[0]:gait==='sneak'?CAT_ART.sneak[0].frames[0]:fast?fast.frames[(this.walkSteps+1)%fast.frames.length]:CAT_ART.walk[(this.walkSteps+1)%CAT_ART.walk.length];
 const anchor=kind==='walk'?groundedFront(next,direction):jumpKind==='descend'?null:frameContact(CAT_ART[jumpKind][0],direction,CAT_ART.leapAnchors[jumpKind][0].point)[0];
 if(anchor!==null){const bearing=kind==='walk'&&oldIdle.rows&&oldIdle.placement?oldIdle.placement.x+frameContact(oldIdle.rows,oldIdle.facing??this.facing,(window.pixelCatPolishV1?.departureAnchor(oldIdle,CAT_ART)||idleContact(oldIdle.rows)))[0]*this.scale:oldIdle.contactX;this.x=bearing-anchor*this.scale;}
@@ -3565,7 +3320,7 @@ this.facing = desiredFacing;
 if(kind==='jump'&&target.narrow){const clip=CAT_ART[jumpKind],last=clip.at(-1),bottom=idleContact(last)[1],feet=[...last[bottom]].flatMap((v,px)=>v==='R'?[desiredFacing<0?23-px:px]:[]);if(feet.length){const low=Math.ceil(target.left/this.scale-Math.min(...feet))*this.scale,high=Math.floor(target.right/this.scale-Math.max(...feet)-1)*this.scale;x=Math.max(low,Math.min(high,x));}}
 this.motion={fromX:this.x,fromY:this.y,x,y,duration,kind,target,start:t,direction:this.facing};
 window.pixelCatExertionV1?.launch(this,this.motion);
-if(kind==='walk') {
+if(kind==='walk'){
 const cells=Math.round(Math.abs(x-this.x)/this.scale);
 const speed=travelSpeed(this.config,this.urgency)*(this.urgency==='casual'&&this.config.casual_speed==null||this.urgency==='relaxed'&&this.config.relaxed_speed==null&&this.config.walk_speed==null?.9+.2*(this.social?.traits?.curiosity??.5):1); // same cell clock controls stride and displacement
 Object.assign(this.motion,{cells,stepMs:1000/speed,...walkTimings(cells,this.config,this.urgency),gaitStart:this.walkSteps,headStart:this.walkHeadPhase??this.walkSteps,headSeed:this.headSeed??=Math.floor(Math.random()*12)});
@@ -3586,9 +3341,8 @@ this.motion.takeoffX=this.x;
 }
 }
 renderHomeProp(){window.pixelCatSetupV1?.renderHome(this,CAT_ART);}
-
 planJump(m,ceiling=Math.max(64,this.worldRect?.top||0)){return buildJumpPlan(m,CAT_ART,this.scale,this.config,ceiling);}
-jumpSample(m,p) {
+jumpSample(m,p){
 if(m.kind==='startle')return startleSample(m,p,CAT_ART.startle,this.scale);
 const s=this.scale,facing=m.direction,kind=m.jumpKind,plan=m.jumpProfile||buildJumpPlan(m,CAT_ART,s,this.config,Math.max(64,this.worldRect?.top||0));
 if(!plan)throw Error('Jump exceeds physical limits or headroom.');
@@ -3603,19 +3357,19 @@ place(anchors[frame].point,frame<2?takeoff:landing+(kind==='ascend'?(anchors[fra
 const origin=air?.origin||(kind==='across'?CAT_ART.frameProvenance.across[frame]:'human');
 return {rows,x:m.fromX+cellSnap(originX-m.fromX,s),top:m.fromY+cellSnap(originY-m.fromY,s),frame,kind,origin,sequenceId:air?.sequenceId,assetFrame:air?.assetFrame,flightSeconds:plan.flight.seconds};
 }
-advance(t) {
+advance(t){
 const next=this.route[0]; if(!next) return;
 if(window.pixelCatClimbV1?.routeStep(this,next,t)||window.pixelCatSetupV1?.stepOff?.(this,next,t)||window.pixelCatPointRoutesV1?.advance(this,t)||window.pixelCatShallowV1?.step(this,next,t))return;
-if(next.settle) {
+if(next.settle){
 if((this.support.narrow||Math.abs(next.x-this.x)<=2*this.scale)&&this.support.id===next.surface.id){this.route.shift();this.finishing=false;this.recordVisit(t);this.deadline=t+restDuration(this.config,this.support.home,this);this.urgency='relaxed';return;}
 this.route.shift(); this.moveTo(next.x,next.surface.top,Math.max(150,Math.abs(next.x-this.x)*25), 'walk',next.surface,t); this.finishing=true; return;
 }
 const launch=Math.max(this.support.min,Math.min(this.support.max,Math.max(next.min,Math.min(next.max,this.x))));
-if(!this.support.narrow&&Math.abs(launch-this.x)>this.scale) {this.moveTo(launch,this.support.top,Math.abs(launch-this.x)*25,'walk',this.support,t);return;}
+if(!this.support.narrow&&Math.abs(launch-this.x)>this.scale){this.moveTo(launch,this.support.top,Math.abs(launch-this.x)*25,'walk',this.support,t);return;}
 this.route.shift(); const landing=Math.max(next.min,Math.min(next.max,this.x));
 this.moveTo(landing,next.top,Math.max(600,Math.min(1200,Math.hypot(landing-this.x,next.top-this.y)*4)),'jump',next,t);
 }
-blocked(frameTime) {
+blocked(frameTime){
 if(document.hidden || location.pathname!==this.href || !this.isConnected) return true;
 if(matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
 if(this.root?.editMode||this.root?.lovelace?.editMode) return true;
@@ -3623,9 +3377,9 @@ return window.pixelCatScrollV1?.hasBlockingDialog(frameTime)||false;
 }
 freezeClocks(gap){window.pixelCatPolishV1.freeze(this,gap);}
 renderDebug(){window.pixelCatSurfaceDebugV1?.render.call(this,{restingPoints,flightPoint,propSurfaceFor,propPosition,travelSpeed});}
-draw(rows) {
+draw(rows){
 const s=this.scale, signature=rows.join('')+this.facing;
-if(signature!==this.signature) {
+if(signature!==this.signature){
 this.signature=signature;this.drawnRows=rows;this.drawnFacing=this.facing;
 this.svg.style.color = this.config.color || '#222';
 this.svg.firstElementChild.innerHTML = (window.pixelCatOutlineV1?.markup(rows,this.facing,this.config)||'')+rows.map((row,y)=>[...row].map((v,x)=>v==='.'?'':`<rect x="${this.facing<0?23-x:x}" y="${y}" width="1" height="1" fill="currentColor"/>`).join('')).join('');
@@ -3634,11 +3388,11 @@ const bounds=catBounds(rows); const x=this.x, y=this.y-bounds.bottom*s;
 this.svg.style.transform=`translate(${x}px,${y}px)`;
 this.setAttribute('data-activity',this.motion?.kind || (this.support?.home?'home':'perch'));
 }
-tick(t) {
+tick(t){
 window.pixelCatClimbV1?.sync(this);
 if(!this.active) return;
 this.raf=requestAnimationFrame(time=>this.tick(time));
-if(!CAT_ART.walk) {this.status('Loading artwork');return;}
+if(!CAT_ART.walk){this.status('Loading artwork');return;}
 if(window.pixelCatReducedMotionV1?.tick(this,t,CAT_ART)){if(this.flapGuest)this.remove();return;}
 if(window.pixelCatLayoutV1?.gate(this,t)||window.pixelCatHomeLifeV1?.auditFlight(this,t))return;window.pixelCatEffectsV1?.tick(this,t);
 window.pixelCatScrollOverlayV1?.sync(this,t);window.pixelCatDragV1?.install(this,CAT_ART);if(!this.flapGuest)window.pixelCatPrimaryV1?.tick(this,t);
@@ -3646,7 +3400,7 @@ this.sequence ||= 0;
 if(!this.debugOrganized&&window.pixelCatDebugV1)this.debugOrganized=window.pixelCatDebugV1(this,()=>CAT_OWNERS);
 if(this.gallopReviewAt!==undefined){const canvas=this.shadowRoot.querySelector('.gallop-preview'),clip=CAT_ART.gallopPreview;if(canvas&&clip){if(t-this.gallopReviewAt>8000){canvas.hidden=true;this.gallopReviewAt=undefined;}else {const holds=clip.frames.map(()=>1000/gallopRate(clip,this.config)),total=holds.reduce((a,b)=>a+b,0),frame=sequenceFrame(((t-this.gallopReviewAt)%total)/total,holds).frame,c=canvas.getContext('2d');c.clearRect(0,0,96,96);c.fillStyle=this.config.color||'#222';clip.frames[frame].forEach((r,y)=>[...r].forEach((v,x)=>{if(v!=='.')c.fillRect(x*4,y*4,4,4);}));}}}
 const gap=t-this.lastTick; this.lastTick=t;
-if(gap>1000) {if(!this.paused)this.freezeClocks(gap);this.invalidate();}
+if(gap>1000){if(!this.paused)this.freezeClocks(gap);this.invalidate();}
 if(this.waitingForSurface&&t>=(this.surfaceRetryAt||0)){this.surfaceRetryAt=t+1000;this.needsMeasure=true;}
 if(this.needsMeasure){this.measure();if(this.waitingForPlacement)return;if(this.layoutRecovery?.local&&window.pixelCatLayoutV1.gate(this,t))return;}
 window.pixelCatDepthV1?.cat(this,t);if(this.userHeld)window.pixelCatBoxV1?.cancel(this);if(window.pixelCatDragV1?.tick(this,t,CAT_ART))return;
@@ -3654,13 +3408,13 @@ if(this.waitingForSurface){this.layer.style.visibility='hidden';this.freezeClock
 if(!this.homeArtReady)this.renderHomeProp();
 window.pixelCatBoxV1?.arrive(this,t);
 if(!this.flapGuest)window.pixelCatFlapV1?.visit(this,t,gap);
-if(this.paused) {this.layer.style.visibility='visible';if(!this.signature)this.draw(CAT_ART.stand);this.propScene?.tick(t,this);this.freezeClocks(gap);if(this.motion?.departure?.facings&&window.pixelCatPolishV1.departure(this,t,frameContact,idleContact)){this.status('Paused');return;}if(this.motion){const m=this.motion;if(m.kind==='jump'||m.kind==='startle'){const p=this.jumpSample(m,Math.min(1,(t-m.start)/m.duration));this.draw(p.rows);this.svg.style.transform=`translate(${p.x}px,${p.top}px)`;}else{const p=walkSample(m,t-m.start,this.scale,CAT_ART.walk);this.x=p.x;this.y=window.pixelCatSetupV1?.walkHeight?.(this,m,p)??m.fromY;this.draw(walkAppearance(CAT_ART,m,p,this.config).rows);if(m.gallopTimeline)this.svg.style.transform=`translate(${p.x}px,${m.fromY-24*this.scale}px)`;}}else if(this.idle?.placement)this.svg.style.transform=`translate(${this.idle.placement.x}px,${this.idle.placement.top}px)`;this.renderMoodDebug(t);this.status('Paused');return;}
-if(t>this.checkAt) {
+if(this.paused){this.layer.style.visibility='visible';if(!this.signature)this.draw(CAT_ART.stand);this.propScene?.tick(t,this);this.freezeClocks(gap);if(this.motion?.departure?.facings&&window.pixelCatPolishV1.departure(this,t,frameContact,idleContact)){this.status('Paused');return;}if(this.motion){const m=this.motion;if(m.kind==='jump'||m.kind==='startle'){const p=this.jumpSample(m,Math.min(1,(t-m.start)/m.duration));this.draw(p.rows);this.svg.style.transform=`translate(${p.x}px,${p.top}px)`;}else{const p=walkSample(m,t-m.start,this.scale,CAT_ART.walk);this.x=p.x;this.y=window.pixelCatSetupV1?.walkHeight?.(this,m,p)??m.fromY;this.draw(walkAppearance(CAT_ART,m,p,this.config).rows);if(m.gallopTimeline)this.svg.style.transform=`translate(${p.x}px,${m.fromY-24*this.scale}px)`;}}else if(this.idle?.placement)this.svg.style.transform=`translate(${this.idle.placement.x}px,${this.idle.placement.top}px)`;this.renderMoodDebug(t);this.status('Paused');return;}
+if(t>this.checkAt){
 const wasSuspended=this.suspended;this.suspended=this.blocked(t);
 const moved=window.pixelCatLayoutV1?.changed(this);
-this.checkAt=t+700;if(wasSuspended&&!this.suspended){this.needsMeasure=true;return;} if(moved) {this.invalidate();return;}
+this.checkAt=t+700;if(wasSuspended&&!this.suspended){this.needsMeasure=true;return;} if(moved){this.invalidate();return;}
 }
-if(this.suspended||this.stranded) {this.propScene?.tick(t,this);this.layer.style.visibility='hidden';this.freezeClocks(gap);this.status(this.stranded?this.noPathMessage:'Paused for dashboard overlay');return;}
+if(this.suspended||this.stranded){this.propScene?.tick(t,this);this.layer.style.visibility='hidden';this.freezeClocks(gap);this.status(this.stranded?this.noPathMessage:'Paused for dashboard overlay');return;}
 if(window.pixelCatFlapV1?.tick(this,t,CAT_ART))return;
 this.layer.style.visibility='visible';this.updateMoodState(gap>1000?0:gap);window.pixelCatPostRestV1?.step(this,gap);
 window.pixelCatSetupV1?.clearRestMask(this);
@@ -3682,9 +3436,9 @@ window.pixelCatSetupV1?.restSupport?.(this,t);
 }
 if(window.pixelCatPolishV1?.departure(this,t,frameContact,idleContact))return;
 let rows=this.idle?.rows||(this.support?.home?CAT_ART.loaf:CAT_ART.sit), placement=this.motion?null:this.idle?.placement||null;
-if(this.motion) {
+if(this.motion){
 const m=this.motion, p=m.duration?Math.min(1,(t-m.start)/m.duration):1;
-if(m.kind==='walk') {
+if(m.kind==='walk'){
 const sample=walkSample(m,t-m.start,this.scale,CAT_ART.walk);
 const appearance=walkAppearance(CAT_ART,m,sample,this.config);this.x=sample.x;this.y=window.pixelCatSetupV1?.walkHeight?.(this,m,sample)??m.fromY;rows=appearance.rows;if(m.gallopTimeline)placement={x:sample.x,top:m.fromY-24*this.scale};this.setAttribute('data-head-phase',String(appearance.head??'authored'));this.setAttribute('data-frame-origin',appearance.origin);
 this.setAttribute('data-walk-step',String(sample.step));this.setAttribute('data-frame',`${m.sneakTimeline?'sneak':'walk'}-${sample.frame+1}`);this.setAttribute('data-sequence-id',appearance.sequenceId||(m.sneakTimeline?CAT_ART.sneak[sample.variant].sequenceId:m.fastClip?.sequenceId||'walk'));
@@ -3696,24 +3450,24 @@ if(placement.frame===2){this.flightAssets?.add(placement.sequenceId||placement.k
 this.x=placement.x;this.y=placement.top+catBounds(rows).bottom*this.scale;
 this.setAttribute('data-frame',`${placement.kind}-${placement.frame+1}`);
 }
-if(p===1) {
-if(m.kind==='walk'&&!m.sneakTimeline) {this.walkSteps=m.gaitStart+m.cells;this.walkHeadPhase=(m.headStart??m.gaitStart)+(m.headOffsets?.at(-1)??m.cells);}
+if(p===1){
+if(m.kind==='walk'&&!m.sneakTimeline){this.walkSteps=m.gaitStart+m.cells;this.walkHeadPhase=(m.headStart??m.gaitStart)+(m.headOffsets?.at(-1)??m.cells);}
 this.support=m.target;this.x=m.x;this.y=m.y;this.motion=null;window.pixelCatExplorationV1?.observe(this,t);if(m.kind==='jump')this.publishLanding(m,t);if(this.play?.stage==='pounce')this.play.landingX=m.x;
 if(m.kind==='startle'&&m.followup)this.startleAfter=m.followup;
 if(m.kind==='startle'||m.sneakTimeline||m.fastClip||m.gallopTimeline)this.idle={contactX:this.x+groundedFront(rows,this.facing)*this.scale,pose:'stand',support:this.support.id,start:t,poseUntil:t};
 window.pixelCatPolishV1?.travelEnd(this,m);window.pixelCatBedEntryV1?.travelEnd(this,m);
 if(this.play&&['sneak','pounce'].includes(this.play.stage))this.play.waitUntil=t;
-if(m.kind==='jump') {
+if(m.kind==='jump'){
 const point=CAT_ART.leapAnchors[m.jumpKind].at(-1).point;
 const landedPaw=frameContact(rows,this.facing,point)[0];
 const nextWalk=CAT_ART.walk[(this.walkSteps+1)%CAT_ART.walk.length];
 this.x+=(landedPaw-groundedFront(nextWalk,this.facing))*this.scale;
 }
-if(this.recallPending) {this.recallPending=false;this.route=[];this.deadline=0;}
-else if(this.finishing) {this.finishing=false;this.recordVisit(t);this.deadline=t+restDuration(this.config,this.support.home,this);this.urgency='relaxed';}
+if(this.recallPending){this.recallPending=false;this.route=[];this.deadline=0;}
+else if(this.finishing){this.finishing=false;this.recordVisit(t);this.deadline=t+restDuration(this.config,this.support.home,this);this.urgency='relaxed';}
 }
 } else if(this.route?.length){this.advance(t);if(this.motion?.departure?.facings&&window.pixelCatPolishV1.departure(this,t,frameContact,idleContact))return;}
-else if(!window.pixelCatHouseholdV1?.ready(this,t)&&!this.play&&!this.social?.episode&&t>this.deadline) {this.plan();}
+else if(!window.pixelCatHouseholdV1?.ready(this,t)&&!this.play&&!this.social?.episode&&t>this.deadline){this.plan();}
 else {
 if(!this.idle||this.idle.support!==this.support.id||t>=this.idle.poseUntil||this.inspectionPending||window.pixelCatHouseholdV1?.ready(this,t)){
 const oldIdle=this.idle,previousFacing=this.facing,oldPose=this.idle?.pose||'walk';
@@ -5925,434 +5679,6 @@ const report=this.shadowRoot.querySelector('.diagnostics');if(!window.pixelCatLa
 const audit=this.shadowRoot.querySelector('.surface-report');if(audit)audit.textContent=JSON.stringify({foregroundContentBlocksMovement:false,counts:this.surfaceCounts,routes:this.surfaceRouteStats,verticalFaces:this.verticalFaces?.map(f=>({id:f.id,support:f.surface.id,source:f.source})),scratch:this.social?.scratchStats,cards:this.surfaceAudit||[],unverifiedCandidates:(this.surfaceCandidates||[]).length,props:this.propScene?.props.map(p=>({id:p.id,asset:p.asset.id,origin:p.asset.origin,moving:p.moving,claimedBy:p.claimedBy}))||[],inspectionPoints:this.surfaces.flatMap(s=>(s.inspectionPoints||[]).map(p=>({surface:s.id,id:p.id,label:p.label,source:p.lookAt.source})))},null,2);
 }};
 
-(() => {
-const sessions = new WeakMap();
-let serial = 0;
-const approachHold = 320;
-const entrySpacing = 220;
-const svgNS = 'http://www.w3.org/2000/svg';
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function paint(session) {
-const phases = [...session.guests].map(cat => cat.flapGuest.phase);
-const phase = phases.some(p => p === 'entering' || p === 'exiting') ? 'open'
-: session.approaching ? 'ajar' : 'closed';
-if (session.row.dataset.catFlap === phase) return;
-session.row.dataset.catFlap = phase;
-const {canvas} = session;
-const ctx = canvas.getContext('2d');
-ctx.clearRect(0, 0, canvas.width, canvas.height);
-const {pixels} = session.frames[phase];
-ctx.fillStyle = '#fff';
-pixels.forEach((row, y) => row.forEach((colour, x) => {
-if (!colour || (row[x - 1] && row[x + 1] && pixels[y - 1]?.[x] && pixels[y + 1]?.[x])) return;
-ctx.fillRect(x, y, 1, 1);
-}));
-session.outline.style.maskImage = 'url('+canvas.toDataURL()+')';
-}
-
-const clamp = value => Math.max(0,Math.min(1,value));
-
-function prepareDrawing(cat, session) {
-const guest = cat.flapGuest;
-const cover = document.createElement('div');
-cover.dataset.flapPaneProjection = '';
-cover.style.cssText = 'position:absolute;overflow:hidden;pointer-events:none;visibility:hidden;opacity:.78';
-const sprite = document.createElementNS(svgNS,'svg');
-sprite.setAttribute('viewBox','0 0 24 24');
-sprite.style.cssText = 'position:absolute;overflow:visible;filter:blur(.85px) drop-shadow(0 0 1px #777)';
-const use = document.createElementNS(svgNS,'use');
-const drawing = cat.svg.firstElementChild;
-drawing.id = cat.localName+'-flap-pose-'+guest.serial;
-use.setAttribute('href','#'+drawing.id);
-sprite.append(use);
-cover.append(sprite);
-cat.layer.append(cover);
-guest.cover = cover;
-const draw = cat.draw;
-cat.draw = function(rows) {
-if (!guest.crossing) return draw.call(this,rows);
-const raised = session.raised && guest.phase !== 'exiting';
-const approaching = guest.phase === 'arriving';
-const motion = this.motion;
-const p = approaching ? 0 : motion ? clamp((guest.time-motion.start)/(motion.duration||1)) : 1;
-const frames = window.pixelCatFlapTrialArtV1;
-const pose = raised && (p<.12?frames[0]:p<.43?frames[1]:p<.55?frames[2]:p<.58?frames[3]:p<.61?frames[4]:p<.65?frames[5]:null);
-const shown = pose?.rows || rows;
-if (raised && p>=.58 && guest.arrivalRoute) {
-this.facing = guest.arrivalRoute.direction;
-if (!motion) this.x = arrivalDestination(this,guest.arrivalRoute);
-}
-draw.call(this,shown);
-renderCrossing(this,session,shown,p,raised,approaching);
-};
-}
-
-function paneApproach(cat,session) {
-const {outside} = threshold(cat,session);
-return cat.flapGuest.arrivalRoute?.direction===1
-? Math.floor(doorEdge(session)/cat.scale)*cat.scale-cat.size+5*cat.scale
-: outside-5*cat.scale;
-}
-
-const apertureCells = [[3,3,10,4],[3,4,11,14]];
-const rectPath = (left,top,right,bottom) => [[left,top],[right,top],[right,bottom],[left,bottom]];
-
-function clipToRect(points, [left,top,right,bottom]) {
-for (const [axis,bound,sign] of [[0,left,1],[0,right,-1],[1,top,1],[1,bottom,-1]]) {
-const polygon = points;
-points = [];
-for (let i=0;i<polygon.length;i++) {
-const from = polygon[i], to = polygon[(i+1)%polygon.length];
-const startsInside = (from[axis]-bound)*sign>=0;
-const endsInside = (to[axis]-bound)*sign>=0;
-if (startsInside) points.push(from);
-if (startsInside!==endsInside) {
-const u=(bound-from[axis])/(to[axis]-from[axis]);
-points.push(from.map((coordinate,j)=>coordinate+(to[j]-coordinate)*u));
-}
-}
-}
-return points;
-}
-
-function maskPath(polygons, x, y, scale=1) {
-const path = polygons.filter(points=>points.length>=3).map(points=>'M'+points.map(([px,py])=>
-((px-x)/scale).toFixed(2)+' '+((py-y)/scale).toFixed(2)).join('L')+'Z').join('');
-return path ? `path(evenodd, "${path}")` : 'path("M0 0Z")';
-}
-
-function renderCrossing(cat, session, rows, progress, raised, approaching) {
-const guest = cat.flapGuest, s = cat.scale, size = cat.size;
-const frame = session.outline.getBoundingClientRect();
-const plane = cat.layer.getBoundingClientRect();
-const door = frame.left+frame.width/2;
-const depth = clamp(progress/.43), ground = cat.home.top;
-const feet = rows.findLastIndex(row=>/[^.]/.test(row))+1;
-const scale = raised ? .8+.2*depth : 1;
-const width = size*scale;
-const step = cat.svg.getBoundingClientRect();
-let x = step.left, top = step.top;
-if (raised) {
-const drift = approaching ? 0 : clamp((progress-.55)/.45);
-const hop = raised && progress<.43 ? (1-depth)*8+Math.sin(Math.PI*depth)*13 : 0;
-const destination = guest.arrivalRoute ? arrivalDestination(cat,guest.arrivalRoute)
-: cat.motion?.x ?? cat.x;
-x = door-width/2 + (destination-(door-width/2))*drift;
-top = ground-hop-feet*s*scale;
-cat.svg.style.transformOrigin = 'top left';
-cat.svg.style.transform = `translate(${x}px,${top}px) scale(${scale})`;
-}
-const factor = width/size;
-const cellX=frame.width/session.canvas.width, cellY=frame.height/session.canvas.height;
-const opening=apertureCells.map(([l,t,r,b])=>[frame.left+l*cellX,frame.top+t*cellY,frame.left+r*cellX,frame.top+b*cellY]);
-const pane=session.paneCorners.map(node=>{
-const point=node.getBoundingClientRect();
-return [point.left,point.top];
-});
-const glass=opening.map(rect=>clipToRect(pane,rect));
-const grounded = raised && depth>=1;
-const rightward = guest.phase==='entering' && guest.arrivalRoute?.direction===1;
-const jamb = rightward ? opening.at(-1)[2] : opening[0][0];
-const foregroundLeft = rightward ? Math.max(x,jamb) : x;
-const foregroundRight = rightward ? x+width : Math.min(jamb,x+width);
-const foreground = !approaching && !raised && foregroundRight>foregroundLeft
-? [rectPath(foregroundLeft,top,foregroundRight,top+width)] : [];
-const sharp = approaching ? [] : [...foreground,...opening.map(rect=>rectPath(...rect)),...glass];
-cat.svg.style.clipPath = grounded ? '' : maskPath(sharp,x,top,factor);
-const frosted = !grounded && glass.some(points=>points.length>=3);
-guest.cover.style.visibility = frosted ? 'visible' : 'hidden';
-if (frosted) {
-guest.cover.style.left = (frame.left-plane.left)+'px';
-guest.cover.style.top = (frame.top-plane.top)+'px';
-guest.cover.style.width = frame.width+'px';
-guest.cover.style.height = frame.height+'px';
-guest.cover.style.clipPath = maskPath(glass,frame.left,frame.top);
-const sprite = guest.cover.firstElementChild;
-sprite.style.width = sprite.style.height = width+'px';
-sprite.style.left = (x-frame.left)+'px';
-sprite.style.top = (top-frame.top)+'px';
-sprite.style.color = cat.svg.style.color;
-}
-const sill=opening.at(-1)[3];
-const shadowOpacity = approaching ? 0 : raised
-? depth<.5 ? 0 : clamp((top+feet*s*scale-sill)/Math.max(1,ground-sill)) : 1;
-guest.shadow = {edge:raised ? window.innerWidth : jamb,
-rightward:rightward&&!raised,x,top,scale:s*scale,opacity:shadowOpacity};
-if (raised && !approaching) cat.setAttribute('data-hop-contact',progress<.43?'airborne':progress<.55?'front-paws':progress<.58?'hind-paws':progress<.61?'turn':'side-on');
-}
-
-function approach(cat, session, t, art) {
-const guest = cat.flapGuest;
-if (t < (session.nextEntry || 0) || session.approaching && session.approaching !== cat) {
-cat.layer.style.visibility = 'hidden';
-return true;
-}
-if (!guest.cover) {
-prepareDrawing(cat,session);
-chooseArrival(cat,session,t);
-}
-guest.crossing = true;
-if (!session.approaching && session.row.dataset.catFlap !== 'open' &&
-t >= (session.fallUntil || 0)) {
-session.approaching = cat;
-guest.pushAt = t + approachHold;
-paint(session);
-}
-if (session.approaching === cat && t < guest.pushAt) {
-cat.facing = session.raised ? -1 : (guest.arrivalRoute?.direction ?? -1);
-cat.x = session.raised ? threshold(cat,session).outside : paneApproach(cat,session);
-cat.y = cat.home.top;
-cat.layer.style.visibility = 'visible';
-cat.draw(session.raised ? window.pixelCatFlapTrialArtV1[0].rows : art.stand);
-return true;
-}
-session.approaching = null;
-session.nextEntry = t + entrySpacing;
-cross(cat, session, true, t, art);
-return false;
-}
-
-function invite(host, session) {
-if (reducedMotion() || !host.active) return;
-const cat = document.createElement('pixel-cat-home');
-const trait = () => Math.random();
-cat.flapGuest = {host, serial: ++serial, phase: 'arriving'};
-cat.setAttribute('data-flap-guest', '');
-cat.setConfig({
-type: 'custom:pixel-cat-home',
-color: window.pixelCatPolishV1.colour(),
-temperament: {boldness: trait(), curiosity: trait(), sociability: trait(), patience: trait()},
-cell_size: host.worldScale,
-life_stage: !session.raised && Math.random()>=.75 ? 'kitten' : 'adult',
-show_home: true, show_controls: false, include_bed: false, include_bowl: false,
-show_scratching_post: false, home_mouse: false, debug_labels: false,
-mood_behaviour: true, social_behaviour: true, interaction_behaviour: true,
-});
-session.guests.add(cat);
-session.dock.append(cat);
-paint(session);
-}
-
-function doorEdge(session) {
-const rect = session.outline.getBoundingClientRect();
-return rect.left + rect.width / 2;
-}
-
-function threshold(cat, session) {
-const outside = Math.min(cat.home.max + cat.size, Math.ceil(doorEdge(session) / cat.scale) * cat.scale);
-return {outside, inside: Math.max(cat.home.min, Math.min(cat.home.max, outside - cat.size))};
-}
-
-function arrivalRoutes(cat, session) {
-const {host} = session, home = cat.home, s = cat.scale;
-const centre = doorEdge(session);
-const tree = window.pixelCatTreeV1?.geometry(host);
-const post = host.homePost;
-const furniture = tree ? tree.model.ropes.filter(rope => rope.bottom>=tree.model.height-4)
-.map(rope => [tree.x+rope.left*tree.s,tree.x+rope.right*tree.s]) : [];
-if (post?.offset != null && host.home) {
-const left = host.home.left-4+post.offset*post.scale;
-furniture.push([left,left+post.asset.width*post.scale]);
-}
-const start = centre-cat.size/2;
-return [-1,1].flatMap(direction=>{
-const x = direction===1 ? Math.floor(centre/s)*s : threshold(cat,session).inside;
-const left = Math.min(start,x), right = Math.max(start,x)+cat.size;
-if (x<home.min || x>home.max || direction===-1&&x+cat.size/2>=centre || furniture.some(([a,b])=>left<b && right>a)) return [];
-return [{direction,x}];
-});
-}
-
-const arrivalDestination = (cat,route) => Math.max(cat.home.min,Math.min(cat.home.max,route.x));
-
-function chooseArrival(cat, session, t) {
-const routes = arrivalRoutes(cat,session);
-const previous = t-(session.lastChoiceAt ?? -Infinity)<5000 ? session.lastChoice : null;
-const choices = routes.length===2 && previous?.count>=2
-? routes.filter(route=>route.direction!==previous.direction) : routes;
-const route = choices[Math.floor(Math.random()*choices.length)];
-const direction = route?.direction ?? -1;
-session.lastChoiceAt = t;
-session.lastChoice = {direction,count:previous?.direction===direction?previous.count+1:1};
-cat.flapGuest.arrivalRoute = route;
-cat.setAttribute('data-flap-direction',direction===1?'right':'left');
-}
-
-function cross(cat, session, entering, t, art) {
-const {inside, outside} = threshold(cat, session);
-cat.flapGuest.phase = entering ? 'entering' : 'exiting';
-cat.flapGuest.crossing = true;
-cat.idle = null;
-cat.route = [];
-cat.command = cat.goal = null;
-cat.finishing = false;
-if (entering) {
-cat.x = session.raised ? outside : paneApproach(cat,session);
-cat.y = cat.home.top;
-cat.facing = session.raised ? -1 : (cat.flapGuest.arrivalRoute?.direction ?? -1);
-if (Math.random() < .12) {
-const floor = cat.surfaces.find(surface => surface.toyHomeOwner === session.host);
-if (floor && !floor.narrow) window.pixelCatHouseholdV1?.bringMouse(cat, floor, inside, t, art);
-}
-}
-cat.urgency = 'relaxed';
-cat.deadline = t + 2500;
-const landing = entering && !session.raised && cat.flapGuest.arrivalRoute
-? arrivalDestination(cat,cat.flapGuest.arrivalRoute) : inside;
-cat.moveTo(entering ? landing : outside, cat.home.top, 0, 'walk', cat.home, t);
-paint(session);
-}
-
-window.pixelCatFlapV1 = {
-mount(host) {
-if (host.config.cat_flap !== true || host.config.show_home === false || sessions.has(host)) return;
-const frames = window.pixelCatFlapArtV1;
-const dock = host.shadowRoot.querySelector('.dock');
-if (!frames || !dock) return;
-const raised = host.config.cat_flap_trial === 'raised' && !!window.pixelCatFlapTrialArtV1;
-const row = document.createElement('div');
-const button = document.createElement('button');
-const canvas = document.createElement('canvas');
-const outline = document.createElement('span');
-const panel = document.createElement('span');
-const style = document.createElement('style');
-style.textContent = `
-.flap-art {position:relative;display:block;pointer-events:none;perspective:72px}
-.flap-outline {position:absolute;inset:0;image-rendering:pixelated;background:currentColor;
-opacity:.42;mask-size:100% 100%}
-.flap-panel {position:absolute;left:21.43%;right:21.43%;top:18.75%;bottom:12.5%;
-box-sizing:border-box;overflow:hidden;
-box-shadow:inset 0 1px color-mix(in srgb,currentColor 65%,transparent),
-inset 0 0 0 1px color-mix(in srgb,currentColor 30%,transparent);
-background:linear-gradient(165deg,color-mix(in srgb,currentColor 7%,transparent),
-color-mix(in srgb,currentColor 21%,transparent));transform-origin:center top;
-clip-path:polygon(0 0,87.5% 0,100% 9.09%,100% 100%,0 100%);
-transition:transform 260ms cubic-bezier(.22,.66,.32,1),background-color 160ms}
-[data-cat-flap="open"] .flap-panel {transform:rotateX(76deg)}
-.flap-art.raised {bottom:8px}
-.flap-art.raised::after {content:'';position:absolute;inset:auto -2px -2px;height:2px;background:currentColor;opacity:.24}
-@media(prefers-reduced-motion:reduce) {
-.flap-panel {transition:none}
-}
-`;
-const scale = Math.max(1, Math.min(2, host.worldScale || host.scale || 2));
-row.style.cssText = 'position:absolute;inset:0;pointer-events:none';
-button.type = 'button';
-button.setAttribute('aria-label', 'Invite a guest through the cat flap');
-button.title = 'Invite a guest through the cat flap';
-button.style.cssText = 'position:absolute;right:calc(var(--test-tree-width, 0px) + 3px);bottom:0;width:max(44px, '+24*scale+'px);max-width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;display:grid;place-items:end center;cursor:pointer;pointer-events:auto';
-canvas.width = frames.closed.width;
-canvas.height = frames.closed.height;
-const art = document.createElement('span');
-art.className = raised ? 'flap-art raised' : 'flap-art';
-art.style.cssText = 'max-width:100%;width:'+canvas.width*scale+'px;height:'+canvas.height*scale+'px';
-outline.className = 'flap-outline';
-panel.className = 'flap-panel';
-const paneCorners = [[0,0],[87.5,0],[100,9.09],[100,100],[0,100]].map(([x,y])=>{
-const marker=document.createElement('span');
-marker.style.cssText=`position:absolute;left:${x}%;top:${y}%;width:0;height:0`;
-panel.append(marker);
-return marker;
-});
-art.append(outline,panel);
-art.setAttribute('aria-hidden','true');
-button.append(art);
-row.append(style);
-row.append(button);
-dock.prepend(row);
-const session = {host, dock, row, button, canvas, outline, paneCorners, raised, frames, guests: new Set(), visibleTime: 0};
-sessions.set(host, session);
-button.onclick = event => {
-event.stopPropagation();
-invite(host, session);
-};
-paint(session);
-},
-
-unmount(cat) {
-if (cat.flapGuest) {
-const session = sessions.get(cat.flapGuest.host);
-if (session?.guests.delete(cat)) {
-if (session.approaching === cat) session.approaching = null;
-paint(session);
-}
-return;
-}
-const session = sessions.get(cat);
-if (!session) return;
-sessions.delete(cat);
-session.button.onclick = null;
-for (const guest of session.guests) guest.remove();
-session.guests.clear();
-session.row.remove();
-},
-
-dock(cat) {
-return cat.flapGuest && sessions.get(cat.flapGuest.host)?.dock;
-},
-
-surfaces(cat) {
-const host = cat.flapGuest?.host;
-if (!host || cat.surfaces.some(surface => surface.toyHomeOwner === host)) return;
-window.pixelCatHomeLifeV1?.toyFloor(cat, host, cat.home);
-},
-
-visit(host, t, gap) {
-const session = sessions.get(host);
-if (!session || gap <= 0 || gap > 1000 || reducedMotion()) return;
-if (t < (session.checkAt || 0)) return;
-session.checkAt = t + 1000;
-if (session.guests.size || document.hidden || host.suspended || host.stranded || !host.support || host.blocked(t)) return;
-const rect = session.outline.getBoundingClientRect();
-if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.right <= 0 || rect.left >= window.innerWidth) return;
-session.visibleTime += 1000;
-session.nextVisit ??= 900000 + Math.random() * 900000;
-if (session.visibleTime < session.nextVisit) return;
-session.visibleTime = 0;
-session.nextVisit = undefined;
-invite(host, session);
-},
-
-tick(cat, t, art) {
-const guest = cat.flapGuest;
-if (!guest) return;
-const session = sessions.get(guest.host);
-if (!session) { cat.remove(); return true; }
-guest.time = t;
-if (guest.phase === 'arriving' && approach(cat, session, t, art)) return true;
-if (guest.phase === 'entering' && !cat.motion) {
-guest.phase = 'visiting';
-guest.crossing = false;
-guest.expires = t + 300000 + Math.random() * 300000;
-cat.svg.style.clipPath = '';
-guest.cover.style.visibility = 'hidden';
-guest.shadow = null;
-if (![...session.guests].some(other=>other.flapGuest.crossing && other.flapGuest.phase !== 'arriving')) session.fallUntil = t + 260;
-paint(session);
-}
-if (guest.phase === 'visiting' && t >= guest.expires && !cat.motion && !cat.userHeld && !cat.climb && !cat.mouthAction) {
-guest.phase = 'returning';
-guest.retryAt = 0;
-}
-if (guest.phase === 'returning' && !cat.motion && !cat.userHeld && !cat.climb) {
-const {inside} = threshold(cat, session);
-if (cat.support?.home && Math.abs(cat.x - inside) <= 2 * cat.scale) cross(cat, session, false, t);
-else if (!cat.route.length && t >= guest.retryAt) {
-cat.requestVisit('home::click', 'prompted', {id:'click', x:inside});
-guest.retryAt = t + 5000;
-}
-}
-if (guest.phase === 'exiting' && !cat.motion) {
-session.fallUntil = t + 260;
-cat.remove();
-return true;
-}
-return false;
-},
-};
-})();
-
 window.pixelCatFlapArtV1=(()=>{const d=["cat-flap-first-pass"];const decode=v=>typeof v==="string"?(v[0]!=="~"?v:v[1]==="~"?v.slice(1):d[parseInt(v.slice(1),36)]):Array.isArray(v)?v.map(decode):v&&typeof v==="object"?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,decode(x)])):v;return decode({"closed":{"pixels":[[null,null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null,null],[null,"#503526","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#503526",null],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#a49084","#a49084","#a49084","#a49084","#a49084","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#e1ba79","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],[null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null]],"origin":"ai","source":{"proposal":"~0"},"galleryId":"cat-flap-closed","galleryRevision":1,"width":14,"height":16,"stateKey":"closed"},"ajar":{"pixels":[[null,null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null,null],[null,"#503526","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#503526",null],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#a49084","#a49084","#a49084","#a49084","#a49084","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],[null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null]],"origin":"ai","source":{"proposal":"~0"},"galleryId":"cat-flap-ajar","galleryRevision":1,"width":14,"height":16,"stateKey":"ajar"},"open":{"pixels":[[null,null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null,null],[null,"#503526","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#dda66a","#503526",null],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#796a6a","#a49084","#a49084","#a49084","#a49084","#a49084","#796a6a","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#503526","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#251d2b","#503526","#dda66a","#503526"],["#503526","#dda66a","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#ab774f","#dda66a","#503526"],[null,"#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526","#503526",null]],"origin":"ai","source":{"proposal":"~0"},"galleryId":"cat-flap-open","galleryRevision":1,"width":14,"height":16,"stateKey":"open"}});})();
 
 (()=>{function contactRow(rows){
@@ -6717,9 +6043,786 @@ window.pixelCatDashboardChaseV1={
 };
 })();
 
+(() => {
+  const sessions = new WeakMap(), visits = new WeakMap(), guestsByView = new WeakMap();
+  const activeLimit = 24, flapLimit = 8, queueLimit = 24;
+  const setting = (value,fallback,min,max) => Number.isFinite(Number(value))&&value!==null&&value!==''
+    ? Math.max(min,Math.min(max,Math.round(Number(value)))) : fallback;
+  const hasRoom = session => session.guests.size<flapLimit && (guestsByView.get(session.root)||0)<activeLimit;
+  const maxAutomatic = host => setting(host.config.flap_auto_max,4,1,4);
+  let serial = 0;
+  const approachHold = 320;
+  const entrySpacing = 220;
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function paint(session) {
+    const phases = [...session.guests].map(cat => cat.flapGuest.phase);
+    const phase = phases.some(p => p === 'entering' || p === 'exiting') ? 'open'
+      : session.approaching ? 'ajar' : 'closed';
+    if (session.row.dataset.catFlap === phase) return;
+    session.row.dataset.catFlap = phase;
+    const {canvas} = session;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const {pixels} = session.frames[phase];
+    ctx.fillStyle = '#fff';
+    pixels.forEach((row, y) => row.forEach((colour, x) => {
+      if (!colour || (row[x - 1] && row[x + 1] && pixels[y - 1]?.[x] && pixels[y + 1]?.[x])) return;
+      ctx.fillRect(x, y, 1, 1);
+    }));
+    session.outline.style.maskImage = 'url('+canvas.toDataURL()+')';
+  }
+
+  const clamp = value => Math.max(0,Math.min(1,value));
+
+  function prepareDrawing(cat, session) {
+    const guest = cat.flapGuest;
+    const cover = document.createElement('div');
+    cover.dataset.flapPaneProjection = '';
+    cover.style.cssText = 'position:absolute;overflow:hidden;pointer-events:none;visibility:hidden;opacity:.78';
+    const sprite = document.createElementNS(svgNS,'svg');
+    sprite.setAttribute('viewBox','0 0 24 24');
+    sprite.style.cssText = 'position:absolute;overflow:visible;filter:blur(.85px) drop-shadow(0 0 1px #777)';
+    const use = document.createElementNS(svgNS,'use');
+    const drawing = cat.svg.firstElementChild;
+    drawing.id = cat.localName+'-flap-pose-'+guest.serial;
+    use.setAttribute('href','#'+drawing.id);
+    sprite.append(use);
+    cover.append(sprite);
+    cat.layer.append(cover);
+    guest.cover = cover;
+    const draw = cat.draw;
+    cat.draw = function(rows) {
+      if (!guest.crossing) return draw.call(this,rows);
+      const raised = session.raised && guest.phase !== 'exiting';
+      const approaching = guest.phase === 'arriving';
+      const motion = this.motion;
+      const p = approaching ? 0 : motion ? clamp((guest.time-motion.start)/(motion.duration||1)) : 1;
+      const frames = window.pixelCatFlapTrialArtV1;
+      const pose = raised && (p<.12?frames[0]:p<.43?frames[1]:p<.55?frames[2]:p<.58?frames[3]:p<.61?frames[4]:p<.65?frames[5]:null);
+      const shown = pose?.rows || rows;
+      if (raised && p>=.58 && guest.arrivalRoute) {
+        this.facing = guest.arrivalRoute.direction;
+        if (!motion) this.x = arrivalDestination(this,guest.arrivalRoute);
+      }
+      draw.call(this,shown);
+      renderCrossing(this,session,shown,p,raised,approaching);
+    };
+  }
+
+  function paneApproach(cat,session) {
+    const {outside} = threshold(cat,session);
+    return cat.flapGuest.arrivalRoute?.direction===1
+      ? Math.floor(doorEdge(session)/cat.scale)*cat.scale-cat.size+5*cat.scale
+      : outside-5*cat.scale;
+  }
+
+  // Native cells from Cat flap · open. The header steps out one cell at row four.
+  const apertureCells = [[3,3,10,4],[3,4,11,14]];
+  const rectPath = (left,top,right,bottom) => [[left,top],[right,top],[right,bottom],[left,bottom]];
+
+  function clipToRect(points, [left,top,right,bottom]) {
+    for (const [axis,bound,sign] of [[0,left,1],[0,right,-1],[1,top,1],[1,bottom,-1]]) {
+      const polygon = points;
+      points = [];
+      for (let i=0;i<polygon.length;i++) {
+        const from = polygon[i], to = polygon[(i+1)%polygon.length];
+        const startsInside = (from[axis]-bound)*sign>=0;
+        const endsInside = (to[axis]-bound)*sign>=0;
+        if (startsInside) points.push(from);
+        if (startsInside!==endsInside) {
+          const u=(bound-from[axis])/(to[axis]-from[axis]);
+          points.push(from.map((coordinate,j)=>coordinate+(to[j]-coordinate)*u));
+        }
+      }
+    }
+    return points;
+  }
+
+  function maskPath(polygons, x, y, scale=1) {
+    const path = polygons.filter(points=>points.length>=3).map(points=>'M'+points.map(([px,py])=>
+      ((px-x)/scale).toFixed(2)+' '+((py-y)/scale).toFixed(2)).join('L')+'Z').join('');
+    return path ? `path(evenodd, "${path}")` : 'path("M0 0Z")';
+  }
+
+  function renderCrossing(cat, session, rows, progress, raised, approaching) {
+    const guest = cat.flapGuest, s = cat.scale, size = cat.size;
+    const frame = session.outline.getBoundingClientRect();
+    const plane = cat.layer.getBoundingClientRect();
+    const door = frame.left+frame.width/2;
+    const depth = clamp(progress/.43), ground = cat.home.top;
+    const feet = rows.findLastIndex(row=>/[^.]/.test(row))+1;
+    const scale = raised ? .8+.2*depth : 1;
+    const width = size*scale;
+    const step = cat.svg.getBoundingClientRect();
+    let x = step.left, top = step.top;
+    if (raised) {
+      const drift = approaching ? 0 : clamp((progress-.55)/.45);
+      const hop = raised && progress<.43 ? (1-depth)*8+Math.sin(Math.PI*depth)*13 : 0;
+      const destination = guest.arrivalRoute ? arrivalDestination(cat,guest.arrivalRoute)
+        : cat.motion?.x ?? cat.x;
+      x = door-width/2 + (destination-(door-width/2))*drift;
+      top = ground-hop-feet*s*scale;
+      cat.svg.style.transformOrigin = 'top left';
+      cat.svg.style.transform = `translate(${x}px,${top}px) scale(${scale})`;
+    }
+    const factor = width/size;
+    const cellX=frame.width/session.canvas.width, cellY=frame.height/session.canvas.height;
+    const opening=apertureCells.map(([l,t,r,b])=>[frame.left+l*cellX,frame.top+t*cellY,frame.left+r*cellX,frame.top+b*cellY]);
+    const pane=session.paneCorners.map(node=>{
+      const point=node.getBoundingClientRect();
+      return [point.left,point.top];
+    });
+    const glass=opening.map(rect=>clipToRect(pane,rect));
+    const grounded = raised && depth>=1;
+    const rightward = guest.phase==='entering' && guest.arrivalRoute?.direction===1;
+    const jamb = rightward ? opening.at(-1)[2] : opening[0][0];
+    const foregroundLeft = rightward ? Math.max(x,jamb) : x;
+    const foregroundRight = rightward ? x+width : Math.min(jamb,x+width);
+    const foreground = !approaching && !raised && foregroundRight>foregroundLeft
+      ? [rectPath(foregroundLeft,top,foregroundRight,top+width)] : [];
+    // Behind the jamb, only the uncovered part of the aperture is sharp.
+    const sharp = approaching ? [] : [...foreground,...opening.map(rect=>rectPath(...rect)),...glass];
+    cat.svg.style.clipPath = grounded ? '' : maskPath(sharp,x,top,factor);
+    const frosted = !grounded && glass.some(points=>points.length>=3);
+    guest.cover.style.visibility = frosted ? 'visible' : 'hidden';
+    if (frosted) {
+      guest.cover.style.left = (frame.left-plane.left)+'px';
+      guest.cover.style.top = (frame.top-plane.top)+'px';
+      guest.cover.style.width = frame.width+'px';
+      guest.cover.style.height = frame.height+'px';
+      guest.cover.style.clipPath = maskPath(glass,frame.left,frame.top);
+      const sprite = guest.cover.firstElementChild;
+      sprite.style.width = sprite.style.height = width+'px';
+      sprite.style.left = (x-frame.left)+'px';
+      sprite.style.top = (top-frame.top)+'px';
+      sprite.style.color = cat.svg.style.color;
+    }
+    const sill=opening.at(-1)[3];
+    const shadowOpacity = approaching ? 0 : raised
+      ? depth<.5 ? 0 : clamp((top+feet*s*scale-sill)/Math.max(1,ground-sill)) : 1;
+    guest.shadow = {edge:raised ? window.innerWidth : jamb,
+      rightward:rightward&&!raised,x,top,scale:s*scale,opacity:shadowOpacity};
+    if (raised && !approaching) cat.setAttribute('data-hop-contact',progress<.43?'airborne':progress<.55?'front-paws':progress<.58?'hind-paws':progress<.61?'turn':'side-on');
+  }
+
+  function approach(cat, session, t, art) {
+    const guest = cat.flapGuest;
+    if (t < (session.nextEntry || 0) || session.approaching && session.approaching !== cat) {
+      cat.layer.style.visibility = 'hidden';
+      return true;
+    }
+    if (!guest.cover) {
+      prepareDrawing(cat,session);
+      chooseArrival(cat,session,t);
+    }
+    guest.crossing = true;
+    if (!session.approaching && session.row.dataset.catFlap !== 'open' &&
+        t >= (session.fallUntil || 0)) {
+      session.approaching = cat;
+      guest.pushAt = t + approachHold;
+      paint(session);
+    }
+    if (session.approaching === cat && t < guest.pushAt) {
+      cat.facing = session.raised ? -1 : (guest.arrivalRoute?.direction ?? -1);
+      cat.x = session.raised ? threshold(cat,session).outside : paneApproach(cat,session);
+      cat.y = cat.home.top;
+      cat.layer.style.visibility = 'visible';
+      cat.draw(session.raised ? window.pixelCatFlapTrialArtV1[0].rows : art.stand);
+      return true;
+    }
+    session.approaching = null;
+    session.nextEntry = t + entrySpacing;
+    cross(cat, session, true, t, art);
+    return false;
+  }
+
+  function invite(host, session) {
+    if (reducedMotion() || !(host.active||session.live) || !hasRoom(session)) return false;
+    guestsByView.set(session.root,(guestsByView.get(session.root)||0)+1);
+    const cat = document.createElement('pixel-cat-home');
+    const trait = () => Math.random();
+    cat.flapGuest = {host, serial: ++serial, phase: 'arriving'};
+    cat.setAttribute('data-flap-guest', '');
+    cat.setConfig({
+      type: 'custom:pixel-cat-home',
+      color: window.pixelCatPolishV1.colour(),
+      temperament: {boldness: trait(), curiosity: trait(), sociability: trait(), patience: trait()},
+      cell_size: host.worldScale,
+      // The raised hop still needs reviewed front-on kitten contacts.
+      life_stage: !session.raised && Math.random()>=.75 ? 'kitten' : 'adult',
+      show_home: true, show_controls: false, include_bed: false, include_bowl: false,
+      show_scratching_post: false, home_mouse: false, debug_labels: false,
+      mood_behaviour: true, social_behaviour: true, interaction_behaviour: true,
+    });
+    session.guests.add(cat);
+    session.dock.append(cat);
+    paint(session);
+    return true;
+  }
+
+  function visible(session) {
+    const {host} = session;
+    if (session.preview || document.hidden || !host.isConnected || host.blocked()) return false;
+    const rect = session.outline.getBoundingClientRect();
+    return rect.width>0 && rect.bottom>0 && rect.top<window.innerHeight &&
+      rect.right>0 && rect.left<window.innerWidth;
+  }
+
+  function service(session) {
+    const {host,visit} = session;
+    if (location.pathname!==visit.path) {
+      visit.path=location.pathname;
+      visit.started=false;
+      visit.remaining=0;
+    }
+    if (!session.live&&!session.pending&&!visit.remaining&&(visit.started||!host.config.flap_open_visitors)) return;
+    if (!visible(session)) return;
+    if (!visit.started) {
+      visit.started=true;
+      visit.remaining=setting(host.config.flap_open_visitors,0,0,4);
+    }
+    if (session.pending && invite(host,session)) session.pending--;
+    else if (visit.remaining && session.guests.size<maxAutomatic(host) && invite(host,session)) visit.remaining--;
+    if (session.live) window.pixelCatFlapV1.visit(host,performance.now(),250);
+  }
+
+  function doorEdge(session) {
+    const rect = session.outline.getBoundingClientRect();
+    return rect.left + rect.width / 2;
+  }
+
+  function threshold(cat, session) {
+    const outside = Math.min(cat.home.max + cat.size, Math.ceil(doorEdge(session) / cat.scale) * cat.scale);
+    return {outside, inside: Math.max(cat.home.min, Math.min(cat.home.max, outside - cat.size))};
+  }
+
+  function arrivalRoutes(cat, session) {
+    const {host} = session, home = cat.home, s = cat.scale;
+    const centre = doorEdge(session);
+    const tree = window.pixelCatTreeV1?.geometry(host);
+    const post = host.homePost;
+    const furniture = tree ? tree.model.ropes.filter(rope => rope.bottom>=tree.model.height-4)
+      .map(rope => [tree.x+rope.left*tree.s,tree.x+rope.right*tree.s]) : [];
+    if (post?.offset != null && host.home) {
+      const left = host.home.left-4+post.offset*post.scale;
+      furniture.push([left,left+post.asset.width*post.scale]);
+    }
+    const start = centre-cat.size/2;
+    return [-1,1].flatMap(direction=>{
+      const x = direction===1 ? Math.floor(centre/s)*s : threshold(cat,session).inside;
+      const left = Math.min(start,x), right = Math.max(start,x)+cat.size;
+      if (x<home.min || x>home.max || direction===-1&&x+cat.size/2>=centre || furniture.some(([a,b])=>left<b && right>a)) return [];
+      return [{direction,x}];
+    });
+  }
+
+  const arrivalDestination = (cat,route) => Math.max(cat.home.min,Math.min(cat.home.max,route.x));
+
+  function chooseArrival(cat, session, t) {
+    const routes = arrivalRoutes(cat,session);
+    const previous = t-(session.lastChoiceAt ?? -Infinity)<5000 ? session.lastChoice : null;
+    const choices = routes.length===2 && previous?.count>=2
+      ? routes.filter(route=>route.direction!==previous.direction) : routes;
+    const route = choices[Math.floor(Math.random()*choices.length)];
+    const direction = route?.direction ?? -1;
+    session.lastChoiceAt = t;
+    session.lastChoice = {direction,count:previous?.direction===direction?previous.count+1:1};
+    cat.flapGuest.arrivalRoute = route;
+    cat.setAttribute('data-flap-direction',direction===1?'right':'left');
+  }
+
+  function cross(cat, session, entering, t, art) {
+    const {inside, outside} = threshold(cat, session);
+    cat.flapGuest.phase = entering ? 'entering' : 'exiting';
+    cat.flapGuest.crossing = true;
+    cat.idle = null;
+    cat.route = [];
+    cat.command = cat.goal = null;
+    cat.finishing = false;
+    if (entering) {
+      cat.x = session.raised ? outside : paneApproach(cat,session);
+      cat.y = cat.home.top;
+      cat.facing = session.raised ? -1 : (cat.flapGuest.arrivalRoute?.direction ?? -1);
+      if (Math.random() < .12) {
+        const floor = cat.surfaces.find(surface => surface.toyHomeOwner === session.host);
+        if (floor && !floor.narrow) window.pixelCatHouseholdV1?.bringMouse(cat, floor, inside, t, art);
+      }
+    }
+    cat.urgency = 'relaxed';
+    cat.deadline = t + 2500;
+    const landing = entering && !session.raised && cat.flapGuest.arrivalRoute
+      ? arrivalDestination(cat,cat.flapGuest.arrivalRoute) : inside;
+    cat.moveTo(entering ? landing : outside, cat.home.top, 0, 'walk', cat.home, t);
+    paint(session);
+  }
+
+  window.pixelCatFlapV1 = {
+    connectOnly(host,preview) {
+      host.active=false;host.flapOnlyConnected=true;host.style.display='';
+      host.home=null;host.support=null;host.layer=null;host.svg=null;
+      host.removeAttribute('data-cat-id');
+      host.ownerKey=host.config.cat_id || 'flap-only-'+(++serial);
+      host.shadowRoot.innerHTML='<style>:host{display:block}ha-card{display:block;color:var(--primary-text-color,#222);padding:5px 12px}.dock{position:relative;min-height:48px}</style><ha-card><div class="dock"></div></ha-card>';
+      this.mount(host,{only:true,preview});
+    },
+
+    mount(host,{only=false,preview=false}={}) {
+      if ((!only&&(host.config.cat_flap !== true || host.config.show_home === false)) || sessions.has(host)) return;
+      const frames = window.pixelCatFlapArtV1;
+      const dock = host.shadowRoot.querySelector('.dock');
+      if (!frames || !dock) return;
+      const raised = host.config.cat_flap_trial === 'raised' && !!window.pixelCatFlapTrialArtV1;
+      const row = document.createElement('div');
+      const button = document.createElement('button');
+      const canvas = document.createElement('canvas');
+      const outline = document.createElement('span');
+      const panel = document.createElement('span');
+      const style = document.createElement('style');
+      style.textContent = `
+        .flap-art {position:relative;display:block;pointer-events:none;perspective:72px}
+        .flap-outline {position:absolute;inset:0;image-rendering:pixelated;background:currentColor;
+          opacity:.42;mask-size:100% 100%}
+        .flap-panel {position:absolute;left:21.43%;right:21.43%;top:18.75%;bottom:12.5%;
+          box-sizing:border-box;overflow:hidden;
+          box-shadow:inset 0 1px color-mix(in srgb,currentColor 65%,transparent),
+            inset 0 0 0 1px color-mix(in srgb,currentColor 30%,transparent);
+          background:linear-gradient(165deg,color-mix(in srgb,currentColor 7%,transparent),
+            color-mix(in srgb,currentColor 21%,transparent));transform-origin:center top;
+          clip-path:polygon(0 0,87.5% 0,100% 9.09%,100% 100%,0 100%);
+          transition:transform 260ms cubic-bezier(.22,.66,.32,1),background-color 160ms}
+        [data-cat-flap="open"] .flap-panel {transform:rotateX(76deg)}
+        .flap-art.raised {bottom:8px}
+        .flap-art.raised::after {content:'';position:absolute;inset:auto -2px -2px;height:2px;background:currentColor;opacity:.24}
+        @media(prefers-reduced-motion:reduce) {
+          .flap-panel {transition:none}
+        }
+      `;
+      const scale = Math.max(1, Math.min(2, host.worldScale || host.scale || 2));
+      row.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+      button.type = 'button';
+      button.setAttribute('aria-label', 'Invite a guest through the cat flap');
+      button.title = 'Invite a guest through the cat flap';
+      button.style.cssText = 'position:absolute;right:calc(var(--test-tree-width, 0px) + 3px);bottom:0;width:max(44px, '+24*scale+'px);max-width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;display:grid;place-items:end center;cursor:pointer;pointer-events:auto';
+      if(only){
+        button.style.right='50%';button.style.transform='translateX(50%)';
+        dock.style.minHeight=Math.max(48,frames.closed.height*scale+2)+'px';
+      }
+      canvas.width = frames.closed.width;
+      canvas.height = frames.closed.height;
+      const art = document.createElement('span');
+      art.className = raised ? 'flap-art raised' : 'flap-art';
+      art.style.cssText = 'max-width:100%;width:'+canvas.width*scale+'px;height:'+canvas.height*scale+'px';
+      outline.className = 'flap-outline';
+      panel.className = 'flap-panel';
+      // Zero-area markers follow the exact CSS perspective, including mid-fall reversal.
+      const paneCorners = [[0,0],[87.5,0],[100,9.09],[100,100],[0,100]].map(([x,y])=>{
+        const marker=document.createElement('span');
+        marker.style.cssText=`position:absolute;left:${x}%;top:${y}%;width:0;height:0`;
+        panel.append(marker);
+        return marker;
+      });
+      art.append(outline,panel);
+      art.setAttribute('aria-hidden','true');
+      button.append(art);
+      row.append(style);
+      row.append(button);
+      dock.prepend(row);
+      const visit = visits.get(host) || {path:location.pathname,started:false,remaining:0};
+      visits.set(host,visit);
+      const session = {host,root:host.root,dock,row,button,canvas,outline,paneCorners,raised,frames,visit,preview,
+        live:only&&!preview,guests:new Set(),visibleTime:0,pending:0};
+      const feedback=document.createElement('span');
+      feedback.setAttribute('role','status');
+      feedback.style.cssText='position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden';
+      row.append(feedback);
+      sessions.set(host, session);
+      button.onclick = event => {
+        event.stopPropagation();
+        if (preview) return;
+        feedback.textContent='';
+        if (reducedMotion()) {feedback.textContent='Visits are off while reduced motion is enabled.';return;}
+        if (!session.pending && invite(host,session)) return;
+        if(session.pending<queueLimit){session.pending++;feedback.textContent='Guest queued.';}
+        else feedback.textContent='The visitor queue is full. Try again after a guest arrives.';
+      };
+      button.disabled=preview;
+      if(!preview) session.timer=setInterval(()=>service(session),250);
+      paint(session);
+    },
+
+    unmount(cat,reconfigure=false) {
+      if (cat.flapGuest) {
+        const session = sessions.get(cat.flapGuest.host);
+        if (session?.guests.delete(cat)) {
+          guestsByView.set(session.root,Math.max(0,(guestsByView.get(session.root)||0)-1));
+          if (session.approaching === cat) session.approaching = null;
+          paint(session);
+        }
+        return;
+      }
+      const session = sessions.get(cat);
+      if (!reconfigure) visits.delete(cat);
+      if (!session) return;
+      clearInterval(session.timer);
+      for (const guest of [...session.guests]) guest.remove();
+      sessions.delete(cat);
+      session.button.onclick = null;
+      session.guests.clear();
+      session.row.remove();
+    },
+
+    dock(cat) {
+      return cat.flapGuest && sessions.get(cat.flapGuest.host)?.dock;
+    },
+
+    surfaces(cat) {
+      const host = cat.flapGuest?.host;
+      if (!host || cat.surfaces.some(surface => surface.toyHomeOwner === host)) return;
+      window.pixelCatHomeLifeV1?.toyFloor(cat, host, cat.home);
+    },
+
+    visit(host, t, gap) {
+      const session = sessions.get(host);
+      if (!session || gap <= 0 || gap > 1000 || reducedMotion()) return;
+      // Check geometry only once per interval, without accruing time off screen.
+      if (t < (session.checkAt || 0)) return;
+      session.checkAt = t + 1000;
+      const interval=setting(host.config.flap_auto_interval,session.live?0:null,0,120);
+      if(interval===0 || session.pending || session.visit.remaining || !hasRoom(session) ||
+         session.guests.size >= (interval===null?setting(host.config.flap_auto_max,1,1,4):maxAutomatic(host)) ||
+         host.suspended || host.stranded || (!host.support&&!session.live) || !visible(session)) return;
+      session.visibleTime += 1000;
+      session.nextVisit ??= interval===null ? 900000 + Math.random()*900000 : interval*60000;
+      if (session.visibleTime < session.nextVisit) return;
+      session.visibleTime = 0;
+      session.nextVisit = undefined;
+      invite(host, session);
+    },
+
+    tick(cat, t, art) {
+      const guest = cat.flapGuest;
+      if (!guest) return;
+      const session = sessions.get(guest.host);
+      if (!session) { cat.remove(); return true; }
+      guest.time = t;
+      if (guest.phase === 'arriving' && approach(cat, session, t, art)) return true;
+      if (guest.phase === 'entering' && !cat.motion) {
+        guest.phase = 'visiting';
+        guest.crossing = false;
+        const minutes=setting(guest.host.config.flap_visit_minutes,null,1,30);
+        guest.expires = t + (minutes===null ? 300000+Math.random()*300000 : minutes*60000);
+        cat.svg.style.clipPath = '';
+        guest.cover.style.visibility = 'hidden';
+        guest.shadow = null;
+        if (![...session.guests].some(other=>other.flapGuest.crossing && other.flapGuest.phase !== 'arriving')) session.fallUntil = t + 260;
+        paint(session);
+      }
+      if (guest.phase === 'visiting' && t >= guest.expires && !cat.motion && !cat.userHeld && !cat.climb && !cat.mouthAction) {
+        guest.phase = 'returning';
+        guest.retryAt = 0;
+      }
+      if (guest.phase === 'returning' && !cat.motion && !cat.userHeld && !cat.climb) {
+        const {inside} = threshold(cat, session);
+        if (cat.support?.home && Math.abs(cat.x - inside) <= 2 * cat.scale) cross(cat, session, false, t);
+        else if (!cat.route.length && t >= guest.retryAt) {
+          cat.requestVisit('home::click', 'prompted', {id:'click', x:inside});
+          guest.retryAt = t + 5000;
+        }
+      }
+      if (guest.phase === 'exiting' && !cat.motion) {
+        session.fallUntil = t + 260;
+        cat.remove();
+        return true;
+      }
+      return false;
+    },
+  };
 })();
 
-window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"e7647c6168d9c20cb7cc1c8c8b8e52c28535c3e2dd0e0bfca2d0cba95eb410c3"});
+if(typeof HTMLElement!=="undefined"){
+// Dependency-free Lovelace editor. Unknown YAML settings are retained, and
+// defaults are displayed without materialising them in the saved config.
+const catEditorGroups=[
+ {title:'Card layout',open:true,fields:[
+  ['layout','Layout','select','resident','Choose a resident cat or a flap for visiting cats.']
+ ]},
+ {title:'Cat Flap',open:true,fields:[
+  ['cat_flap','Enable cat flap','checkbox',false,'Tap the flap to invite a visiting cat.'],
+  ['flap_open_visitors','Visitors on open','number',0,'Invite this many cats when the view opens. Set to 0 to skip.',0,4],
+  ['flap_auto_interval','Automatic visits (minutes)','number',0,'Set to 0 for tap-only visits after opening. Existing resident flaps without a saved interval vary between 15 and 30 minutes.',0,120],
+  ['flap_auto_max','Automatic visitor limit','number',4,'Maximum concurrent automatic visitors for this flap. Manual taps also respect the shared safety limit.',1,4],
+  ['flap_visit_minutes','Visit length (minutes)','number',5,'When unset, visits last between 5 and 10 minutes.',1,30]
+ ]},
+ {title:'Your cat',open:true,fields:[
+  ['name','Name','text',null,'What would you like to call them?'],
+  ['color','Fur colour','color','#222222','Pick a colour or try a swatch.'],
+  ['outline','Fur outline','select','auto','Automatic outlines help very light or dark fur stand out.'],
+  ['life_stage','Age','select','adult','Kittens are smaller and tend to move and play a little more.'],
+  ['mood_preset','Mood','select','natural','Give their changing mood a nudge.']
+ ]},
+ {title:'Personality',fields:[
+  ['boldness','Boldness','range',3,'Bolder cats are less easily startled.'],
+  ['sociability','Sociability','range',3,'How much they seek out other cats.'],
+  ['curiosity','Curiosity','range',3,'How readily they investigate nearby activity.'],
+  ['patience','Patience','range',3,'How long they give an interaction to play out.']
+ ]},
+ {title:'Daily rhythm',fields:[
+  ['settling_mode','Activity & settling','select','default','Choose how long your cat settles in for a nap.'],
+  ['settle_after_minutes','Settle after (minutes)','number',5,'How long before they may take a longer nap.',0,1440],
+  ['settled_rest_min_minutes','Minimum settled rest (minutes)','number',5,'The shortest a long nap can be.',1,1440],
+  ['settled_rest_max_minutes','Maximum settled rest (minutes)','number',10,'The longest a long nap can be.',1,1440]
+ ]},
+ {title:'Make them at home',fields:[
+  ['include_bed','Include a bed','checkbox',true,'Give your cat a place to curl up.'],
+  ['bed_style','Bed style','select','igloo','Choose a place to curl up.'],
+  ['bed_primary_color','Bed primary colour','color','#aa6627','Pick a colour for the outside of the bed.'],
+  ['bed_secondary_color','Bed secondary colour','color','#55312a','Pick a colour for the inside of the bed.'],
+  ['include_bowl','Include a food bowl','checkbox',true,'Let cats stop by for a bite.'],
+  ['bowl_primary_color','Bowl primary colour','color','#f5ad68','Pick a colour for the bowl.'],
+  ['bowl_secondary_color','Bowl secondary colour','color','#c95e4b','Pick a colour for the rim.'],
+  ['show_scratching_post','Include a scratching post','checkbox',true,'Give your cat somewhere to scratch.'],
+  ['post_type','Post type','select','post','A tree gives your cat extra places to climb.'],
+  ['tree_levels','Tree levels','select','2','Choose the height of the climbing tree.'],
+  ['show_spawn_toy','Show Add toy on the card','checkbox',false,'Add a button to put out a temporary toy.'],
+  ['spawn_toy_style','Add toy button style','select','text','Choose how the button looks on this card.'],
+  ['spawn_toy_kind','Toy','select','mixed','Choose which toy appears on a button press.'],
+  ['spawn_toy_minutes','Toy lifetime (minutes)','number',5,'Unused button toys fade out. Cats can finish playing first.',1,30]
+ ]},
+ {title:'Home & appearance',fields:[
+  ['cell_size','Pixel scale','number',2,'Higher numbers make cats, toys, and furniture bigger.',1,6],
+  ['card_color','Card colour','color','#ffffff','Choose the card background.'],
+  ['card_background_transparency','Background transparency','percent',0,'Solid at 0%, clear at 100%.',0,100],
+  ['card_border_color','Border colour','color','#dddddd','Choose the card border.'],
+  ['card_radius','Corner rounding','number',12,'The corner radius in pixels.',0,40],
+  ['floor_shadow','Floor shadow','checkbox',true,'Show a soft shadow underneath your cat.'],
+  ['scratch_debris','Debris size','select','small','Choose the bits that appear when scratching and climbing.']
+ ]},
+ {title:'Behaviour & toys',fields:[
+  ['quiet_company','Quiet company','checkbox',true,'A cat may settle beside a resting cat without waking it.'],
+  ['chasing','Chasing','checkbox',true,'Cats may chase or follow motion they see.'],
+  ['dashboard_props','Shared dashboard toys','checkbox',false,'Put toys on the dashboard for cats to share.'],
+  ['toy_mice','Add mice','number',1,'How many shared mice to put out.',0,6],
+  ['toy_balls','Add balls','number',1,'How many shared balls to put out.',0,6],
+  ['click_attention','Follow dashboard clicks','checkbox',true,'The nearest eligible cat can investigate the clicked surface.']
+ ]},
+ {title:'Household interactions',fields:[
+  ['attention_entity','What gets your cat’s attention?','entity','','Pick a light, switch, remote button or sensor. The cat only reads its state.'],
+  ['attention_rule','When to notice','select','auto','Automatic uses a fresh button press or an entity turning on. Choose any state change for other entities.'],
+  ['spawn_toy_button','Toy button helper','entity','','Use a Home Assistant Button helper to put out the same temporary toy. Choose the toy and lifetime under Make them at home.']
+ ]},
+ {title:'Advanced settings',fields:[
+  ['show_controls','Show on-card controls','checkbox',false,'Show Pause, Come home, and diagnostics.'],
+  ['draggable','Pick up and drag cats','checkbox',true,'Pick up your cat and set them down somewhere clear. Press Escape to cancel.']
+ ]},
+ {title:'Labels & diagnostics',fields:[
+  ['debug_names','Above cat: name','checkbox',false,'Show the cat’s name above them.'],
+  ['debug_action_above','Above cat: activity','checkbox',false,'Show their current activity above them.'],
+  ['debug_name_below','Below cat: name','checkbox',true,'Show the cat’s name below them.'],
+  ['debug_action_below','Below cat: activity','checkbox',true,'Show their current activity below them.'],
+  ['debug_mood','Mood glow','checkbox',false,'Show a coloured glow around the cat.'],
+  ['debug_vertical_surfaces','Show card outlines & climbing faces','checkbox',false,'Show card borders, grip areas, usable tops and rejection reasons.'],
+  ['debug_surfaces','Show walking surfaces','checkbox',false,'Draw discovered supports on the dashboard.'],
+  ['debug_paths','Show routes & jump arcs','checkbox',false,'Draw where your cat plans to walk and jump.'],
+  ['debug_pois','Show points of interest','checkbox',false,'Mark potential destinations and resting points.']
+ ]}
+];
+const catEditorFields=new Map(catEditorGroups.flatMap(g=>g.fields.map(f=>[f[0],f])));
+const catEditorOptions={layout:[['resident','Resident cat'],['flap-only','Flap only']],spawn_toy_style:[['icon','Icon only'],['text','Icon and text']],attention_rule:[['auto','Automatic'],['on','Turns on'],['off','Turns off'],['any','Any state change']],spawn_toy_kind:[['ball','Ball'],['toy_mouse','Mouse'],['toy_fish','Fish'],['toy_yarn','Yarn ball'],['toy_feather','Feather'],['toy_blue_ball','Blue ball'],['toy_crinkle_ball','Crinkle ball'],['mixed','Surprise me']],mood_preset:[['natural','Natural'],['playful','Playful'],['relaxed','Relaxed'],['alert','Alert']],post_type:[['post','Post'],['tree','Tree']],tree_levels:[['1','One level'],['2','Two levels']],scratch_debris:[['small','Small bits'],['pixel','Pixel-sized bits'],['none','No bits']],outline:[['auto','Automatic'],['none','None'],['black','Black'],['white','White']],life_stage:[['kitten','Kitten'],['adult','Adult'],['senior','Senior']],bed_style:[['igloo','Igloo'],['simple','Simple bed'],['box','Cardboard box']],settling_mode:[['active','Always active'],['default','Default settle periods (5–10 min)'],['extended','Extended settle periods (15–30 min)'],['custom','Custom']]};
+const catEditorValue=(config,key)=>{
+ if(key==='spawn_toy_style')return config[key]==='icon'?'icon':'text';
+ if(key==='settling_mode')return catEditorOptions.settling_mode.some(([v])=>v===config[key])?config[key]:'default';
+ if(config[key]!==undefined)return config[key];
+ if(key==='flap_auto_interval'&&config.layout!=='flap-only'&&config.cat_flap)return 15;
+ if(key==='flap_auto_max'&&config.layout!=='flap-only'&&config.flap_auto_interval===undefined)return 1;
+ if(key==='bed_primary_color')return config.igloo_color||'#aa6627';
+ if(key==='show_scratching_post')return config.scratching_posts!==false;
+ if(key==='show_controls')return config.show_home!==false;
+ if(key==='show_spawn_toy')return catEditorValue(config,'show_controls');
+ if(catEditorFields.get(key)?.[2]==='range')return 1+Math.round(4*(window.pixelCatTemperamentV1?.(config.cat_id||'cat',config.temperament)[key]??.5));
+ if(key==='post_type')return config.test_cat_tree?'tree':'post';
+ if(key==='scratch_debris')return config.full_pixel_scratch_debris?'pixel':'small';
+ if(key==='quiet_company'||key==='chasing')return !!config.social_behaviour;
+ if(key==='debug_name_below'||key==='debug_action_below')return config.debug_labels!==false;
+ return catEditorFields.get(key)?.[3];
+};
+const catEditorChange=(config,key,raw)=>{
+ const field=catEditorFields.get(key);if(!field)throw Error('Unknown editor field');
+ const next={...config},kind=field[2];
+ if(kind==='checkbox')next[key]=!!raw;
+ else if(raw==='')delete next[key];
+ else if(kind==='number'||kind==='percent'){
+  const value=Number(raw);if(!Number.isFinite(value)||value<field[5]||value>field[6]||!Number.isInteger(value))throw Error('Invalid numeric value');next[key]=value;
+ }else {if(kind==='select'&&!catEditorOptions[key]?.some(([v])=>v===raw))throw Error('Invalid selection');next[key]=String(raw);}
+ if(key==='layout'&&raw==='resident')delete next.layout;
+ // The legacy preview override otherwise wins over the editor's freefall field.
+ if(kind==='range'){delete next[key];next.temperament={...config.temperament,[key]:(Number(raw)-1)/4};}
+ if((key==='quiet_company'||key==='chasing')&&next[key]){const other=key==='chasing'?'quiet_company':'chasing';next[other]??=!!config.social_behaviour;next.social_behaviour=true;}
+ if(key==='mood_preset')next.mood_behaviour=true;
+ return next;
+};
+class PixelCatHomeEditor extends HTMLElement{
+ constructor(){super();this.attachShadow({mode:'open'});this.config={};this.timers=new Map();}
+ set hass(value){
+  this._hass=value;
+  for(const picker of this.shadowRoot.querySelectorAll?.('ha-selector[data-key]')||[])this.updateEntityPicker(picker);
+ }
+ updateEntityPicker(picker){
+  picker.hass=this._hass;
+  const entity=picker.value,state=this._hass?.states?.[entity]?.state;
+  if(picker.nextElementSibling)picker.nextElementSibling.hidden=!entity||!this._hass||!!state&&state!=='unavailable';
+ }
+ addEntityField(fields,key,title,help){
+  const row=document.createElement('div'),picker=document.createElement('ha-selector'),warning=document.createElement('small');
+  const attention=key==='attention_entity';
+  const previous=this.config[key]??(attention?this.config.attention_sensor:undefined)??'';
+  row.className='row';picker.dataset.key=key;picker.label=title;picker.helper=help;picker.value=previous;picker.required=false;
+  picker.setAttribute('aria-label',title);
+  picker.selector={entity:attention?{}:{filter:[{domain:'input_button'}]}};
+  warning.textContent='This entity is unavailable.';warning.hidden=true;row.append(picker,warning);fields.append(row);this.updateEntityPicker(picker);
+  picker.addEventListener('value-changed',event=>{
+   const value=event.detail?.value??'',pattern=attention?/^[a-z0-9_]+\.[a-z0-9_]+$/:/^input_button\.[a-z0-9_]+$/;
+   if(typeof value!=='string'||value&&!pattern.test(value)||previous===value)return;
+   this.config=catEditorChange(this.config,key,value);
+   if(attention)delete this.config.attention_sensor;
+   this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{...this.config}},bubbles:true,composed:true}));
+   this.render();
+  });
+ }
+ setConfig(config){if(this.rendered&&JSON.stringify(config)===JSON.stringify(this.config))return;this.clearPending();this.config={...config};this.render();}
+ clearPending(){for(const timer of this.timers.values())clearTimeout(timer);this.timers.clear();}
+ connectedCallback(){if(this.rendered&&!this.catPreview&&!['monitor','behaviour-lab'].includes(this.config.mode))this.render();}
+ disconnectedCallback(){this.clearPending();clearTimeout(this.previewTimer);this.catPreview=null;}
+ updatePreview(){
+  if(!this.catPreview)return;
+  this.catPreview.style.color=catEditorValue(this.config,'color');
+  this.catPreview.dataset.age=catEditorValue(this.config,'life_stage');
+  this.catPreview.firstElementChild.setAttribute('stroke',window.pixelCatOutlineV1.colour(this.config));
+ }
+ makePreview(){
+  const art=window.pixelCatRoamingArtV2?.idleSequences,extras=window.pixelCatRoamingExtrasV1?.idleSequences;
+  const outline=window.pixelCatOutlineV1;
+  if(!art?.sit||!outline||!document.createElementNS)return;
+  const ns='http://www.w3.org/2000/svg',cat=document.createElementNS(ns,'svg'),ink=document.createElementNS(ns,'path'),edge=document.createElementNS(ns,'path');
+  cat.setAttribute('viewBox','0 0 24 24');cat.setAttribute('aria-hidden','true');cat.setAttribute('class','patient-cat');
+  edge.setAttribute('fill','none');edge.setAttribute('stroke-width',outline.width);edge.setAttribute('stroke-linecap','round');edge.setAttribute('shape-rendering','geometricPrecision');
+  ink.setAttribute('fill','currentColor');cat.append(edge,ink);this.catPreview=cat;this.updatePreview();
+  const seat=art.sit.frames[0],clip=(sequence,name)=>sequence?.frames.map((rows,i)=>[rows,window.pixelCatPolishV1.hold(name,sequence,i)])||[];
+  const actions=[clip(art.clean,'clean'),clip(extras?.scratch||art.scratch,'scratch'),clip(extras?.yawn,'yawn')].filter(action=>action.length);
+  let last=actions[Math.floor(Math.random()*actions.length)],pending=[...last||[]];
+  const reduced=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
+  const draw=()=>{
+   if(this.catPreview!==cat)return;
+   if(document.hidden){this.previewTimer=setTimeout(draw,500);return;}
+   const still=reduced?.matches;
+   const [rows,hold]=still?[seat,0]:pending.shift()||[seat,1300+Math.random()*1400];
+   if(!still&&rows===seat&&!pending.length&&actions.length){
+    const choices=actions.filter(action=>action!==last||actions.length===1);
+    last=choices[Math.floor(Math.random()*choices.length)];
+    pending=[...last];
+   }
+   ink.setAttribute('d',rows.map((row,y)=>[...row].map((v,x)=>v==='.'?'':`M${x} ${y}h1v1h-1Z`).join('')).join(''));
+   edge.setAttribute('d',outline.path(rows));
+   if(!still)this.previewTimer=setTimeout(draw,hold);
+  };
+  draw();return cat;
+ }
+ render(){
+  clearTimeout(this.previewTimer);this.catPreview=null;
+  const expanded=new Map([...this.shadowRoot.querySelectorAll('details')].map(el=>[el.dataset.group,el.open]));
+  const focusedKey=this.shadowRoot.activeElement?.dataset.key;
+  this.shadowRoot.innerHTML=`<style>
+   :host{display:block;color:var(--primary-text-color,#202b33);font:14px var(--paper-font-body1_-_font-family,system-ui)}
+   p{color:var(--secondary-text-color,#64717d);line-height:1.5;margin:0 0 16px}details{border:1px solid var(--divider-color,#dce3e8);border-radius:12px;margin:12px 0;overflow:hidden}summary{cursor:pointer;padding:16px;font-weight:650;background:var(--secondary-background-color,#f5f7f9)}.fields{padding:0 16px}.field{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,42%);align-items:center;gap:8px 16px;padding:13px 0}.row{border-bottom:1px solid var(--divider-color,#e4e8ec)}.row:last-child{border:0}.field small{display:block;color:var(--secondary-text-color,#667482);font-size:12px;line-height:1.4;margin-top:5px}.field input{box-sizing:border-box;width:100%;padding:9px 10px;border:1px solid var(--divider-color,#bdcbd5);border-radius:7px;font:inherit;background:var(--card-background-color,#fff);color:inherit;min-width:0}.field input[type=checkbox]{width:20px;height:20px;justify-self:end;accent-color:var(--primary-color,#189b87);cursor:pointer}.note{font-size:12px;margin-top:14px}@media(max-width:360px){.field{gap:8px}.fields{padding:0 12px}}
+   .purpose{display:grid;gap:8px;margin:12px 0 16px}.purpose select{padding:12px;font:inherit;color:inherit;background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#aaa);border-radius:8px}.swatches{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 16px}.swatches button{width:30px;height:30px;border:2px solid var(--divider-color,#aaa);border-radius:50%;cursor:pointer}
+   .welcome{display:flex;align-items:center;gap:16px}.welcome p{margin:0}.patient-cat{width:72px;height:72px;flex:none;shape-rendering:crispEdges;overflow:visible;transform-origin:center bottom}.patient-cat[data-age=kitten]{transform:scale(.5)}
+   .field select{box-sizing:border-box;width:100%;min-width:0;padding:9px 6px;font:inherit;color:inherit;background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#bdcbd5);border-radius:7px}
+   .field:has(select[data-key=settling_mode]){grid-template-columns:1fr}
+   :is(summary,input,select,button):focus-visible{outline:2px solid var(--primary-color,#006b78);outline-offset:2px}
+   summary:focus-visible{outline-offset:-3px}
+   @media(pointer:coarse){.swatches button{width:44px;height:44px}}
+   </style>`;
+  const lab=this.config.mode==='behaviour-lab',monitor=this.config.mode==='monitor',utility=lab||monitor,purpose=document.createElement('label');purpose.className='purpose';purpose.textContent='Card purpose';purpose.title='Choose a companion, performance monitor or Behaviour Lab.';
+  const select=document.createElement('select');select.setAttribute('aria-label','Card purpose');select.dataset.key='mode';
+  for(const [value,label]of [['companion','Cat companion'],['monitor','Performance monitor · no cat'],['behaviour-lab','Behaviour Lab · no cat']]){const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option);}select.value=utility?this.config.mode:'companion';
+  select.addEventListener('change',()=>{for(const input of this.shadowRoot.querySelectorAll('input'))if(this.timers.has(input.dataset.key))input.dispatchEvent(new Event('change'));this.config={...this.config,mode:select.value};this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{...this.config}},bubbles:true,composed:true}));this.render();});purpose.append(select);
+  const flapOnly=!utility&&this.config.layout==='flap-only';
+  this.catPreview=null;
+  const welcome=document.createElement('div'),intro=document.createElement('p');welcome.className='welcome';intro.textContent=lab?'Temporarily favour a behaviour for cats on this view.':monitor?'Give your monitor a name. It tracks how this dashboard is running.':'It’s time to meet your new friend. Give them a name, choose their fur colour and age, and make them feel at home.';if(!flapOnly)welcome.append(intro);
+  if(flapOnly){
+   const preview=document.createElement('pixel-cat-home');
+   preview.setAttribute('data-cat-flap-preview','');
+   preview.setConfig({layout:'flap-only',cell_size:this.config.cell_size});
+   welcome.append(preview);
+  }else if(!utility){
+   const cat=this.makePreview();
+   if(cat)welcome.append(cat);
+  }
+  this.shadowRoot.append(welcome);
+  const groups=lab?[{title:'Behaviour Lab',open:true,fields:[]}]:monitor?[{title:'Performance monitor',open:true,fields:[['title','Monitor title','text','Cat performance','Saved title for this page’s shared performance monitor.']]}]:flapOnly?catEditorGroups.filter(group=>['Card layout','Cat Flap','Advanced settings'].includes(group.title)):catEditorGroups;
+  for(const group of groups){
+   const section=document.createElement('details');section.dataset.group=group.title;const hasPurpose=utility||group.title==='Advanced settings';section.open=(hasPurpose&&focusedKey==='mode')||(expanded.get(group.title)??!!group.open);
+   const summary=document.createElement('summary');summary.textContent=group.title;section.append(summary);
+   const fields=document.createElement('div');fields.className='fields';
+   for(const [key,title,kind,,help,min,max]of group.fields){
+    if(key.startsWith('bed_')&&(this.config.include_bed===false||this.config.show_home===false)||key.startsWith('bowl_')&&this.config.include_bowl===false||key==='post_type'&&!catEditorValue(this.config,'show_scratching_post')||key==='tree_levels'&&(!catEditorValue(this.config,'show_scratching_post')||catEditorValue(this.config,'post_type')!=='tree')||key.startsWith('toy_')&&!this.config.dashboard_props)continue;
+    if(['settle_after_minutes','settled_rest_min_minutes','settled_rest_max_minutes'].includes(key)&&catEditorValue(this.config,'settling_mode')!=='custom')continue;
+    if(key==='attention_rule'&&!this.config.attention_entity&&!this.config.attention_sensor)continue;
+    if(key==='cat_flap'&&(flapOnly||this.config.show_home===false))continue;
+    if(key.startsWith('flap_')&&!flapOnly&&(!this.config.cat_flap||this.config.show_home===false))continue;
+    if(flapOnly&&group.title==='Advanced settings')continue;
+    if(key==='spawn_toy_style'&&!catEditorValue(this.config,'show_spawn_toy'))continue;
+    if((key==='spawn_toy_kind'||key==='spawn_toy_minutes')&&!this.config.spawn_toy_button&&!catEditorValue(this.config,'show_spawn_toy'))continue;
+    if(kind==='entity'){this.addEntityField(fields,key,title,help);continue;}
+    const label=document.createElement('label');label.className='field';const copy=document.createElement('span');copy.textContent=title;
+    const hint=document.createElement('small');hint.id='hint-'+key;hint.textContent=help;copy.append(hint);
+    const input=document.createElement(kind==='select'?'select':'input');if(kind!=='select')input.type=kind==='percent'?'range':kind;else for(const [value,text]of catEditorOptions[key]){const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option);}input.dataset.key=key;input.setAttribute('aria-label',title);input.setAttribute('aria-describedby',hint.id);
+    const value=key==='title'?(this.config.title??'Cat performance'):catEditorValue(this.config,key);if(kind==='checkbox'){input.checked=!!value;}else input.value=kind==='color'&&/^#[0-9a-f]{3}$/i.test(value)?'#'+[...value.slice(1)].map(x=>x+x).join(''):kind==='color'&&!/^#[0-9a-f]{6}$/i.test(value)?catEditorFields.get(key)[3]:value??'';
+    if(kind==='range'){input.min=1;input.max=5;input.step=1;}
+    if(kind==='number'||kind==='percent'){input.min=min;input.max=max;input.step=1;}
+    const commit=(reset=false)=>{
+     clearTimeout(this.timers.get(key));this.timers.delete(key);
+     input.setCustomValidity?.('');
+     if((kind==='number'||kind==='percent')&&!input.checkValidity())return;
+     if(key==='settling_mode')for(const pending of this.shadowRoot.querySelectorAll('input'))if(this.timers.has(pending.dataset.key))pending.dispatchEvent(new Event('change'));
+     if(key==='settled_rest_min_minutes'||key==='settled_rest_max_minutes'){
+      const other=key==='settled_rest_min_minutes'?'settled_rest_max_minutes':'settled_rest_min_minutes',value=input.value===''?catEditorFields.get(key)[3]:Number(input.value),bound=Number(catEditorValue(this.config,other)),invalid=key==='settled_rest_min_minutes'?value>bound:value<bound;
+      input.setCustomValidity?.(invalid?'Maximum rest must be at least the minimum.':'');if(invalid){input.reportValidity();return;}
+     }
+     const next=key==='title'?{...this.config,title:input.value}:catEditorChange(this.config,key,reset===true?'':kind==='checkbox'?input.checked:input.value);
+     if(JSON.stringify(next)===JSON.stringify(this.config))return;
+     this.config=next;
+     this.updatePreview();
+     this.dispatchEvent(new CustomEvent('config-changed',{detail:{config:{...this.config}},bubbles:true,composed:true}));
+     if(['settling_mode','include_bed','include_bowl','show_scratching_post','post_type','dashboard_props','show_controls','show_spawn_toy','cat_flap','layout','show_home'].includes(key))this.render();
+    };
+    input.addEventListener('change',commit);
+    if(kind!=='checkbox'&&kind!=='select')input.addEventListener('input',()=>{input.setCustomValidity?.('');clearTimeout(this.timers.get(key));this.timers.set(key,setTimeout(commit,200));});
+    const row=document.createElement('div');row.className='row';label.append(copy,input);row.append(label);fields.append(row);
+    if(kind==='color'&&key!=='color'&&this.config[key]!==undefined){const reset=document.createElement('button');reset.type='button';reset.textContent='Reset '+title.toLowerCase();reset.onclick=()=>{commit(true);this.render();};row.append(reset);}
+    if(key==='color'||key==='bed_primary_color'||key==='bed_secondary_color'){
+     const cat=key==='color',swatches=document.createElement('div');swatches.className='swatches';swatches.setAttribute('aria-label',cat?'Cat colour presets':title+' presets');
+     const palette=cat?[['Charcoal','#222222'],['Ginger','#ad6c2d'],['Cream','#e7cf9c'],['Grey','#70818d'],['Light grey','#c6cbd0'],['White','#eeeeee']]:[['Brown','#aa6627'],['Slate','#70818d'],['Blue','#4e86ae'],['Green','#518d70'],['Rose','#b77f91']];
+     for(const [name,colour]of palette){const button=document.createElement('button');button.type='button';button.style.background=colour;button.setAttribute('aria-label',name+(cat?' cat':' '+title.toLowerCase()));button.title=name;button.addEventListener('click',()=>{input.value=colour;input.dispatchEvent(new Event('change'));});swatches.append(button);}row.append(swatches);
+    }
+   }
+   if(hasPurpose)fields.append(purpose);
+   section.append(fields);this.shadowRoot.append(section);
+
+  }
+
+  if(focusedKey)[...this.shadowRoot.querySelectorAll('[data-key]')].find(control=>control.dataset.key===focusedKey)?.focus();
+  const note=document.createElement('p');note.className='note';note.textContent=lab?'Save to add Behaviour Lab.':monitor?'Save to add your monitor.':flapOnly?'Save to add the flap.':'When you’re ready, save to welcome your cat to the dashboard.';this.shadowRoot.append(note);this.rendered=true;
+ }
+}
+if(!customElements.get('pixel-cat-home-editor'))customElements.define('pixel-cat-home-editor',PixelCatHomeEditor);
+
+}
+
+})();
+
+window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"70f2273df928c53f9c641e094c4bb3d6900557c8f3d5961eb32de196365906df"});
 const card=window.customCards?.find(c=>c.type==='pixel-cat-home');if(card){card.name='Pixel Cat Card';card.documentationURL='https://github.com/Future-Surfer/Pixel-Cat-Card#readme';}
 console.info('Pixel Cat Card',"1.2.1");
 })();
