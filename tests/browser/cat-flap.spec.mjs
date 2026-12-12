@@ -200,7 +200,7 @@ test('the flap shares the primary floor and follows the card theme', async ({pag
   expect(await guest.evaluate(cat => {
     const frame=cat.flapGuest.host.shadowRoot.querySelector('.flap-art').getBoundingClientRect();
     return cat.svg.style.clipPath.startsWith('path(') &&
-      Math.abs(cat.flapGuest.shadow.edge-(frame.left+frame.width*3/14))<.01;
+      Math.abs(cat.flapGuest.shadow.edge-(frame.left+frame.width*(cat.flapGuest.shadow.rightward?11:3)/14))<.01;
   })).toBe(true);
   await guest.evaluate(cat => { cat.layer.style.right = '0'; });
   await page.clock.runFor(3800);
@@ -339,7 +339,9 @@ test('the frosted panel shows the actual guest before opening and settles after 
     return {
       walk:cat.motion?.kind==='walk',
       spriteMask:cat.svg.style.clipPath.startsWith('path('),
-      shadowMask:Number(rect?.getAttribute('width'))===cat.flapGuest.shadow.edge,
+      shadowMask:cat.flapGuest.shadow.rightward
+        ? Number(rect?.getAttribute('x'))===cat.flapGuest.shadow.edge
+        : Number(rect?.getAttribute('width'))===cat.flapGuest.shadow.edge,
       shadowGround:Number(patch?.getAttribute('y'))===cat.home.top,
     };
   })).toEqual({walk:true,spriteMask:true,shadowMask:true,shadowGround:true});
@@ -391,7 +393,17 @@ for (const option of ['a','b']) {
       Math.random=()=>0;
       for(let i=0;i<3;i++) button.click();
     });
-    await page.clock.runFor(4500);
+    await page.clock.runFor(1400);
+    if(option==='a'){
+      const right=home.locator('[data-flap-guest][data-flap-direction="right"]');
+      expect(await right.evaluate(cat=>{
+        const travelled=cat.motion;
+        return cat.flapGuest.phase==='entering' && travelled?.direction===1 &&
+          travelled.x>travelled.fromX && cat.flapGuest.shadow?.rightward &&
+          cat.svg.style.clipPath.startsWith('path(');
+      })).toBe(true);
+    }
+    await page.clock.runFor(3100);
     const arrivals=await guests(home).evaluateAll(cats=>cats.map(cat=>({
       choice:cat.dataset.flapDirection, facing:cat.facing,
       phase:cat.flapGuest.phase, sameFloor:cat.home.rectNode===cat.flapGuest.host.home.rectNode,

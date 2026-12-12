@@ -72,7 +72,8 @@ window.pixelCatFloorShadowV1={
   }
   group.style.opacity=doorway ? String(doorway.opacity) : '';
   if(doorway){
-   entry.doorRect.setAttribute('width',Math.max(0,doorway.edge));
+   entry.doorRect.setAttribute('x',doorway.rightward?doorway.edge:0);
+   entry.doorRect.setAttribute('width',Math.max(0,doorway.rightward?window.innerWidth-doorway.edge:doorway.edge));
    entry.doorRect.setAttribute('height',window.innerHeight);
    group.setAttribute('clip-path','url(#'+entry.doorClip.id+')');
   }else if(group.hasAttribute('clip-path'))group.removeAttribute('clip-path');

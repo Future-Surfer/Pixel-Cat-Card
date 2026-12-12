@@ -61,7 +61,12 @@
     };
   }
 
-  const paneApproach = (cat,session) => threshold(cat,session).outside - 5*cat.scale;
+  function paneApproach(cat,session) {
+    const {outside} = threshold(cat,session);
+    return cat.flapGuest.arrivalRoute?.direction===1
+      ? Math.floor(doorEdge(session)/cat.scale)*cat.scale-cat.size+5*cat.scale
+      : outside-5*cat.scale;
+  }
 
   // Native cells from Cat flap · open. The header steps out one cell at row four.
   const apertureCells = [[3,3,10,4],[3,4,11,14]];
@@ -121,9 +126,12 @@
     });
     const glass=opening.map(rect=>clipToRect(pane,rect));
     const grounded = raised && depth>=1;
-    const jamb = opening[0][0];
-    const foreground = !approaching && !raised && x<jamb
-      ? [rectPath(x,top,Math.min(jamb,x+width),top+width)] : [];
+    const rightward = guest.phase==='entering' && guest.arrivalRoute?.direction===1;
+    const jamb = rightward ? opening.at(-1)[2] : opening[0][0];
+    const foregroundLeft = rightward ? Math.max(x,jamb) : x;
+    const foregroundRight = rightward ? x+width : Math.min(jamb,x+width);
+    const foreground = !approaching && !raised && foregroundRight>foregroundLeft
+      ? [rectPath(foregroundLeft,top,foregroundRight,top+width)] : [];
     // Behind the jamb, only the uncovered part of the aperture is sharp.
     const sharp = approaching ? [] : [...foreground,...opening.map(rect=>rectPath(...rect)),...glass];
     cat.svg.style.clipPath = grounded ? '' : maskPath(sharp,x,top,factor);
@@ -144,7 +152,8 @@
     const sill=opening.at(-1)[3];
     const shadowOpacity = approaching ? 0 : raised
       ? depth<.5 ? 0 : clamp((top+feet*s*scale-sill)/Math.max(1,ground-sill)) : 1;
-    guest.shadow = {edge:raised ? window.innerWidth : jamb,x,top,scale:s*scale,opacity:shadowOpacity};
+    guest.shadow = {edge:raised ? window.innerWidth : jamb,
+      rightward:rightward&&!raised,x,top,scale:s*scale,opacity:shadowOpacity};
     if (raised && !approaching) cat.setAttribute('data-hop-contact',progress<.43?'airborne':progress<.55?'front-paws':progress<.58?'hind-paws':progress<.61?'turn':'side-on');
   }
 
@@ -154,7 +163,10 @@
       cat.layer.style.visibility = 'hidden';
       return true;
     }
-    if (!guest.cover) prepareDrawing(cat,session);
+    if (!guest.cover) {
+      prepareDrawing(cat,session);
+      chooseArrival(cat,session,t);
+    }
     guest.crossing = true;
     if (!session.approaching && session.row.dataset.catFlap !== 'open' &&
         t >= (session.fallUntil || 0)) {
@@ -163,7 +175,7 @@
       paint(session);
     }
     if (session.approaching === cat && t < guest.pushAt) {
-      cat.facing = -1;
+      cat.facing = session.raised ? -1 : (guest.arrivalRoute?.direction ?? -1);
       cat.x = session.raised ? threshold(cat,session).outside : paneApproach(cat,session);
       cat.y = cat.home.top;
       cat.layer.style.visibility = 'visible';
@@ -219,9 +231,9 @@
     }
     const start = centre-cat.size/2;
     return [-1,1].flatMap(direction=>{
-      const x = Math.round((start+direction*12*s)/s)*s;
+      const x = direction===1 ? Math.floor(centre/s)*s : threshold(cat,session).inside;
       const left = Math.min(start,x), right = Math.max(start,x)+cat.size;
-      if (x<home.min || x>home.max || furniture.some(([a,b])=>left<b && right>a)) return [];
+      if (x<home.min || x>home.max || direction===-1&&x+cat.size/2>=centre || furniture.some(([a,b])=>left<b && right>a)) return [];
       return [{direction,x}];
     });
   }
@@ -250,10 +262,9 @@
     cat.command = cat.goal = null;
     cat.finishing = false;
     if (entering) {
-      chooseArrival(cat,session,t);
       cat.x = session.raised ? outside : paneApproach(cat,session);
       cat.y = cat.home.top;
-      cat.facing = -1;
+      cat.facing = session.raised ? -1 : (cat.flapGuest.arrivalRoute?.direction ?? -1);
       if (Math.random() < .12) {
         const floor = cat.surfaces.find(surface => surface.toyHomeOwner === session.host);
         if (floor && !floor.narrow) window.pixelCatHouseholdV1?.bringMouse(cat, floor, inside, t, art);
@@ -261,7 +272,9 @@
     }
     cat.urgency = 'relaxed';
     cat.deadline = t + 2500;
-    cat.moveTo(entering ? inside : outside, cat.home.top, 0, 'walk', cat.home, t);
+    const landing = entering && !session.raised && cat.flapGuest.arrivalRoute
+      ? arrivalDestination(cat,cat.flapGuest.arrivalRoute) : inside;
+    cat.moveTo(entering ? landing : outside, cat.home.top, 0, 'walk', cat.home, t);
     paint(session);
   }
 
@@ -393,14 +406,6 @@
         guest.shadow = null;
         if (![...session.guests].some(other=>other.flapGuest.crossing && other.flapGuest.phase !== 'arriving')) session.fallUntil = t + 260;
         paint(session);
-        // A's jamb opens to the left. Use the native turnaround once the guest clears it.
-        if (!session.raised && guest.arrivalRoute?.direction===1) {
-          const route = arrivalRoutes(cat,session).find(option=>option.direction===1);
-          if (route) {
-            cat.deadline = t+3500;
-            cat.moveTo(route.x,cat.home.top,0,'walk',cat.home,t);
-          }
-        }
       }
       if (guest.phase === 'visiting' && t >= guest.expires && !cat.motion && !cat.userHeld && !cat.climb && !cat.mouthAction) {
         guest.phase = 'returning';
