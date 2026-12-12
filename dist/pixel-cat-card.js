@@ -6124,6 +6124,7 @@ type: 'custom:pixel-cat-home',
 color: window.pixelCatPolishV1.colour(),
 temperament: {boldness: trait(), curiosity: trait(), sociability: trait(), patience: trait()},
 cell_size: host.worldScale,
+life_stage: !session.raised && Math.random()>=.75 ? 'kitten' : 'adult',
 show_home: true, show_controls: false, include_bed: false, include_bowl: false,
 show_scratching_post: false, home_mouse: false, debug_labels: false,
 mood_behaviour: true, social_behaviour: true, interaction_behaviour: true,
@@ -6718,7 +6719,7 @@ window.pixelCatDashboardChaseV1={
 
 })();
 
-window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"9c2627a8e706a661bda749f039b5c52f437ad1460ca833e641d6a7bfbdc0946e"});
+window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"e7647c6168d9c20cb7cc1c8c8b8e52c28535c3e2dd0e0bfca2d0cba95eb410c3"});
 const card=window.customCards?.find(c=>c.type==='pixel-cat-home');if(card){card.name='Pixel Cat Card';card.documentationURL='https://github.com/Future-Surfer/Pixel-Cat-Card#readme';}
 console.info('Pixel Cat Card',"1.2.1");
 })();

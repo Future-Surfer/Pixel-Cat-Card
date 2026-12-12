@@ -435,3 +435,50 @@ test('a narrow right edge falls back to the only viable side', async ({page}) =>
     direction:cat.dataset.flapDirection, phase:cat.flapGuest.phase
   })))).toEqual(Array(3).fill({direction:'left',phase:'visiting'}));
 });
+
+test('a walk-in burst admits real kittens and adults through both jambs', async ({page}) => {
+  await page.clock.install();
+  await page.goto('/prototype/cat-flap-raised-lab.html?option=a');
+  const home=page.locator('#miso'), button=knock(home);
+  await button.waitFor();
+  await page.clock.runFor(900);
+  await button.evaluate(button=>{
+    for(const roll of [.9,.2,.9,.2]) {
+      Math.random=()=>roll;
+      button.click();
+    }
+    Math.random=()=>0;
+  });
+  await page.clock.runFor(4700);
+  const cats=await guests(home).evaluateAll(cats=>cats.map(cat=>({
+    id:cat.ownerKey,age:cat.lifeStage,scale:cat.scale,direction:cat.flapGuest.arrivalRoute?.direction,
+    floor:cat.home.rectNode===cat.flapGuest.host.home.rectNode,
+    visiting:cat.flapGuest.phase==='visiting',clear:!cat.svg.style.clipPath,
+  })));
+  expect(new Set(cats.map(cat=>cat.id)).size).toBe(4);
+  expect(cats.map(cat=>cat.age)).toEqual(['kitten','adult','kitten','adult']);
+  expect(cats.map(cat=>cat.scale)).toEqual([1,2,1,2]);
+  expect(cats.map(cat=>cat.direction)).toContain(1);
+  expect(cats.map(cat=>cat.direction)).toContain(-1);
+  expect(cats.every(cat=>cat.floor&&cat.visiting&&cat.clear)).toBe(true);
+});
+
+test('a narrow walk-in keeps a kitten on its viable side and the raised trial admits an adult', async ({page}) => {
+  await page.clock.install();
+  for(const option of ['a','b']){
+    await page.goto('/prototype/cat-flap-raised-lab.html?option='+option);
+    const home=page.locator('#miso');
+    await knock(home).waitFor();
+    await home.evaluate(host=>{
+      host.setConfig({...host.config,post_type:'post',show_scratching_post:false});
+      host.style.width='146px';
+    });
+    await page.clock.runFor(800);
+    await knock(home).evaluate(button=>{Math.random=()=>.99;button.click();});
+    await page.clock.runFor(3700);
+    expect(await guests(home).first().evaluate(cat=>({
+      age:cat.lifeStage,direction:cat.dataset.flapDirection,phase:cat.flapGuest.phase,
+      floor:cat.home.rectNode===cat.flapGuest.host.home.rectNode
+    }))).toEqual({age:option==='a'?'kitten':'adult',direction:'left',phase:'visiting',floor:true});
+  }
+});

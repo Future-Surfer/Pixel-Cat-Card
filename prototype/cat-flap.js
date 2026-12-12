@@ -199,6 +199,8 @@
       color: window.pixelCatPolishV1.colour(),
       temperament: {boldness: trait(), curiosity: trait(), sociability: trait(), patience: trait()},
       cell_size: host.worldScale,
+      // The raised hop still needs reviewed front-on kitten contacts.
+      life_stage: !session.raised && Math.random()>=.75 ? 'kitten' : 'adult',
       show_home: true, show_controls: false, include_bed: false, include_bowl: false,
       show_scratching_post: false, home_mouse: false, debug_labels: false,
       mood_behaviour: true, social_behaviour: true, interaction_behaviour: true,
