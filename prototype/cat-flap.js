@@ -168,6 +168,35 @@
     if (raised && !approaching) cat.setAttribute('data-hop-contact',progress<.43?'airborne':progress<.55?'front-paws':progress<.58?'hind-paws':progress<.61?'turn':'side-on');
   }
 
+  function studioTimeline(session) {
+    const {stages}=session.studio;
+    const first=stages[0];
+    const gait=window.pixelCatFlapStudioTrialsV1.step.stages.slice(0,4);
+    const hop=session.raised;
+    const approach=[];
+    let elapsed=0,contact=false;
+    // The original walk advances one cell between consecutive poses and
+    // two at the loop seam. The approach ends on the preceding gait pose.
+    for (let cycle=4;cycle>0;cycle--) for (const [index,frame] of gait.entries()) {
+      const x=first.x-5*cycle+index+(hop?2:0);
+      const nose=Math.max(...frame.rows.map(row=>row.search(/[^.][.]*$/)));
+      contact ||= !hop && x+nose>=4;
+      elapsed+=cycle===1?130:105;
+      approach.push({id:'approach-'+approach.length,rows:frame.rows,x,lift:first.lift,
+        door:contact?'ajar':'closed',layer:contact?'crossing':'behind',until:elapsed});
+    }
+    const crossing=stages.map(frame=>({...frame,until:elapsed+frame.until}));
+    if (hop) {
+      // Spend part of the authored pre-push hold turning into its frontal
+      // first pose. The front contact stays at the same floor coordinate.
+      const turn=window.pixelCatFlapStudioTurnV1;
+      const hold=Math.min(125,Math.floor(first.until/3));
+      approach.push({...first,id:'approach-turn-1',rows:turn[0],until:elapsed+hold},
+        {...first,id:'approach-turn-2',rows:turn[1],x:first.x-1,until:elapsed+2*hold});
+    }
+    return [...approach,...crossing];
+  }
+
   function studioX(stage,cat,session,direction) {
     const centre=Math.round(doorEdge(session)/cat.scale)*cat.scale;
     return centre+(direction===1?stage.x:-stage.x-24)*cat.scale;
@@ -184,15 +213,17 @@
       if (!route) return false;
       guest.studioDirection=route.direction;
       guest.studioTime=0;
+      guest.studioTimeline=studioTimeline(session);
       guest.phase='entering';
       guest.crossing=true;
       session.studioCat=cat;
     }
     const elapsed=guest.studioTime+=Math.min(80,Math.max(0,t-(guest.studioTick??t)));
     guest.studioTick=t;
-    const stage=session.studio.stages.find(frame=>elapsed<frame.until);
+    const stage=guest.studioTimeline.find(frame=>elapsed<frame.until);
     if (!stage) {
       guest.studioStage=null;
+      guest.studioTimeline=null;
       session.studioCat=null;
       session.nextEntry=t+entrySpacing;
       cat.setAttribute('data-flap-studio-stage','complete');
@@ -220,7 +251,10 @@
       prepareDrawing(cat,session);
       chooseArrival(cat,session,t);
     }
-    if (session.studio && playStudio(cat,session,t)) return true;
+    if (session.studio) {
+      if ([...session.guests].some(other=>other.flapGuest.phase==='exiting')) return true;
+      if (playStudio(cat,session,t)) return true;
+    }
     guest.crossing = true;
     if (!session.approaching && session.row.dataset.catFlap !== 'open' &&
         t >= (session.fallUntil || 0)) {
@@ -398,6 +432,7 @@
           clip-path:polygon(0 0,87.5% 0,100% 9.09%,100% 100%,0 100%);
           transition:transform 260ms cubic-bezier(.22,.66,.32,1),background-color 160ms}
         [data-cat-flap="open"] .flap-panel {transform:rotateX(76deg)}
+        [data-cat-flap-studio][data-cat-flap="ajar"] .flap-panel {transform:rotateX(33deg)}
         .flap-art.raised {bottom:8px}
         .flap-art.raised::after {content:'';position:absolute;inset:auto -2px -2px;height:2px;background:currentColor;opacity:.24}
         @media(prefers-reduced-motion:reduce) {
@@ -406,6 +441,7 @@
       `;
       const scale = Math.max(1, Math.min(2, host.worldScale || host.scale || 2));
       row.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+      if (studio) row.dataset.catFlapStudio='';
       button.type = 'button';
       button.setAttribute('aria-label', 'Invite a guest through the cat flap');
       button.title = 'Invite a guest through the cat flap';
@@ -533,7 +569,9 @@
       }
       if (guest.phase === 'returning' && !cat.motion && !cat.userHeld && !cat.climb) {
         const {inside} = threshold(cat, session);
-        if (cat.support?.home && Math.abs(cat.x - inside) <= 2 * cat.scale) cross(cat, session, false, t);
+        if (cat.support?.home && Math.abs(cat.x - inside) <= 2 * cat.scale) {
+          if (!session.studioCat) cross(cat, session, false, t);
+        }
         else if (!cat.route.length && t >= guest.retryAt) {
           cat.requestVisit('home::click', 'prompted', {id:'click', x:inside});
           guest.retryAt = t + 5000;
