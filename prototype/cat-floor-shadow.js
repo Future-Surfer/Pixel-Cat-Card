@@ -70,6 +70,7 @@ window.pixelCatFloorShadowV1={
    clip.append(rect);entry.view.layer.firstElementChild.append(clip);
    entry.doorClip=clip;entry.doorRect=rect;
   }
+  group.style.opacity=doorway ? String(doorway.opacity) : '';
   if(doorway){
    entry.doorRect.setAttribute('width',Math.max(0,doorway.edge));
    entry.doorRect.setAttribute('height',window.innerHeight);

@@ -59,10 +59,37 @@
 
   const paneApproach = (cat,session) => threshold(cat,session).outside - 5*cat.scale;
 
+  // Native cells from Cat flap · open. The header steps out one cell at row four.
+  const apertureCells = [[3,3,10,4],[3,4,11,14]];
+  const rectPath = (left,top,right,bottom) => [[left,top],[right,top],[right,bottom],[left,bottom]];
+
+  function clipToRect(points, [left,top,right,bottom]) {
+    for (const [axis,bound,sign] of [[0,left,1],[0,right,-1],[1,top,1],[1,bottom,-1]]) {
+      const polygon = points;
+      points = [];
+      for (let i=0;i<polygon.length;i++) {
+        const from = polygon[i], to = polygon[(i+1)%polygon.length];
+        const startsInside = (from[axis]-bound)*sign>=0;
+        const endsInside = (to[axis]-bound)*sign>=0;
+        if (startsInside) points.push(from);
+        if (startsInside!==endsInside) {
+          const u=(bound-from[axis])/(to[axis]-from[axis]);
+          points.push(from.map((coordinate,j)=>coordinate+(to[j]-coordinate)*u));
+        }
+      }
+    }
+    return points;
+  }
+
+  function maskPath(polygons, x, y, scale=1) {
+    const path = polygons.filter(points=>points.length>=3).map(points=>'M'+points.map(([px,py])=>
+      ((px-x)/scale).toFixed(2)+' '+((py-y)/scale).toFixed(2)).join('L')+'Z').join('');
+    return path ? `path(evenodd, "${path}")` : 'path("M0 0Z")';
+  }
+
   function renderCrossing(cat, session, rows, progress, raised, approaching) {
     const guest = cat.flapGuest, s = cat.scale, size = cat.size;
     const frame = session.outline.getBoundingClientRect();
-    const pane = session.panel.getBoundingClientRect();
     const plane = cat.layer.getBoundingClientRect();
     const door = frame.left+frame.width/2;
     const depth = clamp(progress/.43), ground = cat.home.top;
@@ -79,34 +106,39 @@
       cat.svg.style.transformOrigin = 'top left';
       cat.svg.style.transform = `translate(${x}px,${top}px) scale(${scale})`;
     }
-    const edge = guest.phase==='entering' ? door-5*s*(1-clamp(progress/.27)) : door;
-    const near = approaching ? 0 : raised ? clamp((progress-.05)/.38) : clamp((edge-x)/width);
-    const firstInk = raised && near>0 ? rows.findIndex(row=>/[^.]/.test(row))/24 : 0;
-    const revealed = firstInk+(1-firstInk)*near;
-    const cut = raised ? top+width*revealed : edge;
-    const hidden = approaching ? 'inset(0 100% 0 0)' : raised
-      ? `inset(0 0 ${(1-revealed)*100}% 0)` : `inset(0 ${(1-near)*100}% 0 0)`;
-    cat.svg.style.clipPath = hidden;
-    const left = Math.max(pane.left,frame.left,raised||approaching ? -Infinity : cut);
-    const right = Math.min(pane.right,frame.right);
-    const upper = Math.max(pane.top,frame.top,raised&&!approaching ? cut : -Infinity);
-    const bottom = Math.min(pane.bottom,frame.bottom);
-    const visible = right>left && bottom>upper && near<1;
-    guest.cover.style.visibility = visible ? 'visible' : 'hidden';
-    if (visible) {
-      guest.cover.style.left = (left-plane.left)+'px';
-      guest.cover.style.top = (upper-plane.top)+'px';
-      guest.cover.style.width = (right-left)+'px';
-      guest.cover.style.height = (bottom-upper)+'px';
+    const factor = width/size;
+    const cellX=frame.width/session.canvas.width, cellY=frame.height/session.canvas.height;
+    const opening=apertureCells.map(([l,t,r,b])=>[frame.left+l*cellX,frame.top+t*cellY,frame.left+r*cellX,frame.top+b*cellY]);
+    const pane=session.paneCorners.map(node=>{
+      const point=node.getBoundingClientRect();
+      return [point.left,point.top];
+    });
+    const glass=opening.map(rect=>clipToRect(pane,rect));
+    const grounded = raised && depth>=1;
+    const jamb = opening[0][0];
+    const foreground = !approaching && !raised && x<jamb
+      ? [rectPath(x,top,Math.min(jamb,x+width),top+width)] : [];
+    // Behind the jamb, only the uncovered part of the aperture is sharp.
+    const sharp = approaching ? [] : [...foreground,...opening.map(rect=>rectPath(...rect)),...glass];
+    cat.svg.style.clipPath = grounded ? '' : maskPath(sharp,x,top,factor);
+    const frosted = !grounded && glass.some(points=>points.length>=3);
+    guest.cover.style.visibility = frosted ? 'visible' : 'hidden';
+    if (frosted) {
+      guest.cover.style.left = (frame.left-plane.left)+'px';
+      guest.cover.style.top = (frame.top-plane.top)+'px';
+      guest.cover.style.width = frame.width+'px';
+      guest.cover.style.height = frame.height+'px';
+      guest.cover.style.clipPath = maskPath(glass,frame.left,frame.top);
       const sprite = guest.cover.firstElementChild;
       sprite.style.width = sprite.style.height = width+'px';
-      sprite.style.left = (x-left)+'px';
-      sprite.style.top = (top-upper)+'px';
+      sprite.style.left = (x-frame.left)+'px';
+      sprite.style.top = (top-frame.top)+'px';
       sprite.style.color = cat.svg.style.color;
     }
-    // A floor projection has its own receiver and aperture edge.
-    const shadowEdge = approaching ? 0 : raised ? x+width*near : edge;
-    guest.shadow = {edge:shadowEdge,x,top,scale:s*scale,ground};
+    const sill=opening.at(-1)[3];
+    const shadowOpacity = approaching ? 0 : raised
+      ? depth<.5 ? 0 : clamp((top+feet*s*scale-sill)/Math.max(1,ground-sill)) : 1;
+    guest.shadow = {edge:raised ? window.innerWidth : jamb,x,top,scale:s*scale,opacity:shadowOpacity};
     if (raised && !approaching) cat.setAttribute('data-hop-contact',progress<.43?'airborne':progress<.55?'front-paws':progress<.58?'hind-paws':progress<.61?'turn':'side-on');
   }
 
@@ -208,11 +240,13 @@
         .flap-art {position:relative;display:block;pointer-events:none;perspective:72px}
         .flap-outline {position:absolute;inset:0;image-rendering:pixelated;background:currentColor;
           opacity:.42;mask-size:100% 100%}
-        .flap-panel {position:absolute;left:21.43%;right:21.43%;top:20%;bottom:13.33%;
-          box-sizing:border-box;overflow:hidden;border:1px solid color-mix(in srgb,currentColor 30%,transparent);
-          border-top-color:color-mix(in srgb,currentColor 65%,transparent);border-radius:2px 2px 1px 1px;
+        .flap-panel {position:absolute;left:21.43%;right:21.43%;top:18.75%;bottom:12.5%;
+          box-sizing:border-box;overflow:hidden;
+          box-shadow:inset 0 1px color-mix(in srgb,currentColor 65%,transparent),
+            inset 0 0 0 1px color-mix(in srgb,currentColor 30%,transparent);
           background:linear-gradient(165deg,color-mix(in srgb,currentColor 7%,transparent),
             color-mix(in srgb,currentColor 21%,transparent));transform-origin:center top;
+          clip-path:polygon(0 0,87.5% 0,100% 9.09%,100% 100%,0 100%);
           transition:transform 260ms cubic-bezier(.22,.66,.32,1),background-color 160ms}
         [data-cat-flap="open"] .flap-panel {transform:rotateX(76deg)}
         .flap-art.raised {bottom:8px}
@@ -234,13 +268,20 @@
       art.style.cssText = 'max-width:100%;width:'+canvas.width*scale+'px;height:'+canvas.height*scale+'px';
       outline.className = 'flap-outline';
       panel.className = 'flap-panel';
+      // Zero-area markers follow the exact CSS perspective, including mid-fall reversal.
+      const paneCorners = [[0,0],[87.5,0],[100,9.09],[100,100],[0,100]].map(([x,y])=>{
+        const marker=document.createElement('span');
+        marker.style.cssText=`position:absolute;left:${x}%;top:${y}%;width:0;height:0`;
+        panel.append(marker);
+        return marker;
+      });
       art.append(outline,panel);
       art.setAttribute('aria-hidden','true');
       button.append(art);
       row.append(style);
       row.append(button);
       dock.prepend(row);
-      const session = {host, dock, row, button, canvas, outline, panel, raised, frames, guests: new Set(), visibleTime: 0};
+      const session = {host, dock, row, button, canvas, outline, paneCorners, raised, frames, guests: new Set(), visibleTime: 0};
       sessions.set(host, session);
       button.onclick = event => {
         event.stopPropagation();

@@ -197,12 +197,11 @@ test('the flap shares the primary floor and follows the card theme', async ({pag
   await guest.evaluate(cat => { cat.layer.style.right = '100px'; });
   await expect.poll(() => guest.evaluate(cat => cat.flapGuest.phase)).toBe('entering');
   await page.clock.runFor(120);
-  const clip = await guest.evaluate(cat => {
-    const sprite = cat.svg.getBoundingClientRect();
-    return {inset:Number.parseFloat(cat.svg.style.clipPath.split(' ')[1]),
-      expected:Math.max(0,Math.min(100,(sprite.right-cat.flapGuest.shadow.edge)/sprite.width*100))};
-  });
-  expect(clip.inset).toBeCloseTo(clip.expected, 2);
+  expect(await guest.evaluate(cat => {
+    const frame=cat.flapGuest.host.shadowRoot.querySelector('.flap-art').getBoundingClientRect();
+    return cat.svg.style.clipPath.startsWith('path(') &&
+      Math.abs(cat.flapGuest.shadow.edge-(frame.left+frame.width*3/14))<.01;
+  })).toBe(true);
   await guest.evaluate(cat => { cat.layer.style.right = '0'; });
   await page.clock.runFor(3800);
   expect(await guest.evaluate(cat => {
@@ -322,9 +321,9 @@ test('the frosted panel shows the actual guest before opening and settles after 
     return {
       sameSprite:figure.querySelector('use').getAttribute('href') === '#'+cat.svg.firstElementChild.id,
       sameCoat:figure.style.color === cat.svg.style.color,
-      hiddenActor:cat.svg.style.clipPath === 'inset(0px 100% 0px 0px)',
+      hiddenActor:cat.svg.style.clipPath.replace(/\s/g,'').includes('M00Z'),
       blurred:getComputedStyle(figure).filter.startsWith('blur('),
-      confined:getComputedStyle(projection).overflow === 'hidden',
+      confined:getComputedStyle(projection).overflow === 'hidden' && projection.style.clipPath.startsWith('path('),
     };
   })).toEqual({sameSprite:true, sameCoat:true, hiddenActor:true, blurred:true, confined:true});
 
@@ -339,7 +338,7 @@ test('the frosted panel shows the actual guest before opening and settles after 
     const patch = [...mask?.children || []].find(node => node.style.display!=='none');
     return {
       walk:cat.motion?.kind==='walk',
-      spriteMask:cat.svg.style.clipPath.startsWith('inset('),
+      spriteMask:cat.svg.style.clipPath.startsWith('path('),
       shadowMask:Number(rect?.getAttribute('width'))===cat.flapGuest.shadow.edge,
       shadowGround:Number(patch?.getAttribute('y'))===cat.home.top,
     };
