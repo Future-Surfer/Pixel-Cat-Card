@@ -2,11 +2,11 @@
   "schema": 1,
   "name": "Pixel Cat Card",
   "version": "1.2.1",
-  "sourceHash": "b2022022f9c9bf69b4744e3d879e045a4968511d629e2ebb4b390448a4e24949",
+  "sourceHash": "29c9da4b487b9c4a82393842ed17e5c2651bc0e525b0398225f4545b86fc4406",
   "artifact": {
     "file": "pixel-cat-card.js",
-    "bytes": 886876,
-    "sha256": "099b06a684ae2cec1848ab2de9f8fb44339c8f49b6657accd509fc6eecc32af5"
+    "bytes": 887446,
+    "sha256": "0176cb3d29e9104936fe67568a5636a830e7b8320d9ab91c5539c1ee99cf38ce"
   },
   "modules": [
     {
@@ -35,7 +35,7 @@
     },
     {
       "file": "pixel-cat-box.js",
-      "sha256": "4434d3334d14381a07cfbdc29fa7035e215251570df84af1807ccb2d0a3f8916"
+      "sha256": "447b6a1bd6fc7f22d1e5e4c11123801ae4d6d6782e00b4129a787959d59aabfb"
     },
     {
       "file": "pixel-cat-dashboard-chase.js",

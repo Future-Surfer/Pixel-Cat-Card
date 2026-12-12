@@ -379,3 +379,47 @@ test('a later guest can push the falling hinge and a settled hinge peeks again',
   await expect(flap).toHaveAttribute('data-cat-flap','ajar');
   await expect(guests(home)).toHaveCount(3);
 });
+
+for (const option of ['a','b']) {
+  test('a tap burst varies guest direction in entrance '+option.toUpperCase(), async ({page}) => {
+    await page.clock.install();
+    await page.goto('/prototype/cat-flap-raised-lab.html?option='+option);
+    const home=page.locator('#miso'), button=knock(home);
+    await button.waitFor();
+    await page.clock.runFor(900);
+    await button.evaluate(button=>{
+      Math.random=()=>0;
+      for(let i=0;i<3;i++) button.click();
+    });
+    await page.clock.runFor(4500);
+    const arrivals=await guests(home).evaluateAll(cats=>cats.map(cat=>({
+      choice:cat.dataset.flapDirection, facing:cat.facing,
+      phase:cat.flapGuest.phase, sameFloor:cat.home.rectNode===cat.flapGuest.host.home.rectNode,
+      clear:!cat.svg.style.clipPath, contact:cat.dataset.hopContact,
+    })));
+    expect(arrivals.map(cat=>cat.choice).sort()).toEqual(['left','left','right']);
+    expect(arrivals.every(cat=>cat.phase==='visiting'&&cat.sameFloor&&cat.clear)).toBe(true);
+    expect(arrivals.find(cat=>cat.choice==='right')?.facing).toBe(1);
+    if(option==='b')expect(arrivals.map(cat=>cat.contact)).toEqual(Array(3).fill('side-on'));
+  });
+}
+
+test('a narrow right edge falls back to the only viable side', async ({page}) => {
+  await page.clock.install();
+  await page.goto('/prototype/cat-flap-raised-lab.html?option=b');
+  const home=page.locator('#miso');
+  await knock(home).waitFor();
+  await home.evaluate(host=>{
+    host.setConfig({...host.config,post_type:'post',show_scratching_post:false});
+    host.style.width='174px';
+  });
+  await page.clock.runFor(900);
+  await knock(home).evaluate(button=>{
+    Math.random=()=>.99;
+    for(let i=0;i<3;i++)button.click();
+  });
+  await page.clock.runFor(4300);
+  expect(await guests(home).evaluateAll(cats=>cats.map(cat=>({
+    direction:cat.dataset.flapDirection, phase:cat.flapGuest.phase
+  })))).toEqual(Array(3).fill({direction:'left',phase:'visiting'}));
+});

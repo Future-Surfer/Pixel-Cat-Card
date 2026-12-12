@@ -52,6 +52,10 @@
       const frames = window.pixelCatFlapTrialArtV1;
       const pose = raised && (p<.12?frames[0]:p<.43?frames[1]:p<.55?frames[2]:p<.58?frames[3]:p<.61?frames[4]:p<.65?frames[5]:null);
       const shown = pose?.rows || rows;
+      if (raised && p>=.58 && guest.arrivalRoute) {
+        this.facing = guest.arrivalRoute.direction;
+        if (!motion) this.x = arrivalDestination(this,guest.arrivalRoute);
+      }
       draw.call(this,shown);
       renderCrossing(this,session,shown,p,raised,approaching);
     };
@@ -101,7 +105,9 @@
     if (raised) {
       const drift = approaching ? 0 : clamp((progress-.55)/.45);
       const hop = raised && progress<.43 ? (1-depth)*8+Math.sin(Math.PI*depth)*13 : 0;
-      x = door-width/2 + ((cat.motion?.x ?? door-width/2)-(door-width/2))*drift;
+      const destination = guest.arrivalRoute ? arrivalDestination(cat,guest.arrivalRoute)
+        : cat.motion?.x ?? cat.x;
+      x = door-width/2 + (destination-(door-width/2))*drift;
       top = ground-hop-feet*s*scale;
       cat.svg.style.transformOrigin = 'top left';
       cat.svg.style.transform = `translate(${x}px,${top}px) scale(${scale})`;
@@ -200,6 +206,41 @@
     return {outside, inside: Math.max(cat.home.min, Math.min(cat.home.max, outside - cat.size))};
   }
 
+  function arrivalRoutes(cat, session) {
+    const {host} = session, home = cat.home, s = cat.scale;
+    const centre = doorEdge(session);
+    const tree = window.pixelCatTreeV1?.geometry(host);
+    const post = host.homePost;
+    const furniture = tree ? tree.model.ropes.filter(rope => rope.bottom>=tree.model.height-4)
+      .map(rope => [tree.x+rope.left*tree.s,tree.x+rope.right*tree.s]) : [];
+    if (post?.offset != null && host.home) {
+      const left = host.home.left-4+post.offset*post.scale;
+      furniture.push([left,left+post.asset.width*post.scale]);
+    }
+    const start = centre-cat.size/2;
+    return [-1,1].flatMap(direction=>{
+      const x = Math.round((start+direction*12*s)/s)*s;
+      const left = Math.min(start,x), right = Math.max(start,x)+cat.size;
+      if (x<home.min || x>home.max || furniture.some(([a,b])=>left<b && right>a)) return [];
+      return [{direction,x}];
+    });
+  }
+
+  const arrivalDestination = (cat,route) => Math.max(cat.home.min,Math.min(cat.home.max,route.x));
+
+  function chooseArrival(cat, session, t) {
+    const routes = arrivalRoutes(cat,session);
+    const previous = t-(session.lastChoiceAt ?? -Infinity)<5000 ? session.lastChoice : null;
+    const choices = routes.length===2 && previous?.count>=2
+      ? routes.filter(route=>route.direction!==previous.direction) : routes;
+    const route = choices[Math.floor(Math.random()*choices.length)];
+    const direction = route?.direction ?? -1;
+    session.lastChoiceAt = t;
+    session.lastChoice = {direction,count:previous?.direction===direction?previous.count+1:1};
+    cat.flapGuest.arrivalRoute = route;
+    cat.setAttribute('data-flap-direction',direction===1?'right':'left');
+  }
+
   function cross(cat, session, entering, t, art) {
     const {inside, outside} = threshold(cat, session);
     cat.flapGuest.phase = entering ? 'entering' : 'exiting';
@@ -209,6 +250,7 @@
     cat.command = cat.goal = null;
     cat.finishing = false;
     if (entering) {
+      chooseArrival(cat,session,t);
       cat.x = session.raised ? outside : paneApproach(cat,session);
       cat.y = cat.home.top;
       cat.facing = -1;
@@ -351,6 +393,14 @@
         guest.shadow = null;
         if (![...session.guests].some(other=>other.flapGuest.crossing && other.flapGuest.phase !== 'arriving')) session.fallUntil = t + 260;
         paint(session);
+        // A's jamb opens to the left. Use the native turnaround once the guest clears it.
+        if (!session.raised && guest.arrivalRoute?.direction===1) {
+          const route = arrivalRoutes(cat,session).find(option=>option.direction===1);
+          if (route) {
+            cat.deadline = t+3500;
+            cat.moveTo(route.x,cat.home.top,0,'walk',cat.home,t);
+          }
+        }
       }
       if (guest.phase === 'visiting' && t >= guest.expires && !cat.motion && !cat.userHeld && !cat.climb && !cat.mouthAction) {
         guest.phase = 'returning';

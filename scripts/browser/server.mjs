@@ -4,7 +4,7 @@ export function browserServer(port){
  const files=new Map([['/','tests/browser/fixture.html'],['/away','tests/browser/fixture.html'],['/fixture.mjs','tests/browser/fixture.mjs'],['/dist/pixel-cat-card.js','dist/pixel-cat-card.js']]);
  for(const file of ['prototype/toy-motion-lab.html','prototype/toy-motion-lab.mjs','frame-studio/dist/lab-nav.js','frame-studio/dist/workshop-tools.js'])files.set('/'+file,file);
  for(const file of ['prototype/toy-grab-lab.html','prototype/toy-grab-lab.mjs'])files.set('/'+file,file);
- files.set('/prototype/cat-flap-lab.html','prototype/cat-flap-lab.html');
+ for(const file of ['prototype/cat-flap-lab.html','prototype/cat-flap-raised-lab.html','prototype/cat-flap-raised-poses.json'])files.set('/'+file,file);
  const server=http.createServer((req,res)=>{
   const activePort=port||server.address()?.port;
   if(!['127.0.0.1:'+activePort,'localhost:'+activePort].includes(req.headers.host)){res.writeHead(403);res.end();return;}

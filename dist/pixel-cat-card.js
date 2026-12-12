@@ -4885,7 +4885,6 @@ window.pixelCatTreeV1={
 };
 
 })();
-// A prop's x is its centre and y is the bottom of its painted footprint.
 window.pixelCatPropMotionV1 = {
 flightLimit: 60,
 gravity(prop) { return (prop.asset.flutter ? 44 : 400) * prop.scale; },
@@ -4936,8 +4935,6 @@ const wait = Math.min(f.delay, remaining);
 f.delay -= wait;
 remaining -= wait;
 }
-// A pop starts just above a checked placement. Crossing another card’s
-// geometry must not redirect that placement to an unrelated support.
 const landingSurfaces = f.reason === 'spawn' || f.reason === 'return' ? [anchor] : surfaces;
 const limit = this.flightLimit;
 while (remaining > 0 && f.age < limit) {
@@ -5169,7 +5166,6 @@ const x = surface === original && !surface.toyHomeOwner && motion.fits(prop, sur
 ? savedX : target.x;
 prop.flight = prop.held = prop.ballMotion = null;
 motion.place(prop, surface, x);
-// Only a player throw gets an animated return, and only once for that throw.
 if (flight?.reason === 'throw' && prop.returnedThrow !== prop.throwId) {
 prop.returnedThrow = prop.throwId;
 this.entry(cat, prop, surface, {x, y: surface.top}, 'return');
@@ -5230,7 +5226,6 @@ if (!prop.flight && prop.ballMotion) motion.roll(prop, surface, dt, surfaces);
 if (!prop.flight && surface.tree && prop.moving && !prop.carrier && prop.mouseMotion?.turn &&
 prop.edgeTrial !== prop.mouseMotion && (prop.u <= .001 || prop.u >= .999)) {
 prop.edgeTrial = prop.mouseMotion;
-// An edge choice is made once per rest, independently of the cats.
 const x = prop.direction > 0 ? surface.right - prop.asset.width * prop.scale / 2 :
 surface.left + prop.asset.width * prop.scale / 2;
 if (Math.abs(x - point.x) <= 7 * prop.scale && (prop.mouseSeed % 3) === 0 &&
@@ -5389,7 +5384,6 @@ toy.cancelHold = () => finish({}, true);
 },
 };
 
-// One event can decorate a spawn, a recovery, or any future appearance.
 window.pixelCatPopV1 = function(owner, {point, surface, scale = owner.scale, seed = 1, colours} = {}) {
 const effects = window.pixelCatEffectsV1;
 if (!effects || !point || !surface) return 0;
@@ -5441,8 +5435,6 @@ tail = prop.yarnTail = {node, context:node.getContext('2d'), x:0, y:1};
 if (prop.held && performance.now() - prop.held.at > 85) velocity = null;
 const centreX = mirror ? prop.asset.width - 4 : 3;
 const length = prop.asset.stateKey === 'unwound' ? yarnUnwoundLength : yarnWoundLength;
-// The anchor surface remains assigned during a flight. Only a supported prop
-// should use it to constrain the strand.
 const grounded = placement && !prop.held && !prop.flight && !prop.carrier;
 let side, span, floor;
 if (grounded) {
@@ -5477,7 +5469,6 @@ tail.key = key;
 prop.node.dataset.tailDirection = String(angle);
 prop.node.dataset.tailSupport = grounded ? 'surface' : 'free';
 }
-// Anchor inside the artwork on its rendered grid so the body covers the root of the strand.
 tail.node.style.transform = `translate(${(centreX - yarnCentre) * scale}px,${(3 - yarnCentre) * scale}px)`;
 },
 };
@@ -5527,7 +5518,6 @@ const toy = cat.propScene?.props.find(prop => prop.asset.worn && !prop.claimedBy
 if (!toy || !mouth) return false;
 const surface = mouth.surface(cat,toy);
 if (!surface) return false;
-// The home-toy alias exposes the same floor to props; cats still stand on home.
 const support = surface.toyHomeOwner === cat ? cat.home : surface;
 return mouth.begin(cat,'chew',{toy,s:support,...mouth.point(toy,surface)},t);
 },
@@ -5574,7 +5564,6 @@ if (!window.pixelCatMouthV1?.attach(cat, toy, t, art, 'arrival')) {
 cat.propScene.remove(toy);
 return;
 }
-// The temporary toy belongs to the shared scene after the visitor leaves.
 toy.homeOwner = null;
 toy.geometryOwner = surface.toyHomeOwner;
 },
@@ -5695,7 +5684,6 @@ return t - toy.householdFadeAt >= 650;
 }
 };
 
-// A local, short-lived cue from a successful player drop. Ordinary gaze still governs pursuit.
 const sameLandingFloor = (a, b) => a && b && (a.el === b.el || a.rectNode && a.rectNode === b.rectNode) &&
 Math.abs(a.top - b.top) <= 1;
 const placementPoses = {
@@ -5782,8 +5770,6 @@ const surface = surfaceFor(cat, toy);
 if (!sameLandingFloor(floor, surface)) continue;
 const point = !toy.flight && cat.observedToyPoint(toy, surface);
 if (!point || Math.abs(point.y - floor.top) > 3 * scale) {
-// A very close pop can prompt an orienting look. Only real sight of the
-// landed toy can qualify it for a strike.
 if (now >= (cat.nextToyNoticeAt ?? 0) && (!toy.flight || toy.flight.reason === 'spawn')) {
 const source = toy.flight || window.pixelCatMouthV1?.point(toy, surface);
 const distance = Math.abs((source?.x ?? Infinity) - centre);
@@ -5840,7 +5826,6 @@ return cue?.kind === 'peer' && cue.id === peer?.ownerKey ? 3 : 1;
 },
 };
 
-// Taps offer an existing hunt to one nearby cat. They never force a route or wake a sleeper.
 window.pixelCatToyInvitationV1={
 paint(toy){
 const {asset, node}=toy;
@@ -5924,7 +5909,6 @@ const moving=document.createElement('label'),input=document.createElement('input
 for(const [name,action]of [['Spawn post',()=>this.spawnDashboardProp('scratching_post')],['Spawn mouse',()=>this.spawnDashboardProp('toy_mouse')],['Spawn ball',()=>this.spawnDashboardProp('ball')],['Spawn fish',()=>this.spawnDashboardProp('toy_fish')],['Spawn yarn ball',()=>this.spawnDashboardProp('toy_yarn')],['Spawn feather',()=>this.spawnDashboardProp('toy_feather')],...(this.config.test_cat_tree||this.config.post_type==='tree'?[['Mouse on upper perch',()=>window.pixelCatPropWorldV1?.treeMouse(this)]]:[]),['Offer toy to chew',()=>{if(!window.pixelCatToyWearV1?.offer(this))this.status('No reachable pristine fish or yarn to chew');}],['Bat a ball',()=>{this.toyAssetRequest='ball';this.toyHuntRequested=true;this.paused=false;this.shadowRoot.querySelector('[data-action="pause"]').textContent='Pause';if(!this.propScene?.props.some(p=>p.asset.id==='ball'))this.spawnDashboardProp('ball');}],['Hunt a toy',()=>{this.toyAssetRequest=null;this.toyHuntRequested=true;this.paused=false;this.shadowRoot.querySelector('[data-action="pause"]').textContent='Pause';if(!this.propScene?.props.length)this.spawnDashboardProp('toy_mouse');}],['Clear props',()=>{const scene=this.propScene;if(!scene)return;scene.clear();for(const cat of scene.members){if(cat.play?.toyId)cat.cancelPlay();else cat.cancelToyHunt();cat.invalidate();}}]]){const b=document.createElement('button');b.textContent=name;b.onclick=action;box.append(b);}const status=document.createElement('small');status.className='prop-scene-status';status.style.display='block';box.append(status);this.shadowRoot.querySelector('details').append(box);
 };
 
-// Surface overlays are rebuilt only while their debug switches are enabled.
 window.pixelCatSurfaceDebugV1={render({restingPoints,flightPoint,propSurfaceFor,propPosition,travelSpeed}){
 if(!this.debugSvg||!this.surfaces)return;const enabled=this.debug.surfaces||this.debug.verticalSurfaces||this.debug.paths||this.debug.pois;if(enabled||this.surfaceDebugDrawn)this.debugSvg.replaceChildren();this.surfaceDebugDrawn=!!enabled;if(!enabled&&!window.pixelCatLabelsV1?.visible(this.shadowRoot.querySelector('.diagnostics')))return;
 const add=(tag,attrs,text)=>{const node=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [key,value]of Object.entries(attrs))node.setAttribute(key,String(value));if(text)node.textContent=text;this.debugSvg.append(node);};
@@ -5995,6 +5979,10 @@ const p = approaching ? 0 : motion ? clamp((guest.time-motion.start)/(motion.dur
 const frames = window.pixelCatFlapTrialArtV1;
 const pose = raised && (p<.12?frames[0]:p<.43?frames[1]:p<.55?frames[2]:p<.58?frames[3]:p<.61?frames[4]:p<.65?frames[5]:null);
 const shown = pose?.rows || rows;
+if (raised && p>=.58 && guest.arrivalRoute) {
+this.facing = guest.arrivalRoute.direction;
+if (!motion) this.x = arrivalDestination(this,guest.arrivalRoute);
+}
 draw.call(this,shown);
 renderCrossing(this,session,shown,p,raised,approaching);
 };
@@ -6002,7 +5990,6 @@ renderCrossing(this,session,shown,p,raised,approaching);
 
 const paneApproach = (cat,session) => threshold(cat,session).outside - 5*cat.scale;
 
-// Native cells from Cat flap · open. The header steps out one cell at row four.
 const apertureCells = [[3,3,10,4],[3,4,11,14]];
 const rectPath = (left,top,right,bottom) => [[left,top],[right,top],[right,bottom],[left,bottom]];
 
@@ -6044,7 +6031,9 @@ let x = step.left, top = step.top;
 if (raised) {
 const drift = approaching ? 0 : clamp((progress-.55)/.45);
 const hop = raised && progress<.43 ? (1-depth)*8+Math.sin(Math.PI*depth)*13 : 0;
-x = door-width/2 + ((cat.motion?.x ?? door-width/2)-(door-width/2))*drift;
+const destination = guest.arrivalRoute ? arrivalDestination(cat,guest.arrivalRoute)
+: cat.motion?.x ?? cat.x;
+x = door-width/2 + (destination-(door-width/2))*drift;
 top = ground-hop-feet*s*scale;
 cat.svg.style.transformOrigin = 'top left';
 cat.svg.style.transform = `translate(${x}px,${top}px) scale(${scale})`;
@@ -6061,7 +6050,6 @@ const grounded = raised && depth>=1;
 const jamb = opening[0][0];
 const foreground = !approaching && !raised && x<jamb
 ? [rectPath(x,top,Math.min(jamb,x+width),top+width)] : [];
-// Behind the jamb, only the uncovered part of the aperture is sharp.
 const sharp = approaching ? [] : [...foreground,...opening.map(rect=>rectPath(...rect)),...glass];
 cat.svg.style.clipPath = grounded ? '' : maskPath(sharp,x,top,factor);
 const frosted = !grounded && glass.some(points=>points.length>=3);
@@ -6143,6 +6131,41 @@ const outside = Math.min(cat.home.max + cat.size, Math.ceil(doorEdge(session) / 
 return {outside, inside: Math.max(cat.home.min, Math.min(cat.home.max, outside - cat.size))};
 }
 
+function arrivalRoutes(cat, session) {
+const {host} = session, home = cat.home, s = cat.scale;
+const centre = doorEdge(session);
+const tree = window.pixelCatTreeV1?.geometry(host);
+const post = host.homePost;
+const furniture = tree ? tree.model.ropes.filter(rope => rope.bottom>=tree.model.height-4)
+.map(rope => [tree.x+rope.left*tree.s,tree.x+rope.right*tree.s]) : [];
+if (post?.offset != null && host.home) {
+const left = host.home.left-4+post.offset*post.scale;
+furniture.push([left,left+post.asset.width*post.scale]);
+}
+const start = centre-cat.size/2;
+return [-1,1].flatMap(direction=>{
+const x = Math.round((start+direction*12*s)/s)*s;
+const left = Math.min(start,x), right = Math.max(start,x)+cat.size;
+if (x<home.min || x>home.max || furniture.some(([a,b])=>left<b && right>a)) return [];
+return [{direction,x}];
+});
+}
+
+const arrivalDestination = (cat,route) => Math.max(cat.home.min,Math.min(cat.home.max,route.x));
+
+function chooseArrival(cat, session, t) {
+const routes = arrivalRoutes(cat,session);
+const previous = t-(session.lastChoiceAt ?? -Infinity)<5000 ? session.lastChoice : null;
+const choices = routes.length===2 && previous?.count>=2
+? routes.filter(route=>route.direction!==previous.direction) : routes;
+const route = choices[Math.floor(Math.random()*choices.length)];
+const direction = route?.direction ?? -1;
+session.lastChoiceAt = t;
+session.lastChoice = {direction,count:previous?.direction===direction?previous.count+1:1};
+cat.flapGuest.arrivalRoute = route;
+cat.setAttribute('data-flap-direction',direction===1?'right':'left');
+}
+
 function cross(cat, session, entering, t, art) {
 const {inside, outside} = threshold(cat, session);
 cat.flapGuest.phase = entering ? 'entering' : 'exiting';
@@ -6152,6 +6175,7 @@ cat.route = [];
 cat.command = cat.goal = null;
 cat.finishing = false;
 if (entering) {
+chooseArrival(cat,session,t);
 cat.x = session.raised ? outside : paneApproach(cat,session);
 cat.y = cat.home.top;
 cat.facing = -1;
@@ -6211,7 +6235,6 @@ art.className = raised ? 'flap-art raised' : 'flap-art';
 art.style.cssText = 'max-width:100%;width:'+canvas.width*scale+'px;height:'+canvas.height*scale+'px';
 outline.className = 'flap-outline';
 panel.className = 'flap-panel';
-// Zero-area markers follow the exact CSS perspective, including mid-fall reversal.
 const paneCorners = [[0,0],[87.5,0],[100,9.09],[100,100],[0,100]].map(([x,y])=>{
 const marker=document.createElement('span');
 marker.style.cssText=`position:absolute;left:${x}%;top:${y}%;width:0;height:0`;
@@ -6264,7 +6287,6 @@ window.pixelCatHomeLifeV1?.toyFloor(cat, host, cat.home);
 visit(host, t, gap) {
 const session = sessions.get(host);
 if (!session || gap <= 0 || gap > 1000 || reducedMotion()) return;
-// Check geometry only once per interval, without accruing time off screen.
 if (t < (session.checkAt || 0)) return;
 session.checkAt = t + 1000;
 if (session.guests.size || document.hidden || host.suspended || host.stranded || !host.support || host.blocked(t)) return;
@@ -6294,6 +6316,13 @@ guest.cover.style.visibility = 'hidden';
 guest.shadow = null;
 if (![...session.guests].some(other=>other.flapGuest.crossing && other.flapGuest.phase !== 'arriving')) session.fallUntil = t + 260;
 paint(session);
+if (!session.raised && guest.arrivalRoute?.direction===1) {
+const route = arrivalRoutes(cat,session).find(option=>option.direction===1);
+if (route) {
+cat.deadline = t+3500;
+cat.moveTo(route.x,cat.home.top,0,'walk',cat.home,t);
+}
+}
 }
 if (guest.phase === 'visiting' && t >= guest.expires && !cat.motion && !cat.userHeld && !cat.climb && !cat.mouthAction) {
 guest.phase = 'returning';
@@ -6682,7 +6711,7 @@ window.pixelCatDashboardChaseV1={
 
 })();
 
-window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"b2022022f9c9bf69b4744e3d879e045a4968511d629e2ebb4b390448a4e24949"});
+window.pixelCatCardRelease=Object.freeze({version:"1.2.1",sourceHash:"29c9da4b487b9c4a82393842ed17e5c2651bc0e525b0398225f4545b86fc4406"});
 const card=window.customCards?.find(c=>c.type==='pixel-cat-home');if(card){card.name='Pixel Cat Card';card.documentationURL='https://github.com/Future-Surfer/Pixel-Cat-Card#readme';}
 console.info('Pixel Cat Card',"1.2.1");
 })();
